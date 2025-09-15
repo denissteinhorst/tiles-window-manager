@@ -109,20 +109,22 @@ class GlobalStore: ObservableObject {
     // MARK: - Individual Property Updates
 
     func updateDebugState(_ isDebug: Bool) {
-        self.debugStore.addMessage(
-            source: "GlobalStore",
-            message: "Updating debug state to \(isDebug)",
-            group: "Informal"
-        )
-
         global.isDebug = isDebug
         // Update the debug store flag when the debug state changes
         debugStore.isDebugEnabled = isDebug
 
-        if (!isDebug) {
+        // Only log if debugging is being enabled, not disabled
+        if isDebug {
+            self.debugStore.addMessage(
+                source: "GlobalStore",
+                message: "Debug mode enabled",
+                group: "Informal"
+            )
+        } else {
             // Clear all debug messages when debug is disabled
             self.debugStore.clearAllMessages()
         }
+
         objectWillChange.send()
 
         // Save after state update

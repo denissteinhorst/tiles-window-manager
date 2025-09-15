@@ -75,6 +75,7 @@ class DebugStore: ObservableObject {
     func clearAllMessages() {
         messages.removeAll()
         saveMessages()
+        // Always send objectWillChange for clearAllMessages since this should update the UI
         objectWillChange.send()
     }
 }

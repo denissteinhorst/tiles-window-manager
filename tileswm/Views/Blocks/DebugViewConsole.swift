@@ -8,6 +8,9 @@ struct DebugViewConsole: View {
     @Binding var selectedSource: String
 
     private var filteredMessages: [DebugMessage] {
+        // Don't show live messages when debugging is disabled
+        guard globalStore.global.isDebug else { return [] }
+
         if selectedSource == "All Messages" {
             return debugStore.messages
         }
@@ -20,36 +23,38 @@ struct DebugViewConsole: View {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     if !globalStore.global.isDebug {
                         DisabledDebugMessage()
-                    }
-
-                    ForEach(filteredMessages) { message in
-                        DebugMessageRow(
-                            message: message,
-                            colorStore: colorStore
-                        )
-                        .id(message.id)
-                        Divider()
-                            .opacity(0.3)
+                    } else {
+                        // Only render and observe message changes when debugging is enabled
+                        ForEach(filteredMessages) { message in
+                            DebugMessageRow(
+                                message: message,
+                                colorStore: colorStore
+                            )
+                            .id(message.id)
+                            Divider()
+                                .opacity(0.3)
+                        }
                     }
                 }
                 .padding(.vertical, 6)
                 .padding(.horizontal, 10)
                 .onChange(of: autoScroll) { _, isEnabled in
-                    if isEnabled, let lastId = debugStore.messages.last?.id {
+                    if isEnabled && globalStore.global.isDebug, let lastId = debugStore.messages.last?.id {
                         withAnimation {
                             proxy.scrollTo(lastId, anchor: .bottom)
                         }
                     }
                 }
                 .onChange(of: debugStore.messages) { _, messages in
-                    if autoScroll, let lastId = messages.last?.id {
+                    // Only react to message changes when debugging is enabled
+                    if autoScroll && globalStore.global.isDebug, let lastId = messages.last?.id {
                         withAnimation {
                             proxy.scrollTo(lastId, anchor: .bottom)
                         }
                     }
                 }
                 .onAppear {
-                    if let lastId = debugStore.messages.last?.id {
+                    if globalStore.global.isDebug, let lastId = debugStore.messages.last?.id {
                         proxy.scrollTo(lastId, anchor: .bottom)
                     }
                 }
@@ -61,11 +66,12 @@ struct DebugViewConsole: View {
 }
 
 private struct DisabledDebugMessage: View {
-    private let timestamp = DateFormatter.debugTimestamp.string(from: Date())
+    // Use a static timestamp so it doesn't update constantly
+    private static let staticTimestamp = DateFormatter.debugTimestamp.string(from: Date())
 
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
-            Text(timestamp)
+            Text(Self.staticTimestamp)
                 .foregroundColor(.secondary)
                 .font(.system(size: 11, weight: .medium))
                 .frame(width: 150, alignment: .leading)
