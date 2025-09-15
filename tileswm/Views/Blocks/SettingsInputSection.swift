@@ -1,0 +1,115 @@
+import AppKit
+import SwiftUI
+
+struct SettingsInputSection: View {
+    @ObservedObject private var globalStore: GlobalStore
+    @ObservedObject private var debugStore = DebugStore.shared  // Add this line
+    @State private var selectedUtilityKey: UtilityKey
+    @State private var isEventTapActive = false
+    @State private var debounceTimer: Timer?
+
+    init(globalStore: GlobalStore) {
+        self.globalStore = globalStore
+        self._selectedUtilityKey = State(initialValue: globalStore.global.utilityKey)
+        self._isEventTapActive = State(initialValue: globalStore.global.isUtilityKeyPressed)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // Utility Key Selection
+            VStack(alignment: .leading) {
+                HStack {
+                    Text("🟢Input Settings")
+                        .font(.headline)
+                    Spacer()
+                    selectBox(
+                        title: "🟢Utility Key",
+                        items: UtilityKey.allCases,
+                        selectedItem: selectedUtilityKey
+                    ) { key in
+                        selectedUtilityKey = key
+                        globalStore.updateUtilityKey(key)
+                    }
+                }
+                Text("🟢Define the Utility Key to activate the tile overlay, which is required for positioning windows into the tiles.")
+                    .font(.footnote)
+                    .foregroundColor(.gray)
+            }
+            .padding(.bottom, 10)
+            Divider()
+            .padding(.bottom, 10)
+
+            // Release Delay
+            HStack(alignment: .top, spacing: 16) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("🟢Release Delay")
+                        .font(.headline)
+                    Text("🟢The release delay is designed to assist in achieving precise tile placement. If you consistently miss aligning the window with the tiles, consider increasing the delay so that the tiles remain visible longer, even if the utility key is released early.")
+                        .font(.footnote)
+                        .foregroundColor(.gray)
+                        .frame(maxWidth: 500, alignment: .leading)  // Add this line
+                }
+                .frame(maxWidth: 500, alignment: .leading)
+
+                VStack(spacing: 4) {
+                    rangeSlider(
+                        debugStore: debugStore,
+                        value: Binding(
+                            get: { globalStore.debounceDelay },
+                            set: { newValue in
+                                // Cancel any existing timer
+                                debounceTimer?.invalidate()
+
+                                // Set the value immediately
+                                globalStore.debounceDelay = newValue
+
+                                // Create new timer for debug message
+                                debounceTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: false) { _ in
+                                    debugStore.addMessage(
+                                        source: "SettingsInputSection",
+                                        message: "Debounce delay updated to: \(String(format: "%.2f", newValue))",
+                                        group: "Settings"
+                                    )
+                                }
+                            }
+                        ),
+                        range: 0...1.0,
+                        step: 0.01,
+                        leadingIcon: "hare.fill",
+                        trailingIcon: "tortoise.fill",
+                        format: "%.2f",
+                        unit: "🟢seconds"
+                    )
+                    .frame(width: 250)
+                }
+                .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            .padding(.bottom, 10)
+
+            Divider()
+            .padding(.bottom, 10)
+
+            // Test Configuration
+            VStack(alignment: .leading) {
+                HStack {
+                    Text("🟢Test your Configuration")
+                        .font(.headline)
+                    Spacer()
+                    Text(isEventTapActive ? "🟢OK, got it!" : "🟢Waiting for input")
+                        .foregroundColor(isEventTapActive ? .green : .gray)
+                }
+                Text("🟢Press the Utility Key to evaluate its performance with the configured delay.")
+                    .font(.footnote)
+                    .foregroundColor(.gray)
+            }
+        }
+        .padding(16)
+        .hairlineBorder()
+        .padding(.horizontal, 16)
+        .padding(.top, 16)
+        .onChange(of: globalStore.global) { _, newGlobalState in
+            selectedUtilityKey = newGlobalState.utilityKey
+            isEventTapActive = newGlobalState.isUtilityKeyPressed
+        }
+    }
+}

@@ -1,0 +1,154 @@
+import Foundation
+import SwiftUI
+
+// MARK: - Store Setup
+class ProfileStore: ObservableObject {
+    @Published private(set) var profiles: [Profile] = []
+    @Published private(set) var currentProfile: Profile?  // Add this line
+    @Published private(set) var activeProfile: Profile?
+    @Published var showError = false
+    private let fileManager = FileManager.default
+    private let profilesURL: URL
+
+    static let shared = ProfileStore()
+
+    private init() {
+        let applicationSupport = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+        let bundleIdentifier = Bundle.main.bundleIdentifier ?? "com.tileswm"
+        let appFolder = applicationSupport.appendingPathComponent(bundleIdentifier)
+        profilesURL = appFolder.appendingPathComponent("profiles.json")
+
+        // Create directory if needed
+        try? fileManager.createDirectory(at: appFolder, withIntermediateDirectories: true)
+
+        // Load profiles
+        loadProfiles()
+    }
+
+    // MARK: - Basic CRUD Operations
+
+    /// Loads all profiles from UserDefaults
+    private func loadProfiles() {
+        do {
+            let data = try Data(contentsOf: profilesURL)
+            var loadedProfiles = try JSONDecoder().decode([Profile].self, from: data)
+
+            // Update monitor frames for all profiles
+            loadedProfiles = loadedProfiles.map { updateMonitorFrames($0) }
+            profiles = loadedProfiles
+            activeProfile = profiles.first { $0.isActive }
+        } catch {
+            NSLog("Failed to read profiles: \(error)")
+            // Start with empty profiles list instead of showing error
+            profiles = []
+            activeProfile = nil
+        }
+    }
+
+    /// Public method to reload profiles
+    func reloadProfiles() {
+        loadProfiles()
+    }
+
+    /// Saves current profiles state to UserDefaults
+    /// Throws: EncodingError if profiles cannot be encoded
+    func saveProfiles() throws {
+        let encodedData = try JSONEncoder().encode(profiles)
+        try encodedData.write(to: profilesURL)
+    }
+
+    /// Creates and saves a new profile
+    /// Returns: Boolean indicating success
+    @discardableResult
+    func createProfile(_ profile: Profile) -> Bool {
+        profiles.append(profile)
+
+        do {
+            let encodedData = try JSONEncoder().encode(profiles)
+            try encodedData.write(to: profilesURL)
+            return true
+        } catch {
+            NSLog("Failed to create profile: \(error)")
+            return false
+        }
+    }
+
+    // MARK: - Profile Management
+
+    private func updateMonitorFrames(_ profile: Profile) -> Profile {
+        var updatedProfile = profile
+        let screens = NSScreen.screens
+
+        for (index, monitor) in updatedProfile.monitors.enumerated() {
+            if let matchingScreen = screens.first(where: { $0.localizedName == monitor.device }) {
+                updatedProfile.monitors[index].frameX = matchingScreen.frame.minX
+                updatedProfile.monitors[index].frameY = matchingScreen.frame.minY
+            }
+        }
+
+        return updatedProfile
+    }
+
+    /// Updates an existing profile and saves changes
+    func updateProfile(_ profile: Profile) {
+        if let index = profiles.firstIndex(where: { $0.id == profile.id }) {
+            let updatedProfile = updateMonitorFrames(profile)
+            profiles[index] = updatedProfile
+            do {
+                try saveProfiles()
+                objectWillChange.send()  // Explicitly notify observers
+            } catch {
+                NSLog("Failed to update profile: \(error)")
+            }
+        }
+    }
+
+    /// Removes a profile and saves changes
+    func deleteProfile(_ profile: Profile) {
+        do {
+            if profiles.contains(where: { $0.id == profile.id }) {
+                profiles.removeAll { $0.id == profile.id }
+                try saveProfiles()
+            } else {
+                throw NSError(
+                    domain: "ProfileStore",
+                    code: 404,
+                    userInfo: [NSLocalizedDescriptionKey: "Profile not found"]
+                )
+            }
+        } catch {
+            NSLog("Failed to delete profile: \(error)")
+        }
+    }
+
+    /// Fetches a specific profile by ID
+    /// Returns: Optional Profile if found
+    func readProfile(byId id: UUID) -> Profile? {
+        do {
+            guard let profile = profiles.first(where: { $0.id == id }) else {
+                throw NSError(
+                    domain: "ProfileStore",
+                    code: 404,
+                    userInfo: [NSLocalizedDescriptionKey: "Profile not found"]
+                )
+            }
+            return profile
+        } catch {
+            NSLog("Failed to read profile: \(error)")
+            return nil
+        }
+    }
+
+    /// Gets the active profile
+    /// Returns: Optional Profile if found
+    func getActiveProfile() -> Profile? {
+        activeProfile = profiles.first { $0.isActive }
+        return activeProfile
+    }
+
+    /// Sets the active profile
+    func setActiveProfile(_ profile: Profile?) {
+        activeProfile = profile
+        objectWillChange.send()
+    }
+}

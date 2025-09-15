@@ -1,0 +1,365 @@
+import Foundation
+import CoreGraphics
+import ApplicationServices
+import AppKit
+import Carbon
+import Quartz
+
+class EventTapManager {
+    static let shared = EventTapManager()
+    private let globalStore: GlobalStore
+    private let debugStore: DebugStore
+    private var eventTap: CFMachPort?
+    private var runLoopSource: CFRunLoopSource?
+    private var isRunning = false
+    private var utilityKeyDebounceTimer: Timer?
+    private let windowObserver = WindowObserver.shared
+
+    // Track the actual state of the key separately from the UI state
+    private var isUtilityKeyPhysicallyPressed = false
+
+    private init() {
+        self.globalStore = GlobalStore.shared
+        self.debugStore = DebugStore.shared
+
+        // Listen for debounce time changes
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleDebounceTimeChanged),
+            name: NSNotification.Name("DebounceTimeChanged"),
+            object: nil
+        )
+    }
+
+    @objc private func handleDebounceTimeChanged() {
+        // If the key is currently released but the UI shows pressed due to debounce
+        if !isUtilityKeyPhysicallyPressed && globalStore.global.isUtilityKeyPressed && utilityKeyDebounceTimer != nil {
+            // Cancel existing timer
+            utilityKeyDebounceTimer?.invalidate()
+
+            // Set a new timer with updated debounce time
+            let debounceTime = globalStore.global.debounceDelay
+            if debounceTime > 0 {
+                utilityKeyDebounceTimer = Timer.scheduledTimer(withTimeInterval: debounceTime, repeats: false) { [weak self] _ in
+                    guard let self = self else { return }
+                    self.globalStore.updateUtilityKeyPressed(false)
+                    self.utilityKeyDebounceTimer = nil
+
+                    if self.globalStore.global.isDebug {
+                        self.debugStore.addMessage(
+                            source: "EventTapManager",
+                            message: "Utility key released after \(debounceTime)s debounce",
+                            group: "Debug"
+                        )
+                    }
+                }
+            } else {
+                // No debounce, update immediately
+                globalStore.updateUtilityKeyPressed(false)
+                utilityKeyDebounceTimer = nil
+            }
+        }
+    }
+
+    func startEventTap() {
+        guard !isRunning else {
+            debugStore.addMessage(
+                source: "EventTapManager",
+                message: "Event tap already running",
+                group: "Info"
+            )
+            return
+        }
+
+        stopEventTap()  // Clean up any existing tap
+        createEventTap()
+    }
+
+    private func createEventTap() {
+        // Break down event mask creation into individual components
+        let flagsChangedMask = CGEventMask(1 << CGEventType.flagsChanged.rawValue)
+        let mouseDownMask = CGEventMask(1 << CGEventType.leftMouseDown.rawValue)
+        let mouseDraggedMask = CGEventMask(1 << CGEventType.leftMouseDragged.rawValue)
+        let mouseUpMask = CGEventMask(1 << CGEventType.leftMouseUp.rawValue)
+        let mouseMovedMask = CGEventMask(1 << CGEventType.mouseMoved.rawValue)
+        // Add new mouse button masks
+        let rightMouseDownMask = CGEventMask(1 << CGEventType.rightMouseDown.rawValue)
+        let rightMouseUpMask = CGEventMask(1 << CGEventType.rightMouseUp.rawValue)
+        let otherMouseDownMask = CGEventMask(1 << CGEventType.otherMouseDown.rawValue)
+        let otherMouseUpMask = CGEventMask(1 << CGEventType.otherMouseUp.rawValue)
+
+        // Combine masks using bitwise OR
+        let eventMask = flagsChangedMask | mouseDownMask | mouseDraggedMask | mouseUpMask | mouseMovedMask |
+                       rightMouseDownMask | rightMouseUpMask | otherMouseDownMask | otherMouseUpMask
+
+        let selfPointer = UnsafeMutableRawPointer(Unmanaged.passRetained(self).toOpaque())
+
+        eventTap = CGEvent.tapCreate(
+            tap: .cgSessionEventTap,
+            place: .headInsertEventTap,
+            options: .listenOnly,  // Safety: Only listen, never modify
+            eventsOfInterest: eventMask,
+            callback: { proxy, type, event, refcon in
+                guard let refcon = refcon else {
+                    return Unmanaged.passUnretained(event)
+                }
+
+                let manager = Unmanaged<EventTapManager>.fromOpaque(refcon).takeUnretainedValue()
+
+                // Safety: Always pass through the event first
+                let result = Unmanaged.passUnretained(event)
+                manager.handleEvent(type: type, event: event)
+                return result
+            },
+            userInfo: selfPointer
+        )
+
+        guard let eventTap = eventTap else {
+            debugStore.addMessage(
+                source: "EventTapManager",
+                message: "Failed to create event tap",
+                group: "Error"
+            )
+            return
+        }
+
+        runLoopSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, eventTap, 0)
+        guard let runLoopSource = runLoopSource else {
+            debugStore.addMessage(
+                source: "EventTapManager",
+                message: "Failed to create run loop source",
+                group: "Error"
+            )
+            return
+        }
+
+        CFRunLoopAddSource(CFRunLoopGetCurrent(), runLoopSource, .commonModes)
+        CGEvent.tapEnable(tap: eventTap, enable: true)
+        isRunning = true
+
+        debugStore.addMessage(
+            source: "EventTapManager",
+            message: "EventTapManager started successfully - monitoring events",
+            group: "Informal"
+        )
+    }
+
+    private func handleEvent(type: CGEventType, event: CGEvent) {
+        // Safety check: If we don't have accessibility permission, stop monitoring
+        if !AXIsProcessTrusted() {
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self else { return }
+                self.globalStore.updateAccessibilityPermission(false)
+                self.stopEventTap()
+                self.debugStore.addMessage(
+                    source: "EventTapManager",
+                    message: "Lost accessibility permission - stopping event tap",
+                    group: "Error"
+                )
+            }
+            return
+        }
+
+        switch type {
+        case .flagsChanged:
+            let flags = event.flags
+            let utilityKey = globalStore.global.utilityKey
+
+            // Get the raw key code to differentiate between left and right modifiers
+            let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
+
+            // Check for the specific utility key
+            let isPressed = switch utilityKey {
+                case .leftShift: flags.contains(.maskShift) && keyCode == 56
+                case .rightShift: flags.contains(.maskShift) && keyCode == 60
+                case .leftCommand: flags.contains(.maskCommand) && keyCode == 55
+                case .rightCommand: flags.contains(.maskCommand) && keyCode == 54
+                case .leftOption: flags.contains(.maskAlternate) && keyCode == 58
+                case .rightOption: flags.contains(.maskAlternate) && keyCode == 61
+                case .leftControl: flags.contains(.maskControl) && keyCode == 59
+                case .rightControl: flags.contains(.maskControl) && keyCode == 62
+                case .fn: flags.contains(.maskSecondaryFn)
+                case .rightMouseButton: type == .rightMouseDown
+                case .centerMouseButton: type == .otherMouseDown && event.getIntegerValueField(.mouseEventButtonNumber) == 2
+                case .mouseButton4: type == .otherMouseDown && event.getIntegerValueField(.mouseEventButtonNumber) == 3
+                case .mouseButton5: type == .otherMouseDown && event.getIntegerValueField(.mouseEventButtonNumber) == 4
+            }
+
+            // Update the internal state of the key
+            if isUtilityKeyPhysicallyPressed != isPressed {
+                isUtilityKeyPhysicallyPressed = isPressed
+                // Handle the key event with debounce
+                handleUtilityKeyEvent(isPressed: isPressed)
+            }
+
+        case .rightMouseDown, .rightMouseUp, .otherMouseDown, .otherMouseUp:
+            let utilityKey = globalStore.global.utilityKey
+            let buttonNumber = event.getIntegerValueField(.mouseEventButtonNumber)
+
+            let isPressed = switch (utilityKey, type, buttonNumber) {
+            case (.rightMouseButton, .rightMouseDown, _),
+                 (.centerMouseButton, .otherMouseDown, 2),
+                 (.mouseButton4, .otherMouseDown, 3),
+                 (.mouseButton5, .otherMouseDown, 4):
+                true
+            case (.rightMouseButton, .rightMouseUp, _),
+                 (.centerMouseButton, .otherMouseUp, 2),
+                 (.mouseButton4, .otherMouseUp, 3),
+                 (.mouseButton5, .otherMouseUp, 4):
+                false
+            default:
+                isUtilityKeyPhysicallyPressed
+            }
+
+            // Update the internal state of the key
+            if isUtilityKeyPhysicallyPressed != isPressed {
+                isUtilityKeyPhysicallyPressed = isPressed
+                // Handle the key event with debounce
+                handleUtilityKeyEvent(isPressed: isPressed)
+            }
+
+        case .leftMouseDown:
+            DispatchQueue.main.async { [weak self] in
+                self?.windowObserver.updateMouseDownState(true)
+            }
+
+        case .leftMouseUp:
+            DispatchQueue.main.async { [weak self] in
+                self?.windowObserver.updateMouseDownState(false)
+            }
+
+        case .mouseMoved, .leftMouseDragged:
+            // We don't need to handle drag detection here anymore as WindowObserver handles it
+            break
+
+        default:
+            break
+        }
+    }
+
+    func stopEventTap() {
+        guard isRunning else { return }
+
+        if let eventTap = eventTap {
+            CGEvent.tapEnable(tap: eventTap, enable: false)
+        }
+
+        if let runLoopSource = runLoopSource {
+            CFRunLoopRemoveSource(CFRunLoopGetCurrent(), runLoopSource, .commonModes)
+        }
+
+        self.eventTap = nil
+        self.runLoopSource = nil
+        isRunning = false
+
+        // Cancel any pending debounce timers
+        utilityKeyDebounceTimer?.invalidate()
+        utilityKeyDebounceTimer = nil
+
+        // Reset the internal tracked state
+        isUtilityKeyPhysicallyPressed = false
+
+        // Reset all states
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+            self.windowObserver.updateMouseDownState(false)
+            self.globalStore.updateUtilityKeyPressed(false)
+
+            self.debugStore.addMessage(
+                source: "EventTapManager",
+                message: "Event tap stopped and states reset",
+                group: "Info"
+            )
+        }
+    }
+
+    func getCurrentCursorPosition() -> CursorPosition {
+        guard let event = CGEvent(source: nil) else {
+            // Fallback: return a default value if CGEvent creation fails
+            return CursorPosition(x: 0, y: 0)
+        }
+
+        let mouseLocation = event.location
+        return CursorPosition(
+            x: Int(mouseLocation.x),
+            y: Int(mouseLocation.y)
+        )
+    }
+
+    func handleUtilityKeyEvent(isPressed: Bool) {
+        // If key is pressed, update immediately
+        if isPressed {
+            if !globalStore.global.isUtilityKeyPressed {
+                globalStore.updateUtilityKeyPressed(true)
+            }
+            // Cancel any pending "key up" timers
+            utilityKeyDebounceTimer?.invalidate()
+            utilityKeyDebounceTimer = nil
+
+            if globalStore.global.isDebug {
+                debugStore.addMessage(
+                    source: "EventTapManager",
+                    message: "Utility key pressed",
+                    group: "Debug"
+                )
+            }
+        } else {
+            // When key is released, check if we need to debounce
+            let debounceTime = globalStore.global.debounceDelay
+
+            // Cancel existing timer if there is one
+            utilityKeyDebounceTimer?.invalidate()
+
+            if debounceTime > 0 {
+                // Create a debounce timer
+                utilityKeyDebounceTimer = Timer.scheduledTimer(withTimeInterval: debounceTime, repeats: false) { [weak self] _ in
+                    guard let self = self else { return }
+                    self.globalStore.updateUtilityKeyPressed(false)
+                    self.utilityKeyDebounceTimer = nil
+
+                    if self.globalStore.global.isDebug {
+                        self.debugStore.addMessage(
+                            source: "EventTapManager",
+                            message: "Utility key released after \(debounceTime)s debounce",
+                            group: "Debug"
+                        )
+                    }
+                }
+
+                if globalStore.global.isDebug {
+                    debugStore.addMessage(
+                        source: "EventTapManager",
+                        message: "Utility key release debounced for \(debounceTime)s",
+                        group: "Debug"
+                    )
+                }
+            } else {
+                // No debounce, update immediately
+                globalStore.updateUtilityKeyPressed(false)
+
+                if globalStore.global.isDebug {
+                    debugStore.addMessage(
+                        source: "EventTapManager",
+                        message: "Utility key released immediately (no debounce)",
+                        group: "Debug"
+                    )
+                }
+            }
+        }
+    }
+
+    // Add this new method
+    func cancelCurrentDebounce() {
+        utilityKeyDebounceTimer?.invalidate()
+        utilityKeyDebounceTimer = nil
+        globalStore.updateUtilityKeyPressed(false)
+
+        if globalStore.global.isDebug {
+            debugStore.addMessage(
+                source: "EventTapManager",
+                message: "Utility key debounce cancelled due to successful window resize",
+                group: "Debug"
+            )
+        }
+    }
+}

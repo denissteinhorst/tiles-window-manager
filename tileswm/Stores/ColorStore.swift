@@ -1,0 +1,49 @@
+import SwiftUI
+
+class ColorStore: ObservableObject {
+    static let shared = ColorStore()
+
+    private var sourceColors: [String: Color] = [:]
+    private var groupColors: [String: Color] = [:]
+
+    private let predefinedColors: [Color] = [
+        .blue, .green, .orange, .purple, .cyan, .mint, .indigo,
+        .teal, .brown, Color(red: 0.5, green: 0.7, blue: 1.0),
+        Color(red: 0.6, green: 0.4, blue: 0.7),
+        Color(red: 0.4, green: 0.8, blue: 0.6),
+        Color(red: 0.3, green: 0.7, blue: 0.9),  // Light blue
+        Color(red: 0.2, green: 0.5, blue: 0.8),  // Medium blue
+        Color(red: 0.1, green: 0.8, blue: 0.7),  // Turquoise
+        Color(red: 0.5, green: 0.8, blue: 0.3),  // Lime green
+        Color(red: 0.7, green: 0.9, blue: 0.2),  // Yellow-green
+        Color(red: 0.4, green: 0.6, blue: 0.8),  // Steel blue
+        Color(red: 0.6, green: 0.8, blue: 0.9),  // Baby blue
+        Color(red: 0.3, green: 0.5, blue: 0.6),  // Slate
+        Color(red: 0.5, green: 0.5, blue: 0.8),  // Periwinkle
+        Color(red: 0.2, green: 0.7, blue: 0.5)   // Sea green
+    ]
+
+    private let systemColor: Color = .yellow
+
+    func colorForSource(_ source: String) -> Color {
+        if source == "System" {
+            return systemColor
+        }
+
+        if let color = sourceColors[source] {
+            return color
+        }
+        let newColor = predefinedColors[sourceColors.count % predefinedColors.count]
+        sourceColors[source] = newColor
+        return newColor
+    }
+
+    func colorForGroup(_ group: String) -> Color {
+        if let color = groupColors[group] {
+            return color
+        }
+        let newColor = predefinedColors[groupColors.count % predefinedColors.count]
+        groupColors[group] = newColor
+        return newColor
+    }
+}

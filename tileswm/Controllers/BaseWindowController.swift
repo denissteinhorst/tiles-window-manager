@@ -1,0 +1,152 @@
+import SwiftUI
+import AppKit
+
+enum WindowType: String {
+    case about
+    case settings
+    case preferences
+    case error
+
+    var id: String {
+        return self.rawValue
+    }
+}
+
+class WindowFactory {
+    static func createWindow(
+        width: CGFloat,
+        height: CGFloat,
+        style: NSWindow.StyleMask = [.titled, .closable],
+        view: NSView
+    ) -> NSWindow {
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: width, height: height),
+            styleMask: style,
+            backing: .buffered,
+            defer: false
+        )
+
+        let viewController = NSViewController()
+        viewController.view = view
+        window.contentViewController = viewController
+
+        return window
+    }
+}
+
+extension NSWindow {
+    func configureAsTitlelessWindow(title: String) {
+        self.title = title
+        self.titleVisibility = .hidden
+        self.titlebarAppearsTransparent = true
+        self.standardWindowButton(.miniaturizeButton)?.isHidden = true
+        self.standardWindowButton(.zoomButton)?.isHidden = true
+        self.isMovableByWindowBackground = true
+    }
+}
+
+class BaseWindowController: NSObject, NSWindowDelegate {
+    private static var activeWindows: [WindowType: NSWindowController] = [:]
+    private let windowType: WindowType
+    private weak var windowController: NSWindowController?
+    private var eventMonitor: Any?
+    private(set) var currentWindow: NSWindow?
+
+    init(windowType: WindowType) {
+        self.windowType = windowType
+        super.init()
+    }
+
+    func showWindow(width: CGFloat, height: CGFloat, title: String, view: NSView) throws {
+        // Check if window of this type already exists
+        if let existingController = BaseWindowController.activeWindows[windowType] {
+            existingController.window?.makeKeyAndOrderFront(nil)
+            dismissMenuBarAndFocus()
+            return
+        }
+
+        // If window controller exists but wasn't in activeWindows (shouldn't happen)
+        if let windowController = self.windowController {
+            windowController.window?.makeKeyAndOrderFront(nil)
+            dismissMenuBarAndFocus()
+            return
+        }
+
+        let window = WindowFactory.createWindow(
+            width: width,
+            height: height,
+            view: view
+        )
+
+        try configureWindow(window, title: title)
+
+        let windowController = NSWindowController(window: window)
+        self.windowController = windowController
+        BaseWindowController.activeWindows[windowType] = windowController
+
+        eventMonitor = onPressEscKeyCloseView(window: window, existingMonitor: eventMonitor)
+
+        windowController.showWindow(nil)
+        dismissMenuBarAndFocus()
+
+        self.currentWindow = window
+    }
+
+    private func configureWindow(_ window: NSWindow, title: String) throws {
+        window.configureAsTitlelessWindow(title: title)
+        try centerWindowOnScreen(window)
+        window.isReleasedWhenClosed = true
+        window.delegate = self
+    }
+
+    private func dismissMenuBarAndFocus() {
+        // Dismiss the menu bar extra window
+        if let menuItem = NSApp.windows.first(where: { $0.className.contains("MenuBarExtraWindow") }) {
+            menuItem.close()
+        }
+
+        // Activate app and set focus
+        NSApp.activate(ignoringOtherApps: true)
+
+        // Ensure the window becomes key and first responder
+        if let window = windowController?.window {
+            window.makeKeyAndOrderFront(nil)
+            window.makeFirstResponder(window.contentView)
+        }
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        cleanupResources()
+    }
+
+    private func cleanupResources() {
+        if let eventMonitor = eventMonitor {
+            NSEvent.removeMonitor(eventMonitor)
+            self.eventMonitor = nil
+        }
+        BaseWindowController.activeWindows.removeValue(forKey: windowType)
+        windowController = nil
+    }
+
+    deinit {
+        cleanupResources()
+    }
+}
+
+// Common View Modifiers
+struct StandardWindowStyle: ViewModifier {
+    let width: CGFloat
+    let height: CGFloat
+
+    func body(content: Content) -> some View {
+        content
+            .padding(16)
+            .frame(width: width, height: height)
+    }
+}
+
+extension View {
+    func standardWindowStyle(width: CGFloat, height: CGFloat) -> some View {
+        modifier(StandardWindowStyle(width: width, height: height))
+    }
+}

@@ -1,0 +1,457 @@
+import SwiftUI
+
+struct TilePreviewView: View {
+    let startPoint: CGPoint
+    let currentPoint: CGPoint
+    let isUndersized: Bool
+    let isPreview: Bool
+    let isOverlayMode: Bool
+    let zIndex: Int
+    var onPositionChanged: ((CGPoint, CGPoint) -> Void)?
+    var onDelete: (() -> Void)?
+
+    @State private var dragOffset: CGSize = .zero
+    @State private var resizeOffset: CGSize = .zero
+    @State private var isResizing: Bool = false
+    @State private var isDeletionActive = false
+    @State private var opacity: Double = 1.0
+    @State private var isCommandKeyPressed = false
+    @State private var fillProgress: CGFloat = 0
+    @State private var deleteTimer: Timer?
+
+    // Add these properties
+    @State private var coordinator: GestureCoordinator?
+    @State private var isPerformingGesture: Bool = false
+    @State private var isInDrawingOperation: Bool = false
+
+    private var rect: CGRect {
+        TileUtils.calculateTileRect(start: startPoint, end: currentPoint)
+    }
+
+    init(
+        startPoint: CGPoint,
+        currentPoint: CGPoint,
+        isUndersized: Bool = false,
+        isPreview: Bool = true,
+        isOverlayMode: Bool = false,
+        zIndex: Int = 0,
+        onPositionChanged: ((CGPoint, CGPoint) -> Void)? = nil,
+        onDelete: (() -> Void)? = nil
+    ) {
+        self.startPoint = startPoint
+        self.currentPoint = currentPoint
+        self.isUndersized = isUndersized
+        self.isPreview = isPreview
+        self.isOverlayMode = isOverlayMode
+        self.zIndex = zIndex
+        self.onPositionChanged = onPositionChanged
+        self.onDelete = onDelete
+
+        // Remove the drawing mode setup from initializer to avoid view update errors
+    }
+
+    private func clampDragOffset(_ proposedOffset: CGSize, windowFrame: CGRect) -> CGSize {
+        let proposedRect = rect.offsetBy(dx: proposedOffset.width, dy: proposedOffset.height)
+
+        var clampedOffset = proposedOffset
+
+        // Clamp left edge
+        if proposedRect.minX < 0 {
+            clampedOffset.width = -rect.minX
+        }
+
+        // Clamp right edge
+        if proposedRect.maxX > windowFrame.width {
+            clampedOffset.width = windowFrame.width - rect.maxX
+        }
+
+        // Clamp top edge
+        if proposedRect.minY < 0 {
+            clampedOffset.height = -rect.minY
+        }
+
+        // Clamp bottom edge
+        if proposedRect.maxY > windowFrame.height {
+            clampedOffset.height = windowFrame.height - rect.maxY
+        }
+
+        return clampedOffset
+    }
+
+    private func handleResize(from corner: ResizeHandle.Corner, location: CGPoint) {
+        guard !isPreview else { return }
+
+        // Enable drawing mode when resizing starts
+        WindowObserver.shared.enableDrawingMode(true)
+        isInDrawingOperation = true
+
+        // Use current position including drag offset
+        var newStart = CGPoint(x: startPoint.x + dragOffset.width, y: startPoint.y + dragOffset.height)
+        var newEnd = CGPoint(x: currentPoint.x + dragOffset.width, y: currentPoint.y + dragOffset.height)
+
+        // Store original points for minimum size check
+        let originalStart = newStart
+        let originalEnd = newEnd
+
+        switch corner {
+        case .topLeft:
+            // Prevent flipping by clamping to original end point
+            newStart.x = min(originalEnd.x - 150, location.x)
+            newStart.y = min(originalEnd.y - 150, location.y)
+        case .topRight:
+            newStart.y = min(originalEnd.y - 150, location.y)
+            newEnd.x = max(originalStart.x + 150, location.x)
+        case .bottomLeft:
+            newStart.x = min(originalEnd.x - 150, location.x)
+            newEnd.y = max(originalStart.y + 150, location.y)
+        case .bottomRight:
+            newEnd.x = max(originalStart.x + 150, location.x)
+            newEnd.y = max(originalStart.y + 150, location.y)
+        }
+
+        onPositionChanged?(newStart, newEnd)
+    }
+
+    @ViewBuilder
+    private func deleteButton(color: Color) -> some View {
+        ZStack {
+            if isDeletionActive {
+                Circle()
+                    .stroke(color, lineWidth: 1.5)
+                    .frame(width: 12, height: 12)
+                    .padding(.top, 3)
+                    .padding(.bottom, 2)
+                    .padding(.leading, 2)
+
+                Circle()
+                    .trim(from: 0, to: fillProgress)
+                    .stroke(Theme.dangerColor, lineWidth: 1.5)
+                    .frame(width: 12, height: 12)
+                    .rotationEffect(.degrees(-90))
+                    .padding(.top, 3)
+                    .padding(.bottom, 2)
+                    .padding(.leading, 2)
+
+            } else {
+                Image(systemName: "trash")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundColor(isCommandKeyPressed ? Theme.dangerColor : color)
+                    .onHoverShowPointer()
+            }
+        }
+                .padding(.top, 4)
+        .gesture(
+            TapGesture()
+                .modifiers(.command)
+                .onEnded {
+                    onDelete?()
+                }
+        )
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { _ in
+                    if !isDeletionActive && !isCommandKeyPressed {
+                        isDeletionActive = true
+                        startDeletionTimer()
+                    }
+                }
+                .onEnded { _ in
+                    cancelDeletion()
+                }
+        )
+        .help(isCommandKeyPressed ? "Click to delete instantly" : "Hold for 2 seconds to delete or hold ⌘ to delete instantly")
+    }
+
+    private func startDeletionTimer() {
+        fillProgress = 0
+        deleteTimer?.invalidate()
+        deleteTimer = Timer.scheduledTimer(withTimeInterval: 0.02, repeats: true) { timer in
+            fillProgress += 0.01
+            if fillProgress >= 1.0 {
+                timer.invalidate()
+                onDelete?()
+                isDeletionActive = false
+                fillProgress = 0
+            }
+        }
+    }
+
+    private func cancelDeletion() {
+        deleteTimer?.invalidate()
+        deleteTimer = nil
+        isDeletionActive = false
+        fillProgress = 0
+    }
+
+    private func handleDrag(value: DragGesture.Value) -> CGPoint {
+        if let currentMonitor = getCurrentMonitor() {
+            let constrainedX = max(0, min(value.location.x, CGFloat(currentMonitor.totalWidth)))
+            let constrainedY = max(0, min(value.location.y, CGFloat(currentMonitor.totalHeight)))
+            return CGPoint(x: constrainedX, y: constrainedY)
+        }
+        return value.location
+    }
+
+    @ViewBuilder
+    private func dimensionsView(rect: CGRect) -> some View {
+        let width = Int(rect.width)
+        let height = Int(rect.height)
+        let isWidthMinimum = width <= 150
+        let isHeightMinimum = height <= 150
+
+        if isWidthMinimum && isHeightMinimum {
+            Image(systemName: "exclamationmark.square")
+                .font(.system(size: 50, weight: .bold))
+                .foregroundColor(Theme.dangerColor)
+                .frame(width: 50, height: 50)
+                .position(x: rect.width / 2, y: rect.height / 2)
+        } else {
+            Text(attributedDimensions(width: width, height: height,
+                                    isWidthMinimum: isWidthMinimum,
+                                    isHeightMinimum: isHeightMinimum))
+                .font(.system(size: 12, design: .monospaced))
+                .foregroundColor(textColor)
+        }
+    }
+
+    private func attributedDimensions(width: Int, height: Int,
+                                    isWidthMinimum: Bool, isHeightMinimum: Bool) -> AttributedString {
+        var result = AttributedString("")
+
+        // Width
+        var widthStr = AttributedString("\(width)")
+        widthStr.foregroundColor = isWidthMinimum ? Theme.dangerColor : textColor
+        result += widthStr
+
+        // × symbol
+        result += AttributedString("×")
+
+        // Height
+        var heightStr = AttributedString("\(height)")
+        heightStr.foregroundColor = isHeightMinimum ? Theme.dangerColor : textColor
+        result += heightStr
+
+        // Aspect ratio
+        result += AttributedString(" (\(getAspectRatio(width: CGFloat(width), height: CGFloat(height))))")
+
+        return result
+    }
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack(alignment: .topLeading) {
+                Path { path in
+                    path.addRect(rect.offsetBy(dx: dragOffset.width, dy: dragOffset.height))
+                }
+                .stroke(strokeColor.opacity(opacity), lineWidth: 4)
+
+                // Add Z-Index display
+                Text("\(zIndex)")
+                    .font(.system(size: 24, weight: .bold, design: .monospaced))
+                    .foregroundColor(textColor.opacity(0.8))
+                    .position(
+                        x: rect.minX + dragOffset.width + rect.width / 2,
+                        y: rect.minY + dragOffset.height + rect.height / 2
+                    )
+
+                // Only show icons if not undersized during preview and not in overlay mode
+                if !(isPreview && isUndersized) && !isOverlayMode {
+                    if Int(rect.width) <= 150 && Int(rect.height) <= 150 {
+                        // Only show exclamation mark when undersized
+                        dimensionsView(rect: rect)
+                            .offset(x: rect.minX + dragOffset.width, y: rect.minY + dragOffset.height)
+                    } else {
+                        // Normal layout for valid size
+                        VStack(alignment: .center, spacing: 4) {
+                            // Icons row
+                            HStack(spacing: 12) {
+                                Image(systemName: "line.3.horizontal")
+                                    .font(.system(size: 16, weight: .bold))
+                                    .foregroundColor(textColor)
+                                    .padding(.horizontal, 8)
+                                    .background(Color.clear)
+                                    .gesture(
+                                        DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                                            .onChanged { value in
+                                                NSCursor.closedHand.set()
+                                                let delta = CGSize(
+                                                    width: value.location.x - value.startLocation.x,
+                                                    height: value.location.y - value.startLocation.y
+                                                )
+                                                dragOffset = clampDragOffset(delta, windowFrame: geometry.frame(in: .global))
+                                            }
+                                            .onEnded { value in
+                                                NSCursor.openHand.set()
+                                                if dragOffset != .zero {
+                                                    let newStart = CGPoint(
+                                                        x: startPoint.x + dragOffset.width,
+                                                        y: startPoint.y + dragOffset.height
+                                                    )
+                                                    let newEnd = CGPoint(
+                                                        x: currentPoint.x + dragOffset.width,
+                                                        y: currentPoint.y + dragOffset.height
+                                                    )
+                                                    onPositionChanged?(newStart, newEnd)
+                                                }
+                                                dragOffset = .zero
+                                            }
+                                    )
+                                    .onHover { isHovered in
+                                        if isHovered {
+                                            NSCursor.openHand.set()
+                                        } else {
+                                            NSCursor.arrow.set()
+                                        }
+                                    }
+
+                                if !isPreview {
+                                    deleteButton(color: textColor)
+                                }
+                            }
+
+                            // Dimensions row
+                            dimensionsView(rect: rect)
+                                .padding(.horizontal, 8)
+                                .padding(.bottom, 4)
+                        }
+                        .frame(width: rect.width) // Make VStack full width of tile
+                        .offset(x: rect.minX + dragOffset.width, y: rect.minY + dragOffset.height + 8)
+                        .onAppear {
+                            NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { event in
+                                isCommandKeyPressed = event.modifierFlags.contains(.command)
+                                return event
+                            }
+                        }
+                    }
+                }
+
+                // Only show resize handles if not preview and not in overlay mode
+                if !isPreview && !isOverlayMode {
+                    ResizeHandle(color: textColor, corner: .topLeft, onResize: {
+                        startGesture()
+                        handleResize(from: .topLeft, location: $0)
+                        endGesture()
+                    })
+                        .position(x: rect.minX + dragOffset.width + 8, y: rect.minY + dragOffset.height + 8)
+
+                    ResizeHandle(color: textColor, corner: .topRight, onResize: {
+                        startGesture()
+                        handleResize(from: .topRight, location: $0)
+                        endGesture()
+                    })
+                        .position(x: rect.maxX + dragOffset.width - 8, y: rect.minY + dragOffset.height + 8)
+
+                    ResizeHandle(color: textColor, corner: .bottomLeft, onResize: {
+                        startGesture()
+                        handleResize(from: .bottomLeft, location: $0)
+                        endGesture()
+                    })
+                        .position(x: rect.minX + dragOffset.width + 8, y: rect.maxY + dragOffset.height - 8)
+
+                    ResizeHandle(color: textColor, corner: .bottomRight, onResize: {
+                        startGesture()
+                        handleResize(from: .bottomRight, location: $0)
+                        endGesture()
+                    })
+                        .position(x: rect.maxX + dragOffset.width - 8, y: rect.maxY + dragOffset.height - 8)
+                }
+            }
+            .onAppear {
+                coordinator = GestureCoordinator(
+                    onGestureStart: { startGesture() },
+                    onGestureEnd: { endGesture() }
+                )
+
+                // Defer drawing mode changes to avoid view update cycle
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                    if isPreview {
+                        WindowObserver.shared.enableDrawingMode(true)
+                        isInDrawingOperation = true
+                    }
+                }
+
+                NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { event in
+                    isCommandKeyPressed = event.modifierFlags.contains(.command)
+                    return event
+                }
+            }
+            .onDisappear {
+                // Disable drawing mode when tile preview disappears - with slight delay
+                if isInDrawingOperation {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                        WindowObserver.shared.enableDrawingMode(false)
+                        isInDrawingOperation = false
+                    }
+                }
+            }
+        }
+    }
+
+    private func startGesture() {
+        isPerformingGesture = true
+        // Enable drawing mode for better responsiveness
+        WindowObserver.shared.enableDrawingMode(true)
+        isInDrawingOperation = true
+        // Forcibly disable window observer during gesture
+        WindowObserver.shared.setEnabled(false)
+    }
+
+    private func endGesture() {
+        isPerformingGesture = false
+        isInDrawingOperation = false
+        // Disable drawing mode after a delay to ensure all operations complete
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+            WindowObserver.shared.enableDrawingMode(false)
+        }
+        // Don't re-enable here - let ProfileEditorViewController handle that
+    }
+
+    private func startDeletionAnimation() {
+        isDeletionActive = true
+        withAnimation(.easeInOut(duration: 1.0)) {
+            opacity = 0
+        }
+
+        // Delete after animation
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+            onDelete?()
+        }
+    }
+
+    private var strokeColor: Color {
+        if isDeletionActive {
+            return Theme.dangerColor
+        }
+        if isPreview {
+            return isUndersized ? Theme.dangerColor : .accentColor
+        }
+        return .accentColor
+    }
+
+    private var textColor: Color {
+        if isPreview {
+            return isUndersized ? Theme.dangerColor : .accentColor
+        }
+        return .accentColor
+    }
+
+    // Add a coordinator to capture gestures and prevent window closing
+    class GestureCoordinator: NSObject {
+        var onGestureStart: () -> Void
+        var onGestureEnd: () -> Void
+
+        init(onGestureStart: @escaping () -> Void, onGestureEnd: @escaping () -> Void) {
+            self.onGestureStart = onGestureStart
+            self.onGestureEnd = onGestureEnd
+            super.init()
+        }
+
+        @objc func handleGestureStart() {
+            onGestureStart()
+        }
+
+        @objc func handleGestureEnd() {
+            onGestureEnd()
+        }
+    }
+}

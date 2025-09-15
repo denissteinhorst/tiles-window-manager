@@ -1,0 +1,757 @@
+import Cocoa
+import ApplicationServices
+import SwiftUI
+
+final class WindowObserver {
+    static let shared = WindowObserver()
+    private let globalStore: GlobalStore
+    private let debugStore: DebugStore
+    private var currentActiveWindow: String?
+    private var timer: Timer?
+    private var frontmostApp: NSRunningApplication?
+    private var isDragging: Bool = false
+    private var isMouseDown: Bool = false
+    private var lastWindowPosition: CGPoint?
+    private var currentWindowPosition: CGPoint?
+    private var windowCheckTimer: Timer?
+    private var previousWindowElement: AXUIElement?
+    private var isEnabled: Bool = true
+
+    // Add a property to track previous enabled state to prevent duplicate logging
+    private var wasEnabled: Bool = true
+
+    // Add properties for debug message throttling
+    private var lastDebugMessageTime = Date()
+    private let debugMessageMinInterval: TimeInterval = 1.0  // Minimum time between same debug messages
+
+    // Threshold for position changes that constitute a drag - reduce to make more sensitive
+    private let dragThreshold: CGFloat = 3.0
+
+    private var workspaceNotificationCenter: NotificationCenter {
+        return NSWorkspace.shared.notificationCenter
+    }
+
+    // Thread-safe flag to avoid UI calls from background threads
+    private var editorViewPresent: Bool = false
+    private let editorCheckQueue = DispatchQueue(label: "com.tileswm.editorcheck")
+
+    // Add a property to track when we're in a drag operation
+    private var isDragOperation: Bool = false
+
+    // Add properties for debug message throttling
+    private var lastDisabledMessageTime = Date(timeIntervalSince1970: 0)
+    private var lastEnabledMessageTime = Date(timeIntervalSince1970: 0)
+    private let debugMessageThrottleInterval: TimeInterval = 1.0
+
+    // Add a property to track active resize operations
+    private var isResizeInProgress: Bool = false
+    private var resizeStartTime: Date?
+    private let resizeGracePeriod: TimeInterval = 0.5
+
+    // Add properties to handle rapid state transitions
+    private var lastStateChangeTime = Date()
+    private let minimumStateChangeInterval: TimeInterval = 0.05 // 50ms debounce
+    private var pendingStateUpdate: DispatchWorkItem?
+    private let stateUpdateQueue = DispatchQueue(label: "com.tileswm.stateupdate", qos: .userInteractive)
+
+    // Add a property to track drawing operations specifically
+    private var isInDrawingOperation: Bool = false
+    private var drawingModeTimeout: Timer?
+    private let drawingModeInterval: TimeInterval = 2.0 // Time until drawing mode exits
+
+    private init() {
+        self.globalStore = GlobalStore.shared
+        self.debugStore = DebugStore.shared
+
+        // Set up a notification observer to detect when editor windows appear or disappear
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(windowDidAppear),
+            name: NSWindow.didBecomeKeyNotification,
+            object: nil
+        )
+
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(windowWillClose),
+            name: NSWindow.willCloseNotification,
+            object: nil
+        )
+
+        setupAccessibilityPermissions()
+        setupWorkspaceNotifications()
+        self.startMonitoring()
+
+        // Initial check for editor windows on main thread
+        DispatchQueue.main.async { [weak self] in
+            self?.updateEditorWindowPresence()
+        }
+    }
+
+    @objc private func windowDidAppear(_ notification: Notification) {
+        DispatchQueue.main.async { [weak self] in
+            self?.updateEditorWindowPresence()
+        }
+    }
+
+    @objc private func windowWillClose(_ notification: Notification) {
+        DispatchQueue.main.async { [weak self] in
+            self?.updateEditorWindowPresence()
+        }
+    }
+
+    private func updateEditorWindowPresence() {
+        // Only call this on the main thread
+        assert(Thread.isMainThread, "updateEditorWindowPresence must be called on main thread")
+
+        // Check for ProfileEditorView windows
+        let hasEditorWindow = NSApp.windows.contains(where: { window in
+            window.contentViewController is NSHostingController<ProfileEditorView> ||
+            window.contentView?.subviews.contains(where: { $0 is NSHostingView<ProfileEditorView> }) ?? false
+        })
+
+        // Update our thread-safe flag
+        editorCheckQueue.sync {
+            editorViewPresent = hasEditorWindow ||
+                                ProfileEditorViewController.isRegularWindowOpen ||
+                                ProfileEditorViewController.isOverlayWindowOpen
+        }
+
+        debugStore.addMessage(
+            source: "WindowObserver",
+            message: "Editor window presence updated: \(editorViewPresent)",
+            group: "Debug"
+        )
+    }
+
+    private func setupAccessibilityPermissions() {
+        let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true]
+        let accessibilityEnabled = AXIsProcessTrustedWithOptions(options as CFDictionary)
+
+        if !accessibilityEnabled {
+            debugStore.addMessage(
+                source: "WindowObserver",
+                message: "Accessibility permissions are required for full functionality",
+                group: "Debug"
+            )
+        }
+    }
+
+    private func setupWorkspaceNotifications() {
+        workspaceNotificationCenter.addObserver(
+            self,
+            selector: #selector(activeApplicationDidChange),
+            name: NSWorkspace.didActivateApplicationNotification,
+            object: nil
+        )
+
+        workspaceNotificationCenter.addObserver(
+            self,
+            selector: #selector(activeSpaceDidChange),
+            name: NSWorkspace.activeSpaceDidChangeNotification,
+            object: nil
+        )
+
+        // Add observer for window focus changes within the same app
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(windowDidBecomeKey),
+            name: NSWindow.didBecomeKeyNotification,
+            object: nil
+        )
+
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(windowDidResignKey),
+            name: NSWindow.didResignKeyNotification,
+            object: nil
+        )
+    }
+
+    @objc private func activeApplicationDidChange(_ notification: Notification) {
+        // Skip if we're in a drawing operation
+        if isInDrawingOperation {
+            debugStore.addMessage(
+                source: "WindowObserver",
+                message: "Skipping active app change because isInDrawingOperation is true",
+                group: "Debug"
+            )
+            return
+        }
+
+        // If we're in the middle of a resize operation, don't immediately respond to app changes
+        // This prevents the editor from closing when the cursor hits the menu bar during resize
+        if isMouseDown && (isDragging || isDragOperation) {
+            // Mark that we're in a resize operation
+            isResizeInProgress = true
+            resizeStartTime = Date()
+
+            // Add a delayed check to update after the operation is likely complete
+            DispatchQueue.main.asyncAfter(deadline: .now() + resizeGracePeriod) { [weak self] in
+                guard let self = self else { return }
+                // If the mouse is still down, we're still in the operation so don't update
+                if !self.isMouseDown {
+                    self.isResizeInProgress = false
+                    self.updateActiveWindowData()
+                }
+            }
+            return
+        }
+
+        // Only update if we're not in a resize operation
+        if !isResizeInProgress {
+            updateActiveWindowData()
+        }
+    }
+
+    @objc private func activeSpaceDidChange(_ notification: Notification) {
+        // Skip if we're in a drawing operation
+        if isInDrawingOperation {
+            debugStore.addMessage(
+                source: "WindowObserver",
+                message: "Skipping space change because isInDrawingOperation is true",
+                group: "Debug"
+            )
+            return
+        }
+
+        // Similar protection for space changes
+        if !isResizeInProgress {
+            updateActiveWindowData()
+        }
+    }
+
+    @objc private func windowDidBecomeKey(_ notification: Notification) {
+        // Skip if we're in a drawing operation
+        if isInDrawingOperation {
+            return
+        }
+
+        // Update active window data when any window becomes key
+        if !isResizeInProgress {
+            // Use a small delay to ensure the window change is fully processed
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+                self?.updateActiveWindowData()
+            }
+        }
+    }
+
+    @objc private func windowDidResignKey(_ notification: Notification) {
+        // Skip if we're in a drawing operation
+        if isInDrawingOperation {
+            return
+        }
+
+        // Update active window data when any window resigns key status
+        if !isResizeInProgress {
+            // Use a small delay to ensure the window change is fully processed
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+                self?.updateActiveWindowData()
+            }
+        }
+    }
+
+    // Start monitoring the active window
+    private func startMonitoring() {
+        // Initial check to set the current window
+        updateActiveWindowData()
+
+        // Start a timer to check more frequently for window changes
+        timer = Timer.scheduledTimer(timeInterval: 0.2, target: self, selector: #selector(updateActiveWindowData), userInfo: nil, repeats: true)
+
+        // Start a more frequent timer for window position checks - make it run on main thread
+        DispatchQueue.main.async {
+            self.windowCheckTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
+                self?.checkWindowPositionForDrag()
+            }
+            RunLoop.main.add(self.windowCheckTimer!, forMode: .common)
+        }
+
+        debugStore.addMessage(
+            source: "WindowObserver",
+            message: "WindowObserver started successfully - monitoring active window",
+            group: "Informal"
+        )
+    }
+
+    // Stop the monitoring when the object is deallocated
+    private func stopMonitoring() {
+        timer?.invalidate()
+        windowCheckTimer?.invalidate()
+    }
+
+    // Update the function to be more comprehensive and thread-safe
+    private func shouldSkipProcessing() -> Bool {
+        // First check if observer is explicitly disabled
+        if !isEnabled {
+            return true
+        }
+
+        // Use our thread-safe flag instead of UI calls
+        var shouldSkip = false
+        editorCheckQueue.sync {
+            shouldSkip = editorViewPresent
+        }
+
+        return shouldSkip
+    }
+
+    // Update the active window and notify GlobalStore
+    @objc private func updateActiveWindowData() {
+        // If in drawing mode or processing should be skipped, don't update
+        if isInDrawingOperation || shouldSkipProcessing() {
+            return
+        }
+
+        // Use try-catch to prevent crashes from unexpected state
+        do {
+            let newActiveWindow = try getActiveWindow()
+
+            // Always update if we have a frontmost app, even without specific window details
+            if let app = frontmostApp {
+                let windowRef = newActiveWindow ?? "app:\(app.processIdentifier)"
+
+                // Extract the window title from the windowRef for display
+                let windowTitle: String
+                if let activeWindow = newActiveWindow {
+                    // Extract title from "pid:title" format
+                    let components = activeWindow.split(separator: ":", maxSplits: 1)
+                    windowTitle = components.count > 1 ? String(components[1]) : (app.localizedName ?? "Unknown App")
+                } else {
+                    windowTitle = app.localizedName ?? "Unknown App"
+                }
+
+                // Always update the GlobalStore, even if the window reference hasn't changed
+                // because the window title might have changed
+                if windowRef != currentActiveWindow {
+                    currentActiveWindow = windowRef
+
+                    // Use main thread for UI updates
+                    DispatchQueue.main.async {
+                        self.globalStore.updateActiveWindowData(windowTitle, pid: app.processIdentifier)
+                    }
+                } else {
+                    // Even if the window reference is the same, still update occasionally
+                    // in case the window title has changed
+                    DispatchQueue.main.async {
+                        self.globalStore.updateActiveWindowData(windowTitle, pid: app.processIdentifier)
+                    }
+                }
+            }
+
+            // Always explicitly update the dragging state in the global store to ensure synchronization
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self else { return }
+                self.globalStore.updateDraggingState(self.isDragging)
+            }
+        } catch {
+            // Log any unexpected errors but don't crash
+            addThrottledDebugMessage(
+                message: "Error updating active window data: \(error.localizedDescription)",
+                group: "Error"
+            )
+        }
+    }
+
+    // Update mouse down state handling
+    func updateMouseDownState(_ isMouseDown: Bool) {
+        // Cancel any pending state updates and timers to avoid race conditions
+        pendingStateUpdate?.cancel()
+        drawingModeTimeout?.invalidate()
+
+        // Always immediately update the internal state
+        self.isMouseDown = isMouseDown
+
+        // Always immediately update GlobalStore on the main thread
+        DispatchQueue.main.async {
+            self.globalStore.updateMouseDownState(isMouseDown)
+        }
+
+        // For fast drawing, we want to respond immediately without debouncing
+        if isInDrawingOperation {
+            // Handle the state change immediately for drawing operations
+            handleStateChangeImmediately(isMouseDown: isMouseDown)
+
+            // Reset drawing mode timer
+            if isMouseDown {
+                setupDrawingModeTimeout()
+            }
+            return
+        }
+
+        // Create a new work item for the state transition logic
+        let workItem = DispatchWorkItem { [weak self] in
+            guard let self = self else { return }
+
+            self.handleStateChangeImmediately(isMouseDown: isMouseDown)
+
+            // Update the last state change time
+            self.lastStateChangeTime = Date()
+        }
+
+        // Store the work item reference
+        pendingStateUpdate = workItem
+
+        // Check if we need to debounce
+        let now = Date()
+        let shouldDebounce = now.timeIntervalSince(lastStateChangeTime) < minimumStateChangeInterval
+
+        // If we're handling mouse down and drawing operations, minimize delay
+        if isMouseDown {
+            // Drawing operations should start fast
+            isInDrawingOperation = true
+            setupDrawingModeTimeout()
+            stateUpdateQueue.async(execute: workItem)
+        } else if shouldDebounce {
+            // For other operations, debounce as needed
+            stateUpdateQueue.asyncAfter(
+                deadline: .now() + minimumStateChangeInterval,
+                execute: workItem
+            )
+        } else {
+            stateUpdateQueue.async(execute: workItem)
+        }
+    }
+
+    // Extract the state change logic to a separate method for clarity
+    private func handleStateChangeImmediately(isMouseDown: Bool) {
+        if !isMouseDown {
+            // Handle mouse up
+            if isDragging || isDragOperation || isResizeInProgress {
+                isDragging = false
+                isDragOperation = false
+                isResizeInProgress = false
+                resizeStartTime = nil
+
+                // Signal the end of dragging to GlobalStore - ALWAYS on main thread
+                DispatchQueue.main.async {
+                    self.globalStore.updateDraggingState(false)
+                }
+
+                // Throttled logging
+                let now = Date()
+                if now.timeIntervalSince(lastDebugMessageTime) >= debugMessageMinInterval {
+                    // Log on main thread to prevent UI thread issues
+                    DispatchQueue.main.async {
+                        self.debugStore.addMessage(
+                            source: "WindowObserver",
+                            message: "Mouse button released, dragging state reset",
+                            group: "Debug"
+                        )
+                    }
+                    lastDebugMessageTime = now
+                }
+            }
+
+            // Do a deferred update if needed
+            if isResizeInProgress {
+                isResizeInProgress = false
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
+                    guard let self = self else { return }
+                    // Call on main thread since it may update UI state
+                    DispatchQueue.main.async {
+                        self.updateActiveWindowData()
+                    }
+                }
+            }
+
+            lastWindowPosition = nil
+        } else if !shouldSkipProcessing() {
+            // On mouse down, if we're not skipping processing, capture window position
+            captureCurrentWindowPosition()
+        }
+    }
+
+    // Setup a timeout to exit drawing mode after period of inactivity
+    private func setupDrawingModeTimeout() {
+        drawingModeTimeout?.invalidate()
+        drawingModeTimeout = Timer.scheduledTimer(withTimeInterval: drawingModeInterval, repeats: false) { [weak self] _ in
+            guard let self = self else { return }
+            self.isInDrawingOperation = false
+        }
+    }
+
+    // Function to get the current active window title
+    private func getActiveWindow() throws -> String? {
+        frontmostApp = NSWorkspace.shared.frontmostApplication
+        guard let frontmostApp = frontmostApp else {
+            throw WindowObserverError.noFrontmostApp
+        }
+
+        let appRef = AXUIElementCreateApplication(frontmostApp.processIdentifier)
+
+        var windowElement: CFTypeRef?
+        let windowResult = AXUIElementCopyAttributeValue(appRef, kAXFocusedWindowAttribute as CFString, &windowElement)
+
+        guard windowResult == .success, let window = windowElement else {
+            throw WindowObserverError.windowElementNotFound
+        }
+
+        // Use forced cast instead of conditional cast since AXUIElement is a CoreFoundation type
+        let axWindow = window as! AXUIElement
+        var titleRef: CFTypeRef?
+        let titleResult = AXUIElementCopyAttributeValue(axWindow, kAXTitleAttribute as CFString, &titleRef)
+
+        guard titleResult == .success else {
+            throw WindowObserverError.windowTitleNotFound
+        }
+
+        let title = titleRef as? String ?? "Untitled"
+        return "\(frontmostApp.processIdentifier):\(title)"
+    }
+
+    // New function to check the window position for drag detection
+    private func checkWindowPositionForDrag() {
+        // If mouse isn't down, we can't be dragging - ALWAYS update this state
+        if !isMouseDown {
+            if isDragging {
+                isDragging = false
+                isDragOperation = false  // Reset drag operation flag
+                // Always use main thread for UI updates
+                DispatchQueue.main.async {
+                    self.globalStore.updateDraggingState(false)
+                }
+            }
+
+            // After ensuring state is updated, return if processing should be skipped
+            if shouldSkipProcessing() {
+                return
+            }
+        } else {
+            // Use comprehensive check for whether to skip processing
+            if shouldSkipProcessing() {
+                return
+            }
+
+            // Store previous position
+            let previousPosition = currentWindowPosition
+
+            // Get current position
+            captureCurrentWindowPosition()
+
+            // Compare with the last known position to detect dragging
+            if let previousPos = previousPosition, let currentPos = currentWindowPosition {
+                let deltaX = abs(currentPos.x - previousPos.x)
+                let deltaY = abs(currentPos.y - previousPos.y)
+
+                // If position changed more than threshold, consider it a drag
+                if deltaX > dragThreshold || deltaY > dragThreshold {
+                    if !isDragging {
+                        isDragging = true
+                        isDragOperation = true  // Set the drag operation flag
+                        // Always use main thread for UI updates
+                        DispatchQueue.main.async { [weak self] in
+                            guard let self = self else { return }
+                            self.globalStore.updateDraggingState(true)
+                            self.debugStore.addMessage(
+                                source: "WindowObserver",
+                                message: "Window drag detected: moved (\(deltaX), \(deltaY))",
+                                group: "Debug"
+                            )
+                        }
+                    }
+                } else {
+                    // If we're in a drag operation but temporarily stopped moving,
+                    // maintain the dragging state (don't reset it)
+                    if isDragOperation {
+                        isDragging = true
+                        // Always use main thread for UI updates
+                        DispatchQueue.main.async {
+                            self.globalStore.updateDraggingState(true)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Capture the current window position
+    private func captureCurrentWindowPosition() {
+        // Use comprehensive check for whether to skip processing
+        if shouldSkipProcessing() {
+            return
+        }
+
+        guard let frontmostApp = NSWorkspace.shared.frontmostApplication else {
+            debugStore.addMessage(
+                source: "WindowObserver",
+                message: "No frontmost application available",
+                group: "Debug"
+            )
+            return
+        }
+
+        // Update our stored reference
+        self.frontmostApp = frontmostApp
+
+        let appRef = AXUIElementCreateApplication(frontmostApp.processIdentifier)
+        var windowElement: CFTypeRef?
+        let windowResult = AXUIElementCopyAttributeValue(appRef, kAXFocusedWindowAttribute as CFString, &windowElement)
+
+        guard windowResult == .success, let window = windowElement else {
+            debugStore.addMessage(
+                source: "WindowObserver",
+                message: "Failed to get focused window element for \(frontmostApp.localizedName ?? "Unknown")",
+                group: "Debug"
+            )
+            return
+        }
+
+        // Use forced cast since AXUIElement is a CoreFoundation type
+        let axWindow = window as! AXUIElement
+
+        // Store reference to window for efficient comparison
+        previousWindowElement = axWindow
+
+        // Get the position of the window
+        var positionRef: CFTypeRef?
+        let positionResult = AXUIElementCopyAttributeValue(axWindow, kAXPositionAttribute as CFString, &positionRef)
+
+        if positionResult == .success, let positionValue = positionRef {
+            // Use forced cast since AXValue is a CoreFoundation type
+            let axValue = positionValue as! AXValue
+            var position = CGPoint.zero
+            AXValueGetValue(axValue, .cgPoint, &position)
+
+            // Set last position if not set yet
+            if lastWindowPosition == nil {
+                lastWindowPosition = position
+            }
+
+            currentWindowPosition = position
+        } else {
+            debugStore.addMessage(
+                source: "WindowObserver",
+                message: "Failed to get window position: error \(positionResult)",
+                group: "Debug"
+            )
+        }
+    }
+
+    // Function to safely add debug messages with throttling
+    private func addThrottledDebugMessage(message: String, group: String) {
+        let now = Date()
+        if now.timeIntervalSince(lastDebugMessageTime) >= debugMessageMinInterval {
+            debugStore.addMessage(
+                source: "WindowObserver",
+                message: message,
+                group: group
+            )
+            lastDebugMessageTime = now
+        }
+    }
+
+    // Update the setEnabled method to throttle debug messages
+    func setEnabled(_ enabled: Bool) {
+        isEnabled = enabled
+
+        if !enabled {
+            // Clean up state when disabled
+            isDragging = false
+            isMouseDown = false
+            lastWindowPosition = nil
+            currentWindowPosition = nil
+            globalStore.updateDraggingState(false)
+            globalStore.updateMouseDownState(false)
+
+            // Ensure our thread-safe flag is set when manually disabling
+            editorCheckQueue.sync {
+                editorViewPresent = true
+            }
+
+            // Add extra debugging - but throttle it to prevent spamming
+            let now = Date()
+            if now.timeIntervalSince(lastDisabledMessageTime) >= debugMessageThrottleInterval {
+                debugStore.addMessage(
+                    source: "WindowObserver",
+                    message: "WindowObserver disabled - all state reset",
+                    group: "Debug"
+                )
+                lastDisabledMessageTime = now
+            }
+        } else {
+            // When re-enabling, check if we actually should be enabled
+            DispatchQueue.main.async { [weak self] in
+                self?.updateEditorWindowPresence()
+            }
+
+            // Throttle the enabled messages too
+            let now = Date()
+            if now.timeIntervalSince(lastEnabledMessageTime) >= debugMessageThrottleInterval {
+                debugStore.addMessage(
+                    source: "WindowObserver",
+                    message: "WindowObserver enabled - checking for editor windows",
+                    group: "Debug"
+                )
+                lastEnabledMessageTime = now
+            }
+        }
+    }
+
+    // New function to explicitly enable drawing mode - with more aggressive thread safety
+    func enableDrawingMode(_ enabled: Bool) {
+        // Ensure we don't cause view update cycle issues with additional async
+        let task = DispatchWorkItem { [weak self] in
+            guard let self = self else { return }
+
+            // Always execute on main thread to prevent race conditions
+            if Thread.isMainThread {
+                self.setDrawingModeInternal(enabled)
+            } else {
+                DispatchQueue.main.async {
+                    self.setDrawingModeInternal(enabled)
+                }
+            }
+        }
+
+        // Schedule with tiny delay to avoid view update cycles
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05, execute: task)
+    }
+
+    // Internal implementation that's always called on main thread
+    private func setDrawingModeInternal(_ enabled: Bool) {
+        isInDrawingOperation = enabled
+
+        // When entering drawing mode, suspend other operations that might cause UI updates
+        if enabled {
+            // Cancel any pending state updates to avoid race conditions
+            pendingStateUpdate?.cancel()
+
+            // Temporarily suspend window check timer to reduce UI updates
+            windowCheckTimer?.fireDate = Date.distantFuture
+
+            // Disable the observer to prevent any interference
+            setEnabled(false)
+
+            setupDrawingModeTimeout()
+        } else {
+            // Resume normal operation
+            windowCheckTimer?.fireDate = Date()
+            drawingModeTimeout?.invalidate()
+
+            // Re-enable the observer after a safe delay
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+                self.setEnabled(true)
+            }
+        }
+
+        // Log the mode change with throttling
+        addThrottledDebugMessage(
+            message: "Drawing mode \(enabled ? "enabled" : "disabled")",
+            group: "Debug"
+        )
+    }
+
+    // Add error enum
+    enum WindowObserverError: Error {
+        case noFrontmostApp
+        case windowElementNotFound
+        case windowTitleNotFound
+    }
+
+    deinit {
+        stopMonitoring()
+        workspaceNotificationCenter.removeObserver(self)
+        NotificationCenter.default.removeObserver(self)
+    }
+}
