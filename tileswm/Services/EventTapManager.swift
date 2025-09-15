@@ -81,15 +81,16 @@ class EventTapManager {
         let mouseDownMask = CGEventMask(1 << CGEventType.leftMouseDown.rawValue)
         let mouseDraggedMask = CGEventMask(1 << CGEventType.leftMouseDragged.rawValue)
         let mouseUpMask = CGEventMask(1 << CGEventType.leftMouseUp.rawValue)
-        let mouseMovedMask = CGEventMask(1 << CGEventType.mouseMoved.rawValue)
+        // Remove mouseMovedMask to reduce event processing load
+        // let mouseMovedMask = CGEventMask(1 << CGEventType.mouseMoved.rawValue)
         // Add new mouse button masks
         let rightMouseDownMask = CGEventMask(1 << CGEventType.rightMouseDown.rawValue)
         let rightMouseUpMask = CGEventMask(1 << CGEventType.rightMouseUp.rawValue)
         let otherMouseDownMask = CGEventMask(1 << CGEventType.otherMouseDown.rawValue)
         let otherMouseUpMask = CGEventMask(1 << CGEventType.otherMouseUp.rawValue)
 
-        // Combine masks using bitwise OR
-        let eventMask = flagsChangedMask | mouseDownMask | mouseDraggedMask | mouseUpMask | mouseMovedMask |
+        // Combine masks using bitwise OR - removed mouseMovedMask
+        let eventMask = flagsChangedMask | mouseDownMask | mouseDraggedMask | mouseUpMask |
                        rightMouseDownMask | rightMouseUpMask | otherMouseDownMask | otherMouseUpMask
 
         let selfPointer = UnsafeMutableRawPointer(Unmanaged.passRetained(self).toOpaque())
@@ -145,17 +146,20 @@ class EventTapManager {
     }
 
     private func handleEvent(type: CGEventType, event: CGEvent) {
-        // Safety check: If we don't have accessibility permission, stop monitoring
-        if !AXIsProcessTrusted() {
+        // Safety check: If we don't have accessibility permission, stop monitoring immediately
+        guard AXIsProcessTrusted() else {
             DispatchQueue.main.async { [weak self] in
                 guard let self = self else { return }
                 self.globalStore.updateAccessibilityPermission(false)
                 self.stopEventTap()
-                self.debugStore.addMessage(
-                    source: "EventTapManager",
-                    message: "Lost accessibility permission - stopping event tap",
-                    group: "Error"
-                )
+                // Only log if debug mode is enabled to prevent spam
+                if self.globalStore.global.isDebug {
+                    self.debugStore.addMessage(
+                        source: "EventTapManager",
+                        message: "Lost accessibility permission - stopping event tap",
+                        group: "Error"
+                    )
+                }
             }
             return
         }
@@ -229,7 +233,8 @@ class EventTapManager {
             }
 
         case .mouseMoved, .leftMouseDragged:
-            // We don't need to handle drag detection here anymore as WindowObserver handles it
+            // We removed mouseMoved from the event mask to reduce processing load
+            // WindowObserver handles drag detection through position monitoring instead
             break
 
         default:

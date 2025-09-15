@@ -257,11 +257,13 @@ final class WindowObserver {
         updateActiveWindowData()
 
         // Start a timer to check more frequently for window changes
-        timer = Timer.scheduledTimer(timeInterval: 0.2, target: self, selector: #selector(updateActiveWindowData), userInfo: nil, repeats: true)
+        // Reduce frequency from 0.2 to 0.5 seconds to reduce system load
+        timer = Timer.scheduledTimer(timeInterval: 0.5, target: self, selector: #selector(updateActiveWindowData), userInfo: nil, repeats: true)
 
         // Start a more frequent timer for window position checks - make it run on main thread
+        // Reduce frequency from 0.05 to 0.1 to reduce system load and errors
         DispatchQueue.main.async {
-            self.windowCheckTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
+            self.windowCheckTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
                 self?.checkWindowPositionForDrag()
             }
             RunLoop.main.add(self.windowCheckTimer!, forMode: .common)
@@ -300,6 +302,11 @@ final class WindowObserver {
     @objc private func updateActiveWindowData() {
         // If in drawing mode or processing should be skipped, don't update
         if isInDrawingOperation || shouldSkipProcessing() {
+            return
+        }
+
+        // Early return if accessibility is not available to prevent API errors
+        guard AXIsProcessTrusted() else {
             return
         }
 
@@ -345,11 +352,14 @@ final class WindowObserver {
                 self.globalStore.updateDraggingState(self.isDragging)
             }
         } catch {
-            // Log any unexpected errors but don't crash
-            addThrottledDebugMessage(
-                message: "Error updating active window data: \(error.localizedDescription)",
-                group: "Error"
-            )
+            // Silently handle accessibility API errors during idle to prevent log spam
+            // Only log errors if debug mode is enabled and we haven't logged recently
+            if globalStore.global.isDebug {
+                addThrottledDebugMessage(
+                    message: "Error updating active window data: \(error.localizedDescription)",
+                    group: "Error"
+                )
+            }
         }
     }
 
@@ -428,9 +438,9 @@ final class WindowObserver {
                     self.globalStore.updateDraggingState(false)
                 }
 
-                // Throttled logging
+                // Throttled logging - only log if debug mode is enabled and sufficient time has passed
                 let now = Date()
-                if now.timeIntervalSince(lastDebugMessageTime) >= debugMessageMinInterval {
+                if globalStore.global.isDebug && now.timeIntervalSince(lastDebugMessageTime) >= debugMessageMinInterval {
                     // Log on main thread to prevent UI thread issues
                     DispatchQueue.main.async {
                         self.debugStore.addMessage(
@@ -487,8 +497,12 @@ final class WindowObserver {
             throw WindowObserverError.windowElementNotFound
         }
 
-        // Use forced cast instead of conditional cast since AXUIElement is a CoreFoundation type
+        // Safe casting with proper error handling
+        guard CFGetTypeID(window) == AXUIElementGetTypeID() else {
+            throw WindowObserverError.windowElementNotFound
+        }
         let axWindow = window as! AXUIElement
+
         var titleRef: CFTypeRef?
         let titleResult = AXUIElementCopyAttributeValue(axWindow, kAXTitleAttribute as CFString, &titleRef)
 
@@ -502,6 +516,12 @@ final class WindowObserver {
 
     // New function to check the window position for drag detection
     private func checkWindowPositionForDrag() {
+        // Early return if accessibility is not available to prevent API errors
+        guard AXIsProcessTrusted() else {
+            // Don't spam debug messages about accessibility
+            return
+        }
+
         // If mouse isn't down, we can't be dragging - ALWAYS update this state
         if !isMouseDown {
             if isDragging {
@@ -526,8 +546,13 @@ final class WindowObserver {
             // Store previous position
             let previousPosition = currentWindowPosition
 
-            // Get current position
-            captureCurrentWindowPosition()
+            // Get current position - with error handling
+            do {
+                try captureCurrentWindowPositionSafely()
+            } catch {
+                // Silently handle errors to prevent log spam
+                return
+            }
 
             // Compare with the last known position to detect dragging
             if let previousPos = previousPosition, let currentPos = currentWindowPosition {
@@ -567,18 +592,22 @@ final class WindowObserver {
 
     // Capture the current window position
     private func captureCurrentWindowPosition() {
+        do {
+            try captureCurrentWindowPositionSafely()
+        } catch {
+            // Silently handle errors to prevent debug spam during idle
+        }
+    }
+
+    // Safe version of position capture with proper error handling
+    private func captureCurrentWindowPositionSafely() throws {
         // Use comprehensive check for whether to skip processing
         if shouldSkipProcessing() {
             return
         }
 
         guard let frontmostApp = NSWorkspace.shared.frontmostApplication else {
-            debugStore.addMessage(
-                source: "WindowObserver",
-                message: "No frontmost application available",
-                group: "Debug"
-            )
-            return
+            throw WindowObserverError.noFrontmostApp
         }
 
         // Update our stored reference
@@ -589,15 +618,13 @@ final class WindowObserver {
         let windowResult = AXUIElementCopyAttributeValue(appRef, kAXFocusedWindowAttribute as CFString, &windowElement)
 
         guard windowResult == .success, let window = windowElement else {
-            debugStore.addMessage(
-                source: "WindowObserver",
-                message: "Failed to get focused window element for \(frontmostApp.localizedName ?? "Unknown")",
-                group: "Debug"
-            )
-            return
+            throw WindowObserverError.windowElementNotFound
         }
 
-        // Use forced cast since AXUIElement is a CoreFoundation type
+        // Use safe casting with proper error handling
+        guard CFGetTypeID(window) == AXUIElementGetTypeID() else {
+            throw WindowObserverError.windowElementNotFound
+        }
         let axWindow = window as! AXUIElement
 
         // Store reference to window for efficient comparison
@@ -608,23 +635,23 @@ final class WindowObserver {
         let positionResult = AXUIElementCopyAttributeValue(axWindow, kAXPositionAttribute as CFString, &positionRef)
 
         if positionResult == .success, let positionValue = positionRef {
-            // Use forced cast since AXValue is a CoreFoundation type
+            // Safe casting with proper error handling
+            guard CFGetTypeID(positionValue) == AXValueGetTypeID() else {
+                throw WindowObserverError.windowElementNotFound
+            }
             let axValue = positionValue as! AXValue
             var position = CGPoint.zero
-            AXValueGetValue(axValue, .cgPoint, &position)
-
-            // Set last position if not set yet
-            if lastWindowPosition == nil {
-                lastWindowPosition = position
+            if AXValueGetValue(axValue, .cgPoint, &position) {
+                // Set last position if not set yet
+                if lastWindowPosition == nil {
+                    lastWindowPosition = position
+                }
+                currentWindowPosition = position
+            } else {
+                throw WindowObserverError.windowElementNotFound
             }
-
-            currentWindowPosition = position
         } else {
-            debugStore.addMessage(
-                source: "WindowObserver",
-                message: "Failed to get window position: error \(positionResult)",
-                group: "Debug"
-            )
+            throw WindowObserverError.windowElementNotFound
         }
     }
 
