@@ -1,0 +1,38 @@
+# macOS system files
+.DS_Store
+
+# Xcode
+*.xcworkspace
+*.xcuserstate
+*.xcuserdata
+*.xccheckout
+*.moved-aside
+DerivedData/
+build/
+*.pbxuser
+!default.pbxuser
+
+# Swift Package Manager
+/.build/
+/Packages/
+/.swiftpm/xcode/package.xcworkspace
+
+# CocoaPods
+Pods/
+
+# Carthage
+Carthage/Build/
+
+# Fastlane
+fastlane/report.xml
+fastlane/Preview.html
+fastlane/screenshots/**/*.png
+fastlane/test_output
+
+# App support files
+*.xcuserdatad
+*.swp
+*.swo
+
+# Application Support (for runtime data, not source)
+tileswm/tileswmAppSupport/
