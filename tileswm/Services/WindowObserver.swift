@@ -169,11 +169,11 @@ final class WindowObserver {
     }
 
     @objc private func activeApplicationDidChange(_ notification: Notification) {
-        // Skip if we're in a drawing operation
-        if isInDrawingOperation {
+        // If drawing mode is active only skip while user is interacting (mouse down/dragging)
+        if isInDrawingOperation && (isMouseDown || isDragging || isDragOperation) {
             debugStore.addMessage(
                 source: "WindowObserver",
-                message: "Skipping active app change because isInDrawingOperation is true",
+                message: "Skipping active app change because isInDrawingOperation is true and interaction in progress",
                 group: "Debug"
             )
             return
@@ -258,7 +258,13 @@ final class WindowObserver {
 
         // Start a timer to check more frequently for window changes
         // Reduce frequency from 0.2 to 0.5 seconds to reduce system load
-        timer = Timer.scheduledTimer(timeInterval: 0.5, target: self, selector: #selector(updateActiveWindowData), userInfo: nil, repeats: true)
+        // Ensure timer is scheduled on the main run loop
+        DispatchQueue.main.async {
+            self.timer = Timer.scheduledTimer(timeInterval: 0.5, target: self, selector: #selector(self.updateActiveWindowData), userInfo: nil, repeats: true)
+            if let timer = self.timer {
+                RunLoop.main.add(timer, forMode: .common)
+            }
+        }
 
         // Start a more frequent timer for window position checks - make it run on main thread
         // Reduce frequency from 0.05 to 0.1 to reduce system load and errors
@@ -300,13 +306,21 @@ final class WindowObserver {
 
     // Update the active window and notify GlobalStore
     @objc private func updateActiveWindowData() {
-        // If in drawing mode or processing should be skipped, don't update
-        if isInDrawingOperation || shouldSkipProcessing() {
+        // Skip only if we are in drawing mode AND actively interacting; otherwise allow updates
+        if (isInDrawingOperation && (isMouseDown || isDragging || isDragOperation)) || shouldSkipProcessing() {
             return
         }
 
-        // Early return if accessibility is not available to prevent API errors
+        // Always compute fallbacks via NSWorkspace (doesn't require AX)
+        let workspaceApp = NSWorkspace.shared.frontmostApplication
+        let fallbackTitle = workspaceApp?.localizedName ?? "Unknown App"
+        let fallbackPid = workspaceApp?.processIdentifier
+
+        // If accessibility is not available, still update with fallbacks
         guard AXIsProcessTrusted() else {
+            DispatchQueue.main.async {
+                self.globalStore.updateActiveWindowData(fallbackTitle, pid: fallbackPid)
+            }
             return
         }
 
@@ -315,7 +329,7 @@ final class WindowObserver {
             let newActiveWindow = try getActiveWindow()
 
             // Always update if we have a frontmost app, even without specific window details
-            if let app = frontmostApp {
+            if let app = frontmostApp ?? workspaceApp {
                 let windowRef = newActiveWindow ?? "app:\(app.processIdentifier)"
 
                 // Extract the window title from the windowRef for display
@@ -344,6 +358,11 @@ final class WindowObserver {
                         self.globalStore.updateActiveWindowData(windowTitle, pid: app.processIdentifier)
                     }
                 }
+            } else {
+                // No app reference — use fallback
+                DispatchQueue.main.async {
+                    self.globalStore.updateActiveWindowData(fallbackTitle, pid: fallbackPid)
+                }
             }
 
             // Always explicitly update the dragging state in the global store to ensure synchronization
@@ -352,6 +371,11 @@ final class WindowObserver {
                 self.globalStore.updateDraggingState(self.isDragging)
             }
         } catch {
+            // On AX failure, still update with fallbacks
+            DispatchQueue.main.async {
+                self.globalStore.updateActiveWindowData(fallbackTitle, pid: fallbackPid)
+            }
+
             // Silently handle accessibility API errors during idle to prevent log spam
             // Only log errors if debug mode is enabled and we haven't logged recently
             if globalStore.global.isDebug {
