@@ -65,16 +65,37 @@ class AccessibilityHelper {
             // Bring app to foreground to help System Settings surface the prompt reliably
             NSApp.activate(ignoringOtherApps: true)
             let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
-            _ = AXIsProcessTrustedWithOptions(options)
+            let prompted = AXIsProcessTrustedWithOptions(options)
 
             self.debugStore.addMessage(
                 source: "AccessibilityHelper",
-                message: "Requested accessibility trust prompt",
+                message: "Requested accessibility trust prompt (sandboxed=\(self.isSandboxed()), result=\(prompted))",
                 group: "Informal"
             )
 
-            // Do not auto-open System Settings. Provide a dedicated action elsewhere to open it.
+            // In sandboxed apps, the XPC agent that shows the inline prompt can be blocked
+            // by the sandbox. If we didn't get trust and the app remains unlisted, open
+            // System Settings to the Accessibility pane as a fallback.
+            if self.isSandboxed() && !AXIsProcessTrusted() {
+                self.openAccessibilitySettings()
+            }
         }
+    }
+
+    private func openAccessibilitySettings() {
+        if let settingsUrl = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            NSWorkspace.shared.open(settingsUrl)
+            self.debugStore.addMessage(
+                source: "AccessibilityHelper",
+                message: "Opened System Settings Privacy > Accessibility",
+                group: "Informal"
+            )
+        }
+    }
+
+    private func isSandboxed() -> Bool {
+        // Presence of this environment variable indicates App Sandbox
+        return ProcessInfo.processInfo.environment["APP_SANDBOX_CONTAINER_ID"] != nil
     }
 
     private func startPermissionMonitoring() {
