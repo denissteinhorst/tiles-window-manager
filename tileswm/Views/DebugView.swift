@@ -7,6 +7,7 @@ struct DebugView: View {
     @State private var autoScroll = true
     @State private var selectedSource: String = "All Messages"
     @State private var cursorPosition = CursorPosition(x: 0, y: 0)
+    @State private var showCopyConsoleFeedback = false
     private let timer = Timer.publish(every: 0.1, on: .main, in: .common).autoconnect()
 
     private var availableSources: [String] {
@@ -49,6 +50,35 @@ struct DebugView: View {
                 }
                 .controlSize(.small)
 
+                Button("🟢Copy Console") {
+                    let text = consoleTextToCopy()
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(text, forType: .string)
+
+                    withAnimation {
+                        showCopyConsoleFeedback = true
+                    }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                        withAnimation {
+                            showCopyConsoleFeedback = false
+                        }
+                    }
+                }
+                .help("Copy all currently visible messages to clipboard")
+                .controlSize(.small)
+
+                Group {
+                    if showCopyConsoleFeedback {
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundColor(.green)
+                            .font(.system(size: 12))
+                            .transition(.opacity)
+                    } else {
+                        Color.clear
+                            .frame(width: 16, height: 16)
+                    }
+                }
+
                 Button("🟢Clear Console") {
                     debugStore.clearAllMessages()
                     debugStore.addMessage(
@@ -82,5 +112,35 @@ struct DebugView: View {
         .onReceive(timer) { _ in
             cursorPosition = EventTapManager.shared.getCurrentCursorPosition()
         }
+    }
+
+    // MARK: - Helpers
+    private static let dateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss.SSS"
+        return formatter
+    }()
+
+    private func formattedDate(_ date: Date) -> String {
+        Self.dateFormatter.string(from: date)
+    }
+
+    private func consoleTextToCopy() -> String {
+        // If debugging is disabled, reflect that in the copied text
+        guard globalStore.global.isDebug else {
+            return "Debugging is disabled. Enable it in settings to capture messages."
+        }
+
+        let messagesToCopy: [DebugMessage]
+        if selectedSource == "All Messages" {
+            messagesToCopy = debugStore.messages
+        } else {
+            messagesToCopy = debugStore.messages.filter { $0.source == selectedSource }
+        }
+
+        // Format similar to the console rows
+        return messagesToCopy.map { msg in
+            "\(formattedDate(msg.date)) [\(msg.source) : \(msg.group)] \(msg.message)"
+        }.joined(separator: "\n")
     }
 }

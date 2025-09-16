@@ -5,7 +5,7 @@
 	<key>com.apple.security.accessibility</key>
 	<true/>
 	<key>com.apple.security.app-sandbox</key>
-	<false/>
+	<true/>
 	<key>com.apple.security.files.user-selected.read-write</key>
 	<true/>
 	<key>com.apple.security.temporary-exception.mach-lookup.global-name</key>
