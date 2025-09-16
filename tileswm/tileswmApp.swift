@@ -19,8 +19,9 @@ struct tileswmApp: App {
     private let windowManager = AppWindowManager()
 
     init() {
+        // Initialize on main to avoid delaying permission prompt
+        _ = AccessibilityHelper.shared
         DispatchQueue.global(qos: .userInitiated).async {
-            _ = AccessibilityHelper.shared
             _ = WindowObserver.shared // Initialize window observer
             _ = WindowManager.shared // Initialize window manager
         }
@@ -32,8 +33,11 @@ struct tileswmApp: App {
 
         // If in debug mode, schedule window to open after a short delay
         if GlobalStore.shared.global.isDebug {
+            // Only open settings if we already have accessibility permission
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                AppWindowManager.openSettingsWindow()
+                if GlobalStore.shared.global.hasAccessibilityPerm {
+                    AppWindowManager.openSettingsWindow()
+                }
             }
         }
     }

@@ -11,8 +11,8 @@ class AccessibilityHelper {
     private init() {
         self.globalStore = GlobalStore.shared
         self.debugStore = DebugStore.shared
-        // Start permission check in background
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+        // Run permission check immediately on the main thread for instant prompt
+        DispatchQueue.main.async { [weak self] in
             self?.checkInitialAccessibilityPermission()
         }
     }
@@ -36,51 +36,64 @@ class AccessibilityHelper {
             } else {
                 self.debugStore.addMessage(
                     source: "AccessibilityHelper",
-                    message: "No initial accessibility permission",
+                    message: "No initial accessibility permission — requesting trust prompt",
                     group: "Informal"
                 )
-                self.showAccessibilityInstructions()
-            }
-        }
-    }
-
-    private func showAccessibilityInstructions() {
-        DispatchQueue.main.async {
-            let alert = NSAlert()
-            alert.messageText = "Accessibility Permission Required"
-            alert.informativeText = "TilesWM needs your permission manage Windows for you. Please enable it in System Settings → Privacy & Security → Accessibility → Activate TilesWM ."
-            alert.alertStyle = .informational
-            alert.addButton(withTitle: "Open System Settings")
-            alert.addButton(withTitle: "Quit and Reopen")
-
-            NSApp.activate(ignoringOtherApps: true)
-
-            let response = alert.runModal()
-
-            if response == .alertFirstButtonReturn {
+                // Trigger the system trust prompt immediately to auto-add the app
+                // to the Accessibility list, then open System Settings as fallback.
                 self.requestSystemAccessibility()
-            } else if response == .alertSecondButtonReturn {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {
-                    restartApplication()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                    if !AXIsProcessTrusted(), let settingsUrl = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+                        NSWorkspace.shared.open(settingsUrl)
+                        self.debugStore.addMessage(
+                            source: "AccessibilityHelper",
+                            message: "Opened System Settings → Accessibility (automatic fallback)",
+                            group: "Informal"
+                        )
+                    }
                 }
             }
         }
+    }
+
+    // Kept for potential manual invocation from a menu action, but not used during boot.
+    private func showAccessibilityInstructions() {
         self.debugStore.addMessage(
             source: "AccessibilityHelper",
-            message: "Triggered accessibility permission request",
+            message: "Accessibility instructions were requested",
             group: "Informal"
         )
+        if let settingsUrl = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            NSWorkspace.shared.open(settingsUrl)
+        }
     }
 
     private func requestSystemAccessibility() {
-        DispatchQueue.global(qos: .userInitiated).async {
-            if let settingsUrl = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
-                NSWorkspace.shared.open(settingsUrl)
-            }
+        // First, trigger the official Accessibility trust prompt. This ensures
+        // macOS auto-adds the app to the list so the user can simply toggle it on.
+        DispatchQueue.main.async {
+            // Bring app to foreground to help System Settings surface the prompt reliably
+            NSApp.activate(ignoringOtherApps: true)
+            let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+            _ = AXIsProcessTrustedWithOptions(options)
 
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                let options: NSDictionary = [kAXTrustedCheckOptionPrompt.takeUnretainedValue(): true]
-                AXIsProcessTrustedWithOptions(options)
+            self.debugStore.addMessage(
+                source: "AccessibilityHelper",
+                message: "Requested accessibility trust prompt",
+                group: "Informal"
+            )
+
+            // As a fallback, if we are still not trusted shortly after, open System Settings
+            // to the Accessibility pane to guide the user.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                if !AXIsProcessTrusted(), let settingsUrl = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+                    NSWorkspace.shared.open(settingsUrl)
+                    self.debugStore.addMessage(
+                        source: "AccessibilityHelper",
+                        message: "Opened System Settings → Accessibility (fallback)",
+                        group: "Informal"
+                    )
+                }
             }
         }
     }
