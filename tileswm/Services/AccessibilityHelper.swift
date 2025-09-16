@@ -40,18 +40,8 @@ class AccessibilityHelper {
                     group: "Informal"
                 )
                 // Trigger the system trust prompt immediately to auto-add the app
-                // to the Accessibility list, then open System Settings as fallback.
+                // to the Accessibility list. Do not open System Settings automatically.
                 self.requestSystemAccessibility()
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                    if !AXIsProcessTrusted(), let settingsUrl = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
-                        NSWorkspace.shared.open(settingsUrl)
-                        self.debugStore.addMessage(
-                            source: "AccessibilityHelper",
-                            message: "Opened System Settings → Accessibility (automatic fallback)",
-                            group: "Informal"
-                        )
-                    }
-                }
             }
         }
     }
@@ -83,18 +73,7 @@ class AccessibilityHelper {
                 group: "Informal"
             )
 
-            // As a fallback, if we are still not trusted shortly after, open System Settings
-            // to the Accessibility pane to guide the user.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                if !AXIsProcessTrusted(), let settingsUrl = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
-                    NSWorkspace.shared.open(settingsUrl)
-                    self.debugStore.addMessage(
-                        source: "AccessibilityHelper",
-                        message: "Opened System Settings → Accessibility (fallback)",
-                        group: "Informal"
-                    )
-                }
-            }
+            // Do not auto-open System Settings. Provide a dedicated action elsewhere to open it.
         }
     }
 
