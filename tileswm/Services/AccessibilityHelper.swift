@@ -73,12 +73,8 @@ class AccessibilityHelper {
                 group: "Informal"
             )
 
-            // In sandboxed apps, the XPC agent that shows the inline prompt can be blocked
-            // by the sandbox. If we didn't get trust and the app remains unlisted, open
-            // System Settings to the Accessibility pane as a fallback.
-            if self.isSandboxed() && !AXIsProcessTrusted() {
-                self.openAccessibilitySettings()
-            }
+            // Do not auto-open System Settings here. Provide a dedicated user action (button)
+            // to open the Accessibility pane if needed.
         }
     }
 
