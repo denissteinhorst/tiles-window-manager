@@ -46,40 +46,56 @@ class WindowManager {
         // Enable debug messages in DebugStore
         debugStore.isDebugEnabled = true
 
-        // Ensure accessibility permissions are enabled
-        let checkOptPrompt = kAXTrustedCheckOptionPrompt.takeUnretainedValue()
-        let options = [checkOptPrompt: true] as CFDictionary
-        let accessibilityEnabled = AXIsProcessTrustedWithOptions(options)
+        // Always subscribe to GlobalStore updates so we react when permissions change at runtime
+        globalStore.$global
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] newGlobal in
+                guard let self = self else { return }
+                let previous = self.state
+                self.state = newGlobal
 
-        // Set up observers and subscriptions only if accessibility is enabled
-        if accessibilityEnabled {
-            startMainObserver()
-
-            // Subscribe to GlobalStore updates only
-            globalStore.$global
-                .receive(on: DispatchQueue.main)
-                .sink { [weak self] newGlobal in
-                    self?.state = newGlobal
-
-                    // Handle active profile changes by name
-                    if let profileString = newGlobal.currentActiveProfile,
-                    let uuid = UUID(uuidString: profileString),
-                    let profile = self?.profileStore.profiles.first(where: { $0.id == uuid }) {
-                        // Check if this is a different profile
-                        if self?.currentProfileId != profile.id {
-                            self?.debugStore.addMessage(
-                                source: "WindowManager",
-                                message: "Profile changed from GlobalStore: \(profile.name)",
-                                group: "Debug"
-                            )
-                            self?.currentProfileId = profile.id
-                            self?.activeProfile = profile
-                            self?.handleProfileChange(profile)
-                        }
+                // Start/stop main observer when AX permission toggles
+                if previous.hasAccessibilityPerm != newGlobal.hasAccessibilityPerm {
+                    if newGlobal.hasAccessibilityPerm {
+                        self.debugStore.addMessage(
+                            source: "WindowManager",
+                            message: "Accessibility permission granted — (re)starting observers",
+                            group: "Informal"
+                        )
+                        self.startMainObserver()
+                    } else {
+                        self.debugStore.addMessage(
+                            source: "WindowManager",
+                            message: "Accessibility permission revoked — stopping observers and clearing overlays",
+                            group: "Informal"
+                        )
+                        self.stopTileMatching()
+                        self.highlightMatchingTile(state: false)
+                        self.stopMainObserver()
                     }
                 }
-                .store(in: &cancellables)
-        }
+
+                // Handle active profile changes by name
+                if let profileString = newGlobal.currentActiveProfile,
+                   let uuid = UUID(uuidString: profileString),
+                   let profile = self.profileStore.profiles.first(where: { $0.id == uuid }) {
+                    // Check if this is a different profile
+                    if self.currentProfileId != profile.id {
+                        self.debugStore.addMessage(
+                            source: "WindowManager",
+                            message: "Profile changed from GlobalStore: \(profile.name)",
+                            group: "Debug"
+                        )
+                        self.currentProfileId = profile.id
+                        self.activeProfile = profile
+                        self.handleProfileChange(profile)
+                    }
+                }
+            }
+            .store(in: &cancellables)
+
+        // Start the main observer loop; it will early-exit when permission is missing
+        startMainObserver()
 
         // Set initial value
         activeProfile = profileStore.getActiveProfile()
@@ -126,33 +142,51 @@ class WindowManager {
 
     // Initiates the main observer timer and starts the "main loop" monitoring for utility key + dragging
     private func startMainObserver() {
-        observerTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
-            self?.mainObserver()
-        }
+        // Ensure timer runs on the main run loop so it always fires
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+            // Avoid creating multiple timers
+            if self.observerTimer != nil { return }
+            let timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+                self?.mainObserver()
+            }
+            self.observerTimer = timer
+            RunLoop.main.add(timer, forMode: .common)
 
-        debugStore.addMessage(
-            source: "WindowManager",
-            message: "Started main observer",
-            group: "Informal"
-        )
+            self.debugStore.addMessage(
+                source: "WindowManager",
+                message: "Started main observer",
+                group: "Informal"
+            )
+        }
     }
 
     // Stops the main observer timer and clears the "main loop" monitoring
     private func stopMainObserver() {
-        observerTimer?.invalidate()
-        observerTimer = nil
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+            self.observerTimer?.invalidate()
+            self.observerTimer = nil
 
-        debugStore.addMessage(
-            source: "WindowManager",
-            message: "Stopped main observer",
-            group: "Informal"
-        )
+            self.debugStore.addMessage(
+                source: "WindowManager",
+                message: "Stopped main observer",
+                group: "Informal"
+            )
+        }
     }
 
     // Handles the start of tile matching when utility key + dragging is detected (precondition based timer)
     private func startTileMatching() {
-        tileMatchTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
-            self?.findMatchingTile()
+        // Ensure this timer runs on the main run loop
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+            self.tileMatchTimer?.invalidate()
+            let timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+                self?.findMatchingTile()
+            }
+            self.tileMatchTimer = timer
+            RunLoop.main.add(timer, forMode: .common)
         }
     }
 
@@ -700,6 +734,15 @@ class WindowManager {
     // MARK: - Main Observer
     // Main observer method that checks for utility key + dragging state changes
     private func mainObserver() {
+        // If we don't have accessibility permission, ensure we clean up UI and skip work
+        if !state.hasAccessibilityPerm {
+            if isPreconditionMet {
+                isPreconditionMet = false
+                stopTileMatching()
+                highlightMatchingTile(state: false)
+            }
+            return
+        }
         // Only block if regular window is open (not overlay)
         if ProfileEditorViewController.isRegularWindowOpen {
             if isPreconditionMet {

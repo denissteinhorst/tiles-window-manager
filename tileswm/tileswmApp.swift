@@ -27,19 +27,6 @@ struct tileswmApp: App {
         }
         // Start monitoring cursor position
         GlobalStore.shared.startMonitoringCursorPosition()
-
-        // Set initial settings window state based on debug mode
-        _showSettings = State(initialValue: GlobalStore.shared.global.isDebug)
-
-        // If in debug mode, schedule window to open after a short delay
-        if GlobalStore.shared.global.isDebug {
-            // Only open settings if we already have accessibility permission
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                if GlobalStore.shared.global.hasAccessibilityPerm {
-                    AppWindowManager.openSettingsWindow()
-                }
-            }
-        }
     }
 
     var body: some Scene {
@@ -61,12 +48,7 @@ struct tileswmApp: App {
         // Settings Window Scene
         WindowGroup("Settings") {
             SettingsView(profileController: profileListController)
-                .onAppear {
-                    if globalStore.global.isDebug {
-                        // Make sure the app is activated and brought to foreground
-                        NSApp.activate(ignoringOtherApps: true)
-                    }
-                }
+                // Do not auto-activate; explicit opening will handle focus
         }
         .defaultPosition(.center)
         .defaultSize(width: 800, height: 600)

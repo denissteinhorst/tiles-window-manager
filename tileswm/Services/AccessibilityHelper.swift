@@ -17,6 +17,27 @@ class AccessibilityHelper {
         }
     }
 
+    // Expose an action to request AX permission and open System Settings from UI
+    func requestAccessibilityPermissionAndOpenSettings() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+            self.debugStore.addMessage(
+                source: "AccessibilityHelper",
+                message: "User requested Accessibility permission + open settings",
+                group: "Informal"
+            )
+
+            // Trigger the system trust prompt first
+            self.requestSystemAccessibility()
+
+            // Then open the Accessibility pane to let the user toggle the switch
+            // Small delay lets the system register the app in the list first
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                self.openAccessibilitySettings()
+            }
+        }
+    }
+
     private func checkInitialAccessibilityPermission() {
         let hasPermission = AXIsProcessTrusted()
 

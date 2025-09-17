@@ -6,11 +6,27 @@ struct TrayMenuView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TitleBar()
-            AddProfileRow()
-            ProfileListView()
-            Divider()
-            MenuSection()
+            if globalStore.global.hasAccessibilityPerm {
+                TitleBar()
+                AddProfileRow()
+                ProfileListView()
+                Divider()
+                MenuSection()
+            } else {
+                // Limited menu when Accessibility permission is missing
+                VStack(spacing: -2) {
+                    MenuItem(title: "No Authorization to move Windows", color: .secondary, action: nil, isDisabled: true)
+                    MenuItem(
+                        title: "Authorize",
+                        action: { AccessibilityHelper.shared.requestAccessibilityPermissionAndOpenSettings() }
+                    )
+                    MenuItem(
+                        title: "Quit",
+                        action: { closeApplication() }
+                    )
+                }
+                .padding(.bottom, -3)
+            }
         }
         .fixedSize(horizontal: false, vertical: false)
         .padding(.horizontal, Theme.Padding.horizontal)
@@ -118,6 +134,7 @@ struct MenuItem: View {
     var icon: String = ""
     var color: Color = .primary
     var action: (() -> Void)? = nil
+    var isDisabled: Bool = false
     @State private var isHovered: Bool = false
     @Environment(\.colorScheme) private var colorScheme
 
@@ -143,12 +160,14 @@ struct MenuItem: View {
         .background(
             RoundedRectangle(cornerRadius: 6)
                 .fill(Color.accentColor)
-                .opacity(isHovered ? 1 : 0)
+                .opacity((isHovered && !isDisabled) ? 1 : 0)
                 .padding(.vertical, 3)
         )
-        .foregroundColor(isHovered ? .white : textColor)
-        .onHover { hovering in isHovered = hovering }
+        .foregroundColor(isDisabled ? .secondary : (isHovered ? .white : textColor))
+        .opacity(isDisabled ? 0.6 : 1.0)
+        .onHover { hovering in isHovered = hovering && !isDisabled }
         .onTapGesture {
+            guard !isDisabled else { return }
             action?()
         }
     }
