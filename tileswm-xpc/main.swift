@@ -50,7 +50,7 @@ func performTask(with message: XPCReceivedMessage) -> Encodable? {
 /*
 
  To use this service from an app or other process, use XPCSession to establish a connection to the service.
- 
+
     do {
         session = try XPCSession(xpcService: "dev.steinhorst.tileswm.xpcservicehelper.tileswm-xpc")
     } catch {
@@ -72,7 +72,7 @@ func performTask(with message: XPCReceivedMessage) -> Encodable? {
     }
 
  When you're done using the connection, cancel it by doing the following:
- 
+
     session.cancel(reason: "Done with calculation")
 
  */
