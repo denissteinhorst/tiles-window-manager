@@ -27,6 +27,9 @@ struct tileswmApp: App {
         }
         // Start monitoring cursor position
         GlobalStore.shared.startMonitoringCursorPosition()
+
+        // Eagerly initialize the XPC service so it's ready when the app starts
+        XPCServiceClient.shared.warmUp()
     }
 
     var body: some Scene {

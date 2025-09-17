@@ -6,9 +6,48 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		118A622D2E7ABBCF004C165E /* tileswm-xpc.xpc in Embed XPC Services */ = {isa = PBXBuildFile; fileRef = 118A62232E7ABBCF004C165E /* tileswm-xpc.xpc */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		118A622B2E7ABBCF004C165E /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 115B1BBB2D671521003DA16C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 118A62222E7ABBCF004C165E;
+			remoteInfo = "tileswm-xpc";
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		118A621C2E7AB82B004C165E /* Embed XPC Services */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/XPCServices";
+			dstSubfolderSpec = 16;
+			files = (
+				118A622D2E7ABBCF004C165E /* tileswm-xpc.xpc in Embed XPC Services */,
+			);
+			name = "Embed XPC Services";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
 		115B1BC32D671521003DA16C /* tileswm.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = tileswm.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		118A62232E7ABBCF004C165E /* tileswm-xpc.xpc */ = {isa = PBXFileReference; explicitFileType = "wrapper.xpc-service"; includeInIndex = 0; path = "tileswm-xpc.xpc"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		118A622E2E7ABBCF004C165E /* Exceptions for "tileswm-xpc" folder in "tileswm-xpc" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 118A62222E7ABBCF004C165E /* tileswm-xpc */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		115B1BC52D671521003DA16C /* tileswm */ = {
@@ -16,10 +55,30 @@
 			path = tileswm;
 			sourceTree = "<group>";
 		};
+		118A620E2E7AB82B004C165E /* xpcservicehelper */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = xpcservicehelper;
+			sourceTree = "<group>";
+		};
+		118A62242E7ABBCF004C165E /* tileswm-xpc */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				118A622E2E7ABBCF004C165E /* Exceptions for "tileswm-xpc" folder in "tileswm-xpc" target */,
+			);
+			path = "tileswm-xpc";
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		115B1BC02D671521003DA16C /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		118A62202E7ABBCF004C165E /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -33,6 +92,8 @@
 			isa = PBXGroup;
 			children = (
 				115B1BC52D671521003DA16C /* tileswm */,
+				118A620E2E7AB82B004C165E /* xpcservicehelper */,
+				118A62242E7ABBCF004C165E /* tileswm-xpc */,
 				115B1BC42D671521003DA16C /* Products */,
 			);
 			sourceTree = "<group>";
@@ -41,6 +102,7 @@
 			isa = PBXGroup;
 			children = (
 				115B1BC32D671521003DA16C /* tileswm.app */,
+				118A62232E7ABBCF004C165E /* tileswm-xpc.xpc */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -55,10 +117,12 @@
 				115B1BBF2D671521003DA16C /* Sources */,
 				115B1BC02D671521003DA16C /* Frameworks */,
 				115B1BC12D671521003DA16C /* Resources */,
+				118A621C2E7AB82B004C165E /* Embed XPC Services */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				118A622C2E7ABBCF004C165E /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				115B1BC52D671521003DA16C /* tileswm */,
@@ -70,6 +134,28 @@
 			productReference = 115B1BC32D671521003DA16C /* tileswm.app */;
 			productType = "com.apple.product-type.application";
 		};
+		118A62222E7ABBCF004C165E /* tileswm-xpc */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 118A622F2E7ABBCF004C165E /* Build configuration list for PBXNativeTarget "tileswm-xpc" */;
+			buildPhases = (
+				118A621F2E7ABBCF004C165E /* Sources */,
+				118A62202E7ABBCF004C165E /* Frameworks */,
+				118A62212E7ABBCF004C165E /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				118A62242E7ABBCF004C165E /* tileswm-xpc */,
+			);
+			name = "tileswm-xpc";
+			packageProductDependencies = (
+			);
+			productName = "tileswm-xpc";
+			productReference = 118A62232E7ABBCF004C165E /* tileswm-xpc.xpc */;
+			productType = "com.apple.product-type.xpc-service";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -77,11 +163,14 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
-				LastSwiftUpdateCheck = 1620;
+				LastSwiftUpdateCheck = 1640;
 				LastUpgradeCheck = 1640;
 				TargetAttributes = {
 					115B1BC22D671521003DA16C = {
 						CreatedOnToolsVersion = 16.2;
+					};
+					118A62222E7ABBCF004C165E = {
+						CreatedOnToolsVersion = 16.4;
 					};
 				};
 			};
@@ -100,12 +189,20 @@
 			projectRoot = "";
 			targets = (
 				115B1BC22D671521003DA16C /* tileswm */,
+				118A62222E7ABBCF004C165E /* tileswm-xpc */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		115B1BC12D671521003DA16C /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		118A62212E7ABBCF004C165E /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -122,7 +219,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		118A621F2E7ABBCF004C165E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		118A622C2E7ABBCF004C165E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 118A62222E7ABBCF004C165E /* tileswm-xpc */;
+			targetProxy = 118A622B2E7ABBCF004C165E /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		115B1BE62D671521003DA16C /* Debug */ = {
@@ -307,6 +419,52 @@
 			};
 			name = Release;
 		};
+		118A62302E7ABBCF004C165E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "tileswm-xpc/tileswm_xpc.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "tileswm-xpc/Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "tileswm-xpc";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				MACOSX_DEPLOYMENT_TARGET = 15.5;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "dev.steinhorst.tileswm.xpcservicehelper.tileswm-xpc";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		118A62312E7ABBCF004C165E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "tileswm-xpc/tileswm_xpc.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "tileswm-xpc/Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "tileswm-xpc";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				MACOSX_DEPLOYMENT_TARGET = 15.5;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "dev.steinhorst.tileswm.xpcservicehelper.tileswm-xpc";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -324,6 +482,15 @@
 			buildConfigurations = (
 				115B1BE92D671521003DA16C /* Debug */,
 				115B1BEA2D671521003DA16C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		118A622F2E7ABBCF004C165E /* Build configuration list for PBXNativeTarget "tileswm-xpc" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				118A62302E7ABBCF004C165E /* Debug */,
+				118A62312E7ABBCF004C165E /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
