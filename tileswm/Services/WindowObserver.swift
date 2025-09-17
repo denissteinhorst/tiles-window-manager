@@ -324,66 +324,50 @@ final class WindowObserver {
             return
         }
 
-        // Use try-catch to prevent crashes from unexpected state
-        do {
-            let newActiveWindow = try getActiveWindow()
+        // Non-throwing path: get active window if available, otherwise gracefully fall back
+        let newActiveWindow = getActiveWindow()
 
-            // Always update if we have a frontmost app, even without specific window details
-            if let app = frontmostApp ?? workspaceApp {
-                let windowRef = newActiveWindow ?? "app:\(app.processIdentifier)"
+        // Always update if we have a frontmost app, even without specific window details
+        if let app = frontmostApp ?? workspaceApp {
+            let windowRef = newActiveWindow ?? "app:\(app.processIdentifier)"
 
-                // Extract the window title from the windowRef for display
-                let windowTitle: String
-                if let activeWindow = newActiveWindow {
-                    // Extract title from "pid:title" format
-                    let components = activeWindow.split(separator: ":", maxSplits: 1)
-                    windowTitle = components.count > 1 ? String(components[1]) : (app.localizedName ?? "Unknown App")
-                } else {
-                    windowTitle = app.localizedName ?? "Unknown App"
-                }
+            // Extract the window title from the windowRef for display
+            let windowTitle: String
+            if let activeWindow = newActiveWindow {
+                // Extract title from "pid:title" format
+                let components = activeWindow.split(separator: ":", maxSplits: 1)
+                windowTitle = components.count > 1 ? String(components[1]) : (app.localizedName ?? "Unknown App")
+            } else {
+                windowTitle = app.localizedName ?? "Unknown App"
+            }
 
-                // Always update the GlobalStore, even if the window reference hasn't changed
-                // because the window title might have changed
-                if windowRef != currentActiveWindow {
-                    currentActiveWindow = windowRef
+            // Always update the GlobalStore, even if the window reference hasn't changed
+            // because the window title might have changed
+            if windowRef != currentActiveWindow {
+                currentActiveWindow = windowRef
 
-                    // Use main thread for UI updates
-                    DispatchQueue.main.async {
-                        self.globalStore.updateActiveWindowData(windowTitle, pid: app.processIdentifier)
-                    }
-                } else {
-                    // Even if the window reference is the same, still update occasionally
-                    // in case the window title has changed
-                    DispatchQueue.main.async {
-                        self.globalStore.updateActiveWindowData(windowTitle, pid: app.processIdentifier)
-                    }
+                // Use main thread for UI updates
+                DispatchQueue.main.async {
+                    self.globalStore.updateActiveWindowData(windowTitle, pid: app.processIdentifier)
                 }
             } else {
-                // No app reference — use fallback
+                // Even if the window reference is the same, still update occasionally
+                // in case the window title has changed
                 DispatchQueue.main.async {
-                    self.globalStore.updateActiveWindowData(fallbackTitle, pid: fallbackPid)
+                    self.globalStore.updateActiveWindowData(windowTitle, pid: app.processIdentifier)
                 }
             }
-
-            // Always explicitly update the dragging state in the global store to ensure synchronization
-            DispatchQueue.main.async { [weak self] in
-                guard let self = self else { return }
-                self.globalStore.updateDraggingState(self.isDragging)
-            }
-        } catch {
-            // On AX failure, still update with fallbacks
+        } else {
+            // No app reference — use fallback
             DispatchQueue.main.async {
                 self.globalStore.updateActiveWindowData(fallbackTitle, pid: fallbackPid)
             }
+        }
 
-            // Silently handle accessibility API errors during idle to prevent log spam
-            // Only log errors if debug mode is enabled and we haven't logged recently
-            if globalStore.global.isDebug {
-                addThrottledDebugMessage(
-                    message: "Error updating active window data: \(error.localizedDescription)",
-                    group: "Error"
-                )
-            }
+        // Always explicitly update the dragging state in the global store to ensure synchronization
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+            self.globalStore.updateDraggingState(self.isDragging)
         }
     }
 
@@ -506,35 +490,30 @@ final class WindowObserver {
     }
 
     // Function to get the current active window title
-    private func getActiveWindow() throws -> String? {
+    private func getActiveWindow() -> String? {
+        // Get frontmost application; if unavailable, we can't provide window info
         frontmostApp = NSWorkspace.shared.frontmostApplication
         guard let frontmostApp = frontmostApp else {
-            throw WindowObserverError.noFrontmostApp
+            return nil
         }
 
+        // Access the focused window via AX; on failure, gracefully return nil
         let appRef = AXUIElementCreateApplication(frontmostApp.processIdentifier)
 
         var windowElement: CFTypeRef?
         let windowResult = AXUIElementCopyAttributeValue(appRef, kAXFocusedWindowAttribute as CFString, &windowElement)
-
-        guard windowResult == .success, let window = windowElement else {
-            throw WindowObserverError.windowElementNotFound
-        }
-
-        // Safe casting with proper error handling
-        guard CFGetTypeID(window) == AXUIElementGetTypeID() else {
-            throw WindowObserverError.windowElementNotFound
+        guard windowResult == .success, let window = windowElement, CFGetTypeID(window) == AXUIElementGetTypeID() else {
+            return nil
         }
         let axWindow = window as! AXUIElement
 
+        // Obtain window title; if unavailable, fall back to app name by returning nil
         var titleRef: CFTypeRef?
         let titleResult = AXUIElementCopyAttributeValue(axWindow, kAXTitleAttribute as CFString, &titleRef)
-
-        guard titleResult == .success else {
-            throw WindowObserverError.windowTitleNotFound
+        guard titleResult == .success, let title = titleRef as? String else {
+            return nil
         }
 
-        let title = titleRef as? String ?? "Untitled"
         return "\(frontmostApp.processIdentifier):\(title)"
     }
 

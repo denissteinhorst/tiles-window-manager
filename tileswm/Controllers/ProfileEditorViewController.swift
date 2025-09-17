@@ -268,8 +268,10 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
             override var canBecomeMain: Bool { return true }
         }
 
-        // Get the main screen's frame without any adjustments
-        let screenFrame = NSScreen.main?.frame ?? .zero
+    // Determine the target screen based on current cursor position (current monitor)
+    let mouseLocation = NSEvent.mouseLocation
+    let targetScreen = NSScreen.screens.first(where: { NSPointInRect(mouseLocation, $0.frame) }) ?? NSScreen.main
+    let screenFrame = targetScreen?.frame ?? .zero
 
         let panel = KeyablePanel(
             contentRect: screenFrame,  // Use full screen frame
@@ -328,10 +330,10 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
         let windowController = NSWindowController(window: window)
         self.windowController = windowController
 
-        // For overlay, use full frame
-        if let screen = NSScreen.main {
-            let fullFrame = screen.frame
-            window.setFrame(fullFrame, display: true)
+        // For overlay, use full frame of the target screen under the cursor at creation time
+        let mouseLocation = NSEvent.mouseLocation
+        if let targetScreen = NSScreen.screens.first(where: { NSPointInRect(mouseLocation, $0.frame) }) ?? NSScreen.main {
+            window.setFrame(targetScreen.frame, display: true)
         }
 
         windowController.showWindow(nil)

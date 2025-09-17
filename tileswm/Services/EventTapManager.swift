@@ -17,6 +17,8 @@ class EventTapManager {
 
     // Track the actual state of the key separately from the UI state
     private var isUtilityKeyPhysicallyPressed = false
+    // Track primary mouse button state to infer dragging as a fallback
+    private var isLeftMouseDown = false
 
     private init() {
         self.globalStore = GlobalStore.shared
@@ -223,18 +225,41 @@ class EventTapManager {
             }
 
         case .leftMouseDown:
+            // Track mouse down locally and via WindowObserver
+            isLeftMouseDown = true
             DispatchQueue.main.async { [weak self] in
                 self?.windowObserver.updateMouseDownState(true)
             }
 
         case .leftMouseUp:
+            // Track mouse up locally and via WindowObserver and end any dragging
+            isLeftMouseDown = false
             DispatchQueue.main.async { [weak self] in
                 self?.windowObserver.updateMouseDownState(false)
+                // Ensure dragging state resets promptly when mouse is released
+                self?.globalStore.updateDraggingState(false)
             }
 
         case .mouseMoved, .leftMouseDragged:
             // We removed mouseMoved from the event mask to reduce processing load
-            // WindowObserver handles drag detection through position monitoring instead
+            // As a robust fallback, when the primary button is held and the mouse is being dragged,
+            // mark the app as dragging. WindowObserver still provides the AX-based precise detection,
+            // but this ensures overlays can appear even when AX window polling fails.
+            if type == .leftMouseDragged && isLeftMouseDown {
+                DispatchQueue.main.async { [weak self] in
+                    guard let self = self else { return }
+                    if self.globalStore.global.isDragging == false {
+                        self.globalStore.updateDraggingState(true)
+                        if self.globalStore.global.isDebug {
+                            self.debugStore.addMessage(
+                                source: "EventTapManager",
+                                message: "Left mouse drag detected — setting isDragging = true (fallback)",
+                                group: "Debug"
+                            )
+                        }
+                    }
+                }
+            }
             break
 
         default:
