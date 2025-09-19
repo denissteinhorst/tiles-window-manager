@@ -1,5 +1,4 @@
 import SwiftUI
-import XPC
 
 struct TrayMenuView: View {
     @StateObject private var profileController = ProfileListViewController.shared
@@ -68,7 +67,6 @@ struct MenuSection: View {
             MenuItem(title: "Restart TilesWM", icon: "arrow.clockwise", action: restartApplication).padding(.bottom, 3)
             Divider()
             MenuItem(title: "Test Alert", icon: "exclamationmark.triangle", action: showTestAlert).padding(.vertical, 3)
-            MenuItem(title: "Test XPC Service Helper", icon: "bolt.horizontal", action: testXPCServiceHelper).padding(.vertical, 3)
             Divider()
             MenuItem(title: "Quit TilesWM", icon: "xmark", action: closeApplication).padding(.top, 3)
         }
@@ -101,10 +99,6 @@ struct MenuSection: View {
             title: "Test Error Alert",
             additionalInfo: "This is additional information about the test error"
         )
-    }
-
-    private func testXPCServiceHelper() {
-        XPCServiceClient.shared.testConnection()
     }
 }
 
