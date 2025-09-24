@@ -429,8 +429,8 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
         profileController = nil
     settingsViews.removeAll()
 
-        // Re-enable WindowObserver if needed
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+        // Re-enable WindowObserver quickly so first drag-drop after closing works immediately
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
             WindowObserver.shared.setEnabled(true)
         }
     }

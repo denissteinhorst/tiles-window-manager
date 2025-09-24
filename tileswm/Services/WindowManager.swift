@@ -126,6 +126,12 @@ class WindowManager {
         activeProfile = profileStore.getActiveProfile()
         currentProfileId = activeProfile?.id
 
+        // Immediately set up tile observation and current tiles for the active profile
+        // so changes (like newly created tiles) take effect without restarting
+        if let initialProfile = activeProfile {
+            handleProfileChange(initialProfile)
+        }
+
         // Setup subscription with weak self reference and proper thread handling
         profileStore.$activeProfile
             .receive(on: DispatchQueue.main)
@@ -525,7 +531,7 @@ class WindowManager {
             let axApp = AXUIElementCreateApplication(app.processIdentifier)
             var attemptWindow: AXUIElement?
             var lastErr: AXError = .success
-            for attempt in 0..<5 { // ~5 * 40ms = 200ms worst-case
+            for _ in 0..<5 { // ~5 * 40ms = 200ms worst-case
                 var winRef: CFTypeRef?
                 let err = AXUIElementCopyAttributeValue(axApp, kAXFocusedWindowAttribute as CFString, &winRef)
                 lastErr = err
@@ -902,6 +908,9 @@ class WindowManager {
 
     // Convenience method to calculate the window coordinates and dimensions based on a tile's dimensions
     private func maximizeWindowIntoTileSpace() {
+        // Re-validate drag origin at drop time to avoid false self-window detection after editor closed
+        revalidateDragOriginBeforeApply()
+
         guard let tileToMaximize = currentMatchedTile else {
             return
         }
@@ -938,6 +947,51 @@ class WindowManager {
             dimensions: (w: Int(width), h: Int(height))
         )
         activeDraggingAXWindow = nil // Clear cached reference after use
+    }
+
+    // Helper to produce an AX window for a given app (focused or first window)
+    private func axWindowForApp(_ app: NSRunningApplication) -> AXUIElement? {
+        let axApp = AXUIElementCreateApplication(app.processIdentifier)
+        var winRef: CFTypeRef?
+        if AXUIElementCopyAttributeValue(axApp, kAXFocusedWindowAttribute as CFString, &winRef) == .success,
+           let winRef, CFGetTypeID(winRef) == AXUIElementGetTypeID() {
+            return (winRef as! AXUIElement)
+        }
+        var windowsRef: CFTypeRef?
+        if AXUIElementCopyAttributeValue(axApp, kAXWindowsAttribute as CFString, &windowsRef) == .success,
+           let arr = windowsRef as? [AXUIElement], let first = arr.first {
+            return first
+        }
+        return nil
+    }
+
+    // If initial capture happened while our app was focused (e.g., right after closing editor),
+    // re-check focus at drop time and switch to the external focused window if available.
+    private func revalidateDragOriginBeforeApply() {
+        guard AXIsProcessTrusted() else { return }
+        guard wasDraggingSelfWindow else { return }
+
+        let systemWide = AXUIElementCreateSystemWide()
+        var appRef: CFTypeRef?
+        let err = AXUIElementCopyAttributeValue(systemWide, kAXFocusedApplicationAttribute as CFString, &appRef)
+        guard err == .success, let appAX = appRef, CFGetTypeID(appAX) == AXUIElementGetTypeID() else { return }
+
+        var pid: pid_t = 0
+        AXUIElementGetPid(appAX as! AXUIElement, &pid)
+        guard let running = NSRunningApplication(processIdentifier: pid) else { return }
+        let bundleID = Bundle.main.bundleIdentifier
+        if running.bundleIdentifier != bundleID {
+            // Focus moved to an external app – treat as valid drag target now
+            if let win = axWindowForApp(running) {
+                activeDraggingAXWindow = win
+            }
+            wasDraggingSelfWindow = false
+            debugStore.addMessage(
+                source: "WindowManager",
+                message: "Revalidated drag origin at drop time: now targeting \(running.localizedName ?? "Unknown") PID=\(pid)",
+                group: "Informal"
+            )
+        }
     }
 
     // Creates the NSWindow overlay for highlighting the matched tile
@@ -1061,6 +1115,14 @@ class WindowManager {
                 activeDraggingAXWindow = captureCurrentFocusedAXWindow()
                 startTileMatching()
                 showEditorViewAsTransparentOverlay()
+                // Small delay to allow focus handoff (especially right after closing editor),
+                // then re-check capture if we accidentally grabbed self
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+                    guard let self = self else { return }
+                    if self.activeDraggingAXWindow == nil || self.wasDraggingSelfWindow {
+                        self.activeDraggingAXWindow = self.captureCurrentFocusedAXWindow()
+                    }
+                }
             }
         } else {
             if isPreconditionMet == true {
@@ -1115,7 +1177,8 @@ class WindowManager {
             return nil
         }
 
-        for attempt in 0..<6 { // ~6 * 40ms = 240ms max
+        var sawSelfFocus = false
+        for _ in 0..<6 { // ~6 * 40ms = 240ms max
             var appRef: CFTypeRef?
             let appErr = AXUIElementCopyAttributeValue(systemWide, kAXFocusedApplicationAttribute as CFString, &appRef)
             if appErr == .success, let appAX = appRef, CFGetTypeID(appAX) == AXUIElementGetTypeID() {
@@ -1134,18 +1197,25 @@ class WindowManager {
                             return win
                         }
                     } else {
-                        // Focused app is TilesWM; do not redirect to another app
-                        wasDraggingSelfWindow = true
-                        debugStore.addMessage(
-                            source: "WindowManager",
-                            message: "Focused app is TilesWM — not capturing any other window for this action.",
-                            group: "Informal"
-                        )
-                        return nil
+                        // Focused app is TilesWM; this can be transient right after closing editor
+                        sawSelfFocus = true
+                        usleep(40_000)
+                        continue
                     }
                 }
             }
             usleep(40_000) // Wait and retry
+        }
+
+        // If we repeatedly saw self focus and never captured an external window, abort capture for safety
+        if sawSelfFocus {
+            wasDraggingSelfWindow = true
+            debugStore.addMessage(
+                source: "WindowManager",
+                message: "Capture aborted after retries — TilesWM remained focused.",
+                group: "Informal"
+            )
+            return nil
         }
 
         // Fallback chain when direct capture failed: (1) GlobalStore active PID -> (2) remembered PID -> (3) CGWindowList
