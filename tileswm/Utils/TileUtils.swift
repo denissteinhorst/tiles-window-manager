@@ -131,7 +131,7 @@ class TileUtils {
         return success ? updatedProfile : nil
     }
 
-    static func generateTileView(tile: Tile, monitor: Monitor, menuBarHeight: CGFloat, isOverlayMode: Bool = false, onPositionChanged: @escaping (CGPoint, CGPoint) -> Void, onDelete: @escaping () -> Void) -> TilePreviewView {
+    static func generateTileView(tile: Tile, monitor: Monitor, menuBarHeight: CGFloat, isOverlayMode: Bool = false, highlightedTileId: UUID? = nil, onPositionChanged: @escaping (CGPoint, CGPoint) -> Void, onDelete: @escaping () -> Void) -> TilePreviewView {
         let viewStart = absoluteToViewCoordinates(
             absolutePoint: CGPoint(x: tile.startX, y: tile.startY),
             monitor: monitor,
@@ -149,13 +149,14 @@ class TileUtils {
             isPreview: false,
             isOverlayMode: isOverlayMode,
             zIndex: tile.zIndex,  // Add this line to pass the zIndex
+            isHighlighted: highlightedTileId == tile.id,
             onPositionChanged: onPositionChanged,
             onDelete: onDelete
         )
     }
 
     @ViewBuilder
-    static func tilesForMonitor(_ monitor: Monitor, currentMonitor: Monitor?, profile: Profile, menuBarHeight: CGFloat, isOverlayMode: Bool = false, onTileUpdate: @escaping (Tile, CGPoint, CGPoint) -> Void, onTileDelete: @escaping (Tile, Monitor) -> Void) -> some View {
+    static func tilesForMonitor(_ monitor: Monitor, currentMonitor: Monitor?, profile: Profile, menuBarHeight: CGFloat, isOverlayMode: Bool = false, highlightedTileId: UUID? = nil, onTileUpdate: @escaping (Tile, CGPoint, CGPoint) -> Void, onTileDelete: @escaping (Tile, Monitor) -> Void) -> some View {
         Group {
             if let currentMonitor = currentMonitor,
                currentMonitor.device == monitor.device {
@@ -165,6 +166,7 @@ class TileUtils {
                         monitor: monitor,
                         menuBarHeight: menuBarHeight,
                         isOverlayMode: isOverlayMode,
+                        highlightedTileId: highlightedTileId,
                         onPositionChanged: { newStart, newEnd in
                             onTileUpdate(tile, newStart, newEnd)
                         },
@@ -209,7 +211,7 @@ class TileUtils {
     }
 
     @ViewBuilder
-    static func renderTilesForProfile(_ profile: Profile, currentMonitor: Monitor?, windowController: ProfileEditorViewController) -> some View {
+    static func renderTilesForProfile(_ profile: Profile, currentMonitor: Monitor?, windowController: ProfileEditorViewController, highlightedTileId: UUID? = nil) -> some View {
         ForEach(profile.monitors) { monitor in
             tilesForMonitor(
                 monitor,
@@ -217,6 +219,7 @@ class TileUtils {
                 profile: profile,
                 menuBarHeight: windowController.getMenuBarHeight(for: monitor),
                 isOverlayMode: ProfileEditorViewController.isOverlayWindowOpen,  // Pass the overlay mode
+                highlightedTileId: highlightedTileId,
                 onTileUpdate: { tile, newStart, newEnd in
                     updateTilePositionWithController(
                         tile: tile,

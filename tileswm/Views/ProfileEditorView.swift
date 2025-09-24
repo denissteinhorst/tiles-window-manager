@@ -15,6 +15,20 @@ struct ProfileEditorView: View {
     @State private var dragStart: CGPoint?
     @State private var currentDragPosition: CGPoint?
     @State private var isMouseInView = true
+    @State private var highlightedTileId: UUID?
+    @State private var highlightTimer: Timer?
+
+    private func updateHighlightedTile() {
+        guard let profile = windowController.updatedProfile,
+              let monitor = targetMonitor ?? getCurrentMonitor(),
+              let monitorTiles = profile.monitors.first(where: { $0.device == monitor.device })?.tiles else {
+            highlightedTileId = nil
+            return
+        }
+        let cursor = EventTapManager.shared.getCurrentCursorPosition().cgPoint
+        let matchedTile = TileUtils.findMatchingTile(cursorPosition: cursor, tiles: monitorTiles)
+        highlightedTileId = matchedTile?.id
+    }
 
     init(profileController: ProfileListViewController,
          windowController: ProfileEditorViewController,
@@ -90,7 +104,8 @@ struct ProfileEditorView: View {
                         TileUtils.renderTilesForProfile(
                             profile,
                             currentMonitor: targetMonitor ?? getCurrentMonitor(),
-                            windowController: windowController
+                            windowController: windowController,
+                            highlightedTileId: highlightedTileId
                         )
                     }
 
@@ -121,6 +136,17 @@ struct ProfileEditorView: View {
                let latestProfile = profileController.profiles.first(where: { $0.id == currentProfile.id }) {
                 windowController.updateProfile(latestProfile)
             }
+            // Prime and start polling highlight
+            updateHighlightedTile()
+            highlightTimer?.invalidate()
+            highlightTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { _ in
+                updateHighlightedTile()
+            }
+            RunLoop.main.add(highlightTimer!, forMode: .common)
+        }
+        .onDisappear {
+            highlightTimer?.invalidate()
+            highlightTimer = nil
         }
         .onChange(of: windowController.shouldDismiss) { oldValue, newValue in
             if newValue {

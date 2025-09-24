@@ -7,6 +7,7 @@ struct TilePreviewView: View {
     let isPreview: Bool
     let isOverlayMode: Bool
     let zIndex: Int
+    let isHighlighted: Bool
     var onPositionChanged: ((CGPoint, CGPoint) -> Void)?
     var onDelete: (() -> Void)?
 
@@ -35,6 +36,7 @@ struct TilePreviewView: View {
         isPreview: Bool = true,
         isOverlayMode: Bool = false,
         zIndex: Int = 0,
+        isHighlighted: Bool = false,
         onPositionChanged: ((CGPoint, CGPoint) -> Void)? = nil,
         onDelete: (() -> Void)? = nil
     ) {
@@ -44,6 +46,7 @@ struct TilePreviewView: View {
         self.isPreview = isPreview
         self.isOverlayMode = isOverlayMode
         self.zIndex = zIndex
+        self.isHighlighted = isHighlighted
         self.onPositionChanged = onPositionChanged
         self.onDelete = onDelete
 
@@ -281,6 +284,18 @@ struct TilePreviewView: View {
     var body: some View {
         GeometryReader { geometry in
             ZStack(alignment: .topLeading) {
+                // Background highlight (editor view only) – controlled by parent matching logic
+                if !isPreview && !isOverlayMode {
+                    Rectangle()
+                        .fill(Color.white.opacity(isHighlighted ? 0.1 : 0))
+                        .frame(width: rect.width, height: rect.height)
+                        .position(
+                            x: rect.minX + dragOffset.width + rect.width / 2,
+                            y: rect.minY + dragOffset.height + rect.height / 2
+                        )
+                        .allowsHitTesting(false)
+                }
+
                 Path { path in
                     path.addRect(rect.offsetBy(dx: dragOffset.width, dy: dragOffset.height))
                 }
