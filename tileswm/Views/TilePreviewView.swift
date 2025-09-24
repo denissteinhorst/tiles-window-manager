@@ -287,7 +287,9 @@ struct TilePreviewView: View {
                 // Background highlight (editor view only) – controlled by parent matching logic
                 if !isPreview && !isOverlayMode {
                     Rectangle()
-                        .fill(Color.white.opacity(isHighlighted ? 0.1 : 0))
+                        .fill(Color.white)
+                        .opacity(isHighlighted ? 0.05 : 0)
+                        .animation(.easeInOut(duration: 0.1), value: isHighlighted)
                         .frame(width: rect.width, height: rect.height)
                         .position(
                             x: rect.minX + dragOffset.width + rect.width / 2,
