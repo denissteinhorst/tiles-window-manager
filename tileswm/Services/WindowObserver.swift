@@ -15,6 +15,10 @@ final class WindowObserver {
     private var currentWindowPosition: CGPoint?
     private var windowCheckTimer: Timer?
     private var previousWindowElement: AXUIElement?
+    // Track the window element we're monitoring during a mouse-down session to avoid false positives
+    private var monitoredWindowElement: AXUIElement?
+    // Flag set by capture to signal that the window element changed this tick
+    private var windowElementChangedThisTick: Bool = false
     private var isEnabled: Bool = true
 
     // Add a property to track previous enabled state to prevent duplicate logging
@@ -474,6 +478,9 @@ final class WindowObserver {
             }
 
             lastWindowPosition = nil
+            currentWindowPosition = nil
+            monitoredWindowElement = nil
+            windowElementChangedThisTick = false
         } else if !shouldSkipProcessing() {
             // On mouse down, if we're not skipping processing, capture window position
             captureCurrentWindowPosition()
@@ -557,6 +564,14 @@ final class WindowObserver {
                 return
             }
 
+            // If the window element changed during this tick, do not treat this as a drag
+            if windowElementChangedThisTick {
+                // Reset previous reference to avoid false delta calculations
+                lastWindowPosition = currentWindowPosition
+                windowElementChangedThisTick = false
+                return
+            }
+
             // Compare with the last known position to detect dragging
             if let previousPos = previousPosition, let currentPos = currentWindowPosition {
                 let deltaX = abs(currentPos.x - previousPos.x)
@@ -630,8 +645,30 @@ final class WindowObserver {
         }
         let axWindow = window as! AXUIElement
 
+        // Ensure we only consider real windows for movement-based dragging
+        if !isAXWindowElement(axWindow) {
+            throw WindowObserverError.windowElementNotFound
+        }
+
         // Store reference to window for efficient comparison
         previousWindowElement = axWindow
+
+        // Initialize or validate monitored element for this mouse-down session
+        if isMouseDown {
+            if let monitored = monitoredWindowElement {
+                if !CFEqual(monitored, axWindow) {
+                    // The focused window changed while mouse is down; reset tracking and ignore this tick
+                    monitoredWindowElement = axWindow
+                    lastWindowPosition = nil
+                    currentWindowPosition = nil
+                    windowElementChangedThisTick = true
+                    return
+                }
+            } else {
+                monitoredWindowElement = axWindow
+                windowElementChangedThisTick = true // first capture after mouse down; avoid false positive
+            }
+        }
 
         // Get the position of the window
         var positionRef: CFTypeRef?
@@ -656,6 +693,16 @@ final class WindowObserver {
         } else {
             throw WindowObserverError.windowElementNotFound
         }
+    }
+
+    // Verify the AX element represents a window role
+    private func isAXWindowElement(_ element: AXUIElement) -> Bool {
+        var roleRef: CFTypeRef?
+        let roleResult = AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &roleRef)
+        if roleResult == .success, let role = roleRef as? String {
+            return role == kAXWindowRole as String
+        }
+        return false
     }
 
     // Function to safely add debug messages with throttling

@@ -241,25 +241,9 @@ class EventTapManager {
             }
 
         case .mouseMoved, .leftMouseDragged:
-            // We removed mouseMoved from the event mask to reduce processing load
-            // As a robust fallback, when the primary button is held and the mouse is being dragged,
-            // mark the app as dragging. WindowObserver still provides the AX-based precise detection,
-            // but this ensures overlays can appear even when AX window polling fails.
-            if type == .leftMouseDragged && isLeftMouseDown {
-                DispatchQueue.main.async { [weak self] in
-                    guard let self = self else { return }
-                    if self.globalStore.global.isDragging == false {
-                        self.globalStore.updateDraggingState(true)
-                        if self.globalStore.global.isDebug {
-                            self.debugStore.addMessage(
-                                source: "EventTapManager",
-                                message: "Left mouse drag detected — setting isDragging = true (fallback)",
-                                group: "Debug"
-                            )
-                        }
-                    }
-                }
-            }
+            // Dragging is determined by WindowObserver via AX window movement.
+            // We intentionally do nothing here to avoid false positives when moving the cursor
+            // with the mouse button down but without dragging a window.
             break
 
         default:
