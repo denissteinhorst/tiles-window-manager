@@ -8,6 +8,8 @@ struct ProfileEditorView: View {
 
     // Add this property to control view mode
     private let isOverlayMode: Bool
+    // Bind this editor instance to a specific monitor when present
+    private let targetMonitor: Monitor?
 
     @State private var isEditingName = false
     @State private var dragStart: CGPoint?
@@ -16,10 +18,12 @@ struct ProfileEditorView: View {
 
     init(profileController: ProfileListViewController,
          windowController: ProfileEditorViewController,
-         isOverlayMode: Bool = false) {  // Add default parameter
+         isOverlayMode: Bool = false,
+         targetMonitor: Monitor? = nil) {  // Add default parameter
         self.profileController = profileController
         self.windowController = windowController
         self.isOverlayMode = isOverlayMode
+        self.targetMonitor = targetMonitor
     }
 
     var body: some View {
@@ -44,7 +48,7 @@ struct ProfileEditorView: View {
                                 .onChanged { value in
                                     if dragStart == nil {
                                         // Constrain the start point
-                                        if let monitor = getCurrentMonitor() {
+                                        if let monitor = targetMonitor ?? getCurrentMonitor() {
                                             let constrainedX = max(0, min(value.startLocation.x, CGFloat(monitor.totalWidth)))
                                             let constrainedY = max(0, min(value.startLocation.y, CGFloat(monitor.totalHeight)))
                                             dragStart = CGPoint(x: constrainedX, y: constrainedY)
@@ -54,14 +58,15 @@ struct ProfileEditorView: View {
                                     }
 
                                     // Constrain the current point
-                                    if let monitor = getCurrentMonitor() {
+                                    if let monitor = targetMonitor ?? getCurrentMonitor() {
                                         let constrainedX = max(0, min(value.location.x, CGFloat(monitor.totalWidth)))
                                         let constrainedY = max(0, min(value.location.y, CGFloat(monitor.totalHeight)))
                                         currentDragPosition = CGPoint(x: constrainedX, y: constrainedY)
                                     }
                                 }
                                 .onEnded { _ in
-                                    windowController.createTileFromDrag(start: dragStart, end: currentDragPosition)
+                                    let monitor = targetMonitor ?? getCurrentMonitor()
+                                    windowController.createTileFromDrag(start: dragStart, end: currentDragPosition, currentMonitor: monitor)
                                     dragStart = nil
                                     currentDragPosition = nil
                                 }
@@ -84,7 +89,7 @@ struct ProfileEditorView: View {
                     if let profile = windowController.updatedProfile {
                         TileUtils.renderTilesForProfile(
                             profile,
-                            currentMonitor: getCurrentMonitor(),
+                            currentMonitor: targetMonitor ?? getCurrentMonitor(),
                             windowController: windowController
                         )
                     }

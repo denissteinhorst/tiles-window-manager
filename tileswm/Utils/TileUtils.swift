@@ -17,18 +17,20 @@ class TileUtils {
     }
 
     static func viewToAbsoluteCoordinates(viewPoint: CGPoint, monitor: Monitor, menuBarHeight: CGFloat) -> CGPoint {
-        let actualMenuBarHeight = menuBarHeight > 0 ? getMacOsTaskbarHeight() : 0
+        // Map view-space to absolute: add X by monitor.frameX, add Y by the menu bar height only.
+        // We do NOT add frameY here because the window is already positioned at the screen's visibleFrame origin.
+        let yOffset = menuBarHeight > 0 ? menuBarHeight : 0
         return CGPoint(
             x: viewPoint.x + monitor.frameX,
-            y: viewPoint.y + actualMenuBarHeight
+            y: viewPoint.y + yOffset
         )
     }
 
     static func absoluteToViewCoordinates(absolutePoint: CGPoint, monitor: Monitor, menuBarHeight: CGFloat) -> CGPoint {
-        let actualMenuBarHeight = menuBarHeight > 0 ? getMacOsTaskbarHeight() : 0
+        let yOffset = menuBarHeight > 0 ? menuBarHeight : 0
         return CGPoint(
             x: absolutePoint.x - monitor.frameX,
-            y: absolutePoint.y - actualMenuBarHeight
+            y: absolutePoint.y - yOffset
         )
     }
 
@@ -175,7 +177,7 @@ class TileUtils {
         }
     }
 
-    static func handleTileDrag(start: CGPoint?, end: CGPoint?, windowController: ProfileEditorViewController, currentMonitor: Monitor?) {
+        static func handleTileDrag(start: CGPoint?, end: CGPoint?, windowController: ProfileEditorViewController, currentMonitor: Monitor?) {
         guard let profile = windowController.updatedProfile,
               let currentMonitor = currentMonitor,
               let updatedProfile = handleTileDragEnd(
@@ -183,7 +185,7 @@ class TileUtils {
                 end: end,
                 profile: profile,
                 currentMonitor: currentMonitor,
-                menuBarHeight: windowController.getMenuBarHeight()
+                                menuBarHeight: windowController.getMenuBarHeight(for: currentMonitor)
               ) else {
             return
         }
@@ -194,7 +196,7 @@ class TileUtils {
     static func updateTilePositionWithController(tile: Tile, newStart: CGPoint, newEnd: CGPoint, windowController: ProfileEditorViewController, currentMonitor: Monitor?) {
         guard let profile = windowController.updatedProfile,
               let currentMonitor = currentMonitor,
-              let updatedProfile = updateTilePosition(tile: tile, newStart: newStart, newEnd: newEnd, profile: profile, currentMonitor: currentMonitor, menuBarHeight: windowController.getMenuBarHeight()) else {
+              let updatedProfile = updateTilePosition(tile: tile, newStart: newStart, newEnd: newEnd, profile: profile, currentMonitor: currentMonitor, menuBarHeight: windowController.getMenuBarHeight(for: currentMonitor)) else {
             return
         }
         windowController.updateProfile(updatedProfile)
@@ -213,7 +215,7 @@ class TileUtils {
                 monitor,
                 currentMonitor: currentMonitor,
                 profile: profile,
-                menuBarHeight: windowController.getMenuBarHeight(),
+                menuBarHeight: windowController.getMenuBarHeight(for: monitor),
                 isOverlayMode: ProfileEditorViewController.isOverlayWindowOpen,  // Pass the overlay mode
                 onTileUpdate: { tile, newStart, newEnd in
                     updateTilePositionWithController(

@@ -4,11 +4,13 @@ import Combine
 
 class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject {
     static let shared = ProfileEditorViewController()
-    private weak var windowController: NSWindowController?
+    // Support multiple windows (one per monitor)
+    private var windowControllers: [NSWindowController] = []
     private var eventMonitor: Any? // Changed from let to var
     private weak var profileController: ProfileListViewController?
-    private var settingsView: ProfileEditorView?
+    private var settingsViews: [ProfileEditorView] = []
     private var menuBarHeight: CGFloat = 0
+    private var menuBarHeightByMonitorId: [String: CGFloat] = [:]
     private var cancellables = Set<AnyCancellable>()
     private var globalStoreCancellable: AnyCancellable?
 
@@ -77,12 +79,12 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
         }
     }
 
-    func createTileFromDrag(start: CGPoint?, end: CGPoint?) {
+    func createTileFromDrag(start: CGPoint?, end: CGPoint?, currentMonitor: Monitor?) {
         TileUtils.handleTileDrag(
             start: start,
             end: end,
             windowController: self,
-            currentMonitor: getCurrentMonitor()
+            currentMonitor: currentMonitor
         )
     }
 
@@ -149,27 +151,25 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
 
             self.setupProfileObservation()
 
-            // Check for existing window
-            if let windowController = self.windowController, let window = windowController.window {
-                window.makeKeyAndOrderFront(nil)
-                window.orderFrontRegardless()
-                NSApp.activate(ignoringOtherApps: true)
-                return
+            // Create one window per connected screen
+            let screens = NSScreen.screens
+            guard !screens.isEmpty else { throw SettingsError.windowCreationFailed }
+
+            for screen in screens {
+                let monitor = Monitor.createFromNSScreen(screen)
+                let view = ProfileEditorView(
+                    profileController: controller,
+                    windowController: self,
+                    isOverlayMode: false,
+                    targetMonitor: monitor
+                )
+                self.settingsViews.append(view)
+
+                guard let window = try createWindow(with: view, on: screen) else {
+                    continue
+                }
+                setupWindowController(with: window, on: screen)
             }
-
-            // Create new window
-            let view = ProfileEditorView(
-                profileController: controller,
-                windowController: self,
-                isOverlayMode: false
-            )
-            self.settingsView = view
-
-            guard let window = try createWindow(with: view) else {
-                throw SettingsError.windowCreationFailed
-            }
-
-            setupWindowController(with: window)
 
         } catch {
             ProfileEditorViewController.isRegularWindowOpen = false
@@ -205,18 +205,20 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
             setupGlobalStoreObservation()
             setupProfileObservation()
 
-            let view = ProfileEditorView(
-                profileController: controller,
-                windowController: self,
-                isOverlayMode: true  // Set overlay mode
-            )
-            self.settingsView = view
+            // Create transparent overlay per screen
+            for screen in NSScreen.screens {
+                let monitor = Monitor.createFromNSScreen(screen)
+                let view = ProfileEditorView(
+                    profileController: controller,
+                    windowController: self,
+                    isOverlayMode: true,
+                    targetMonitor: monitor
+                )
+                self.settingsViews.append(view)
 
-            guard let window = try createOverlayWindow(with: view) else {
-                throw SettingsError.windowCreationFailed
+                guard let window = try createOverlayWindow(with: view, on: screen) else { continue }
+                setupOverlayWindowController(with: window, on: screen)
             }
-
-            setupOverlayWindowController(with: window)
 
         } catch {
             ProfileEditorViewController.isOverlayWindowOpen = false
@@ -224,8 +226,9 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
         }
     }
 
-    private func createWindow(with view: ProfileEditorView) throws -> NSWindow? {
-        let controller = NSHostingController(rootView: view)
+    private func createWindow(with view: ProfileEditorView, on screen: NSScreen) throws -> NSWindow? {
+    // Use NSHostingView so we can embed in a container view that accepts first mouse
+    let hostingView = NSHostingView(rootView: view)
 
         // Add this custom window class
         class KeyableWindow: NSWindow {
@@ -233,26 +236,35 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
             override var canBecomeMain: Bool { return true }
         }
 
-        // Calculate menu bar height
-        if let screen = NSScreen.main {
-            self.menuBarHeight = screen.frame.height - screen.visibleFrame.height
-        }
+    // Calculate menu bar height for this screen (primary has menu bar, others usually 0)
+    let height = getMacOsTaskbarHeight(forMonitor: screen.localizedName)
+    self.menuBarHeight = max(0, height)
+    self.menuBarHeightByMonitorId[screen.localizedName] = self.menuBarHeight
 
         // Use KeyableWindow instead of NSWindow
         let window = KeyableWindow(
-            contentRect: NSScreen.main?.visibleFrame ?? .zero,
+            contentRect: screen.visibleFrame,
             styleMask: [.borderless],
             backing: .buffered,
             defer: false
         )
 
-        window.contentViewController = controller
+        // Ensure first click delivers to content by overriding acceptsFirstMouse on a container view
+        class FirstMouseContainerView: NSView {
+            override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+        }
+        let container = FirstMouseContainerView(frame: NSRect(origin: .zero, size: screen.visibleFrame.size))
+        container.autoresizingMask = [.width, .height]
+        window.contentView = container
+        hostingView.frame = container.bounds
+        hostingView.autoresizingMask = [.width, .height]
+        container.addSubview(hostingView)
         window.delegate = self
         window.isReleasedWhenClosed = true
-        window.makeFirstResponder(controller.view)
+        window.acceptsMouseMovedEvents = true
         window.level = .mainMenu  // Change from .floating to .mainMenu
         window.isMovable = false
-        window.collectionBehavior = [.stationary, .fullScreenAuxiliary]
+    window.collectionBehavior = [.stationary, .fullScreenAuxiliary]
         window.backgroundColor = .clear
         window.isOpaque = false
         window.orderFrontRegardless()  // Add this line
@@ -260,7 +272,7 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
         return window
     }
 
-    private func createOverlayWindow(with view: ProfileEditorView) throws -> NSWindow? {
+    private func createOverlayWindow(with view: ProfileEditorView, on screen: NSScreen) throws -> NSWindow? {
         let controller = NSHostingController(rootView: view)
 
         class KeyablePanel: NSPanel {
@@ -268,10 +280,7 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
             override var canBecomeMain: Bool { return true }
         }
 
-    // Determine the target screen based on current cursor position (current monitor)
-    let mouseLocation = NSEvent.mouseLocation
-    let targetScreen = NSScreen.screens.first(where: { NSPointInRect(mouseLocation, $0.frame) }) ?? NSScreen.main
-    let screenFrame = targetScreen?.frame ?? .zero
+        let screenFrame = screen.frame
 
         let panel = KeyablePanel(
             contentRect: screenFrame,  // Use full screen frame
@@ -280,7 +289,8 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
             defer: true
         )
 
-        panel.contentViewController = controller
+    // For overlay, we keep ignoresMouseEvents = true, but still set content
+    panel.contentViewController = controller
         panel.backgroundColor = .clear
         panel.isOpaque = false
         panel.level = .floating
@@ -298,13 +308,25 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
 
     // Modify the getter to use the centralized function
     func getMenuBarHeight() -> CGFloat {
-        // For overlay mode, return 0, for regular mode return the actual height
+        // Backward compatibility: single value
         return ProfileEditorViewController.isRegularWindowOpen ? getMacOsTaskbarHeight() : 0
     }
 
-    private func setupWindowController(with window: NSWindow) {
+    func getMenuBarHeight(for monitor: Monitor?) -> CGFloat {
+        guard ProfileEditorViewController.isRegularWindowOpen, let monitor = monitor else { return 0 }
+        if let height = menuBarHeightByMonitorId[monitor.device] {
+            return height
+        }
+        // Fallback: detect by matching NSScreen name
+        if let screen = NSScreen.screens.first(where: { $0.localizedName == monitor.device }) {
+            return max(0, getMacOsTaskbarHeight(forMonitor: screen.localizedName))
+        }
+        return 0
+    }
+
+    private func setupWindowController(with window: NSWindow, on screen: NSScreen) {
         let windowController = NSWindowController(window: window)
-        self.windowController = windowController
+        self.windowControllers.append(windowController)
 
         // Dismiss the menu bar extra if it exists
         DispatchQueue.main.async {
@@ -314,27 +336,22 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
         }
 
         // For regular window, use visibleFrame to account for menu bar
-        if let screen = NSScreen.main {
-            let visibleFrame = screen.visibleFrame
-            window.setFrame(visibleFrame, display: true)
-        }
+    // Pin exactly to this screen's visible frame to align view-space (0,0) to visibleFrame.origin
+    let visibleFrame = screen.visibleFrame
+    window.setFrame(visibleFrame, display: true)
 
         windowController.showWindow(nil)
         window.makeKeyAndOrderFront(nil)
         window.orderFrontRegardless()
-        window.becomeKey()
         NSApp.activate(ignoringOtherApps: true)
     }
 
-    private func setupOverlayWindowController(with window: NSWindow) {
+    private func setupOverlayWindowController(with window: NSWindow, on screen: NSScreen) {
         let windowController = NSWindowController(window: window)
-        self.windowController = windowController
+        self.windowControllers.append(windowController)
 
         // For overlay, use full frame of the target screen under the cursor at creation time
-        let mouseLocation = NSEvent.mouseLocation
-        if let targetScreen = NSScreen.screens.first(where: { NSPointInRect(mouseLocation, $0.frame) }) ?? NSScreen.main {
-            window.setFrame(targetScreen.frame, display: true)
-        }
+        window.setFrame(screen.frame, display: true)
 
         windowController.showWindow(nil)
         window.orderFrontRegardless()
@@ -383,11 +400,15 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
         eventMonitor = nil
 
         // Clean up window references
-        if let window = windowController?.window {
-            window.resignKey()
-            window.resignMain()
-            window.windowController = nil
-            window.delegate = nil
+        for controller in windowControllers {
+            if let window = controller.window {
+                window.resignKey()
+                window.resignMain()
+                window.windowController = nil
+                window.delegate = nil
+                window.orderOut(nil)
+                window.close()
+            }
         }
 
         // Clean up timer
@@ -404,9 +425,9 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
         cancellables.removeAll()
 
         // Clean up references
-        windowController = nil
+    windowControllers.removeAll()
         profileController = nil
-        settingsView = nil
+    settingsViews.removeAll()
 
         // Re-enable WindowObserver if needed
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
@@ -418,11 +439,10 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
         DispatchQueue.main.async { [weak self] in
             guard let self = self else { return }
 
-            // Method 1: Using window controller
-            if let window = self.windowController?.window {
-                window.orderOut(nil)
-                window.close()
-                return
+            // Close all managed windows
+            for controller in self.windowControllers {
+                controller.window?.orderOut(nil)
+                controller.window?.close()
             }
 
             // Method 2: Find window by class name (fallback)
@@ -432,7 +452,6 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
             }) {
                 window.orderOut(nil)
                 window.close()
-                return
             }
 
             // Method 3: Force cleanup if window not found
@@ -444,9 +463,9 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
     func resetWindowState() {
         ProfileEditorViewController.isRegularWindowOpen = false
         ProfileEditorViewController.isOverlayWindowOpen = false
-        windowController = nil
+        windowControllers.removeAll()
         profileController = nil
-        settingsView = nil
+        settingsViews.removeAll()
     }
 
     private func onPressEscKeyCloseView(window: NSWindow, existingMonitor: Any?) -> Any? {
