@@ -85,3 +85,68 @@ extension ResizeHandle.Corner {
         }
     }
 }
+
+// MARK: - Edge Resize Handle (Top, Right, Bottom, Left)
+struct EdgeResizeHandle: View {
+    enum Edge {
+        case top, right, bottom, left
+
+        var cursor: NSCursor {
+            switch self {
+            case .top, .bottom:
+                return NSCursor.resizeUpDown
+            case .left, .right:
+                return NSCursor.resizeLeftRight
+            }
+        }
+
+        // Preferred size for the handle visual; horizontal edges are wider than tall, vertical vice-versa
+        var size: CGSize {
+            switch self {
+            case .top, .bottom:
+                return CGSize(width: 24, height: 6)
+            case .left, .right:
+                return CGSize(width: 6, height: 24)
+            }
+        }
+    }
+
+    let color: Color
+    let edge: Edge
+    let onResize: ((CGPoint) -> Void)?
+    @State private var isResizing: Bool = false
+
+    var body: some View {
+        // A subtle capsule-like handle for edges
+        RoundedRectangle(cornerRadius: 3)
+            .fill(color)
+            .frame(width: edge.size.width, height: edge.size.height)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                    .onChanged { value in
+                        if !isResizing {
+                            isResizing = true
+                            edge.cursor.set()
+                        }
+                        onResize?(value.location)
+                    }
+                    .onEnded { _ in
+                        isResizing = false
+                        NSCursor.arrow.set()
+                    }
+            )
+            .onHover { isHovered in
+                if isHovered && !isResizing {
+                    edge.cursor.set()
+                } else if !isResizing {
+                    NSCursor.arrow.set()
+                }
+            }
+            .onDisappear {
+                if !isResizing {
+                    NSCursor.arrow.set()
+                }
+            }
+    }
+}

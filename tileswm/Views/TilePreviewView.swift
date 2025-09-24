@@ -112,6 +112,47 @@ struct TilePreviewView: View {
         onPositionChanged?(newStart, newEnd)
     }
 
+    private func handleResizeEdge(edge: EdgeResizeHandle.Edge, location: CGPoint, windowFrame: CGRect) {
+        guard !isPreview else { return }
+
+        // Enable drawing mode when resizing starts
+        WindowObserver.shared.enableDrawingMode(true)
+        isInDrawingOperation = true
+
+        // Use current position including drag offset
+        var newStart = CGPoint(x: startPoint.x + dragOffset.width, y: startPoint.y + dragOffset.height)
+        var newEnd = CGPoint(x: currentPoint.x + dragOffset.width, y: currentPoint.y + dragOffset.height)
+
+        // Clamp to current monitor bounds if available
+        let minWidth: CGFloat = 150
+        let minHeight: CGFloat = 150
+
+        switch edge {
+        case .top:
+            // Only change Y of start (top edge). Keep within bounds and maintain min height.
+            let maxYForTop = newEnd.y - minHeight
+            let proposedY = min(max(location.y, 0), min(maxYForTop, windowFrame.height))
+            newStart.y = proposedY
+        case .bottom:
+            // Only change Y of end (bottom edge)
+            let minYForBottom = newStart.y + minHeight
+            let proposedY = max(min(location.y, windowFrame.height), minYForBottom)
+            newEnd.y = proposedY
+        case .left:
+            // Only change X of start (left edge)
+            let maxXForLeft = newEnd.x - minWidth
+            let proposedX = min(max(location.x, 0), min(maxXForLeft, windowFrame.width))
+            newStart.x = proposedX
+        case .right:
+            // Only change X of end (right edge)
+            let minXForRight = newStart.x + minWidth
+            let proposedX = max(min(location.x, windowFrame.width), minXForRight)
+            newEnd.x = proposedX
+        }
+
+        onPositionChanged?(newStart, newEnd)
+    }
+
     @ViewBuilder
     private func deleteButton(color: Color) -> some View {
         ZStack {
@@ -354,6 +395,35 @@ struct TilePreviewView: View {
                         endGesture()
                     })
                         .position(x: rect.maxX + dragOffset.width - 8, y: rect.maxY + dragOffset.height - 8)
+
+                    // Edge handles: constrain to single axis
+                    EdgeResizeHandle(color: textColor.opacity(0.9), edge: .top, onResize: { pt in
+                        startGesture()
+                        handleResizeEdge(edge: .top, location: pt, windowFrame: geometry.frame(in: .global))
+                        endGesture()
+                    })
+                    .position(x: rect.midX + dragOffset.width, y: rect.minY + dragOffset.height)
+
+                    EdgeResizeHandle(color: textColor.opacity(0.9), edge: .bottom, onResize: { pt in
+                        startGesture()
+                        handleResizeEdge(edge: .bottom, location: pt, windowFrame: geometry.frame(in: .global))
+                        endGesture()
+                    })
+                    .position(x: rect.midX + dragOffset.width, y: rect.maxY + dragOffset.height)
+
+                    EdgeResizeHandle(color: textColor.opacity(0.9), edge: .left, onResize: { pt in
+                        startGesture()
+                        handleResizeEdge(edge: .left, location: pt, windowFrame: geometry.frame(in: .global))
+                        endGesture()
+                    })
+                    .position(x: rect.minX + dragOffset.width, y: rect.midY + dragOffset.height)
+
+                    EdgeResizeHandle(color: textColor.opacity(0.9), edge: .right, onResize: { pt in
+                        startGesture()
+                        handleResizeEdge(edge: .right, location: pt, windowFrame: geometry.frame(in: .global))
+                        endGesture()
+                    })
+                    .position(x: rect.maxX + dragOffset.width, y: rect.midY + dragOffset.height)
                 }
             }
             .onAppear {
