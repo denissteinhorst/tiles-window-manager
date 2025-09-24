@@ -26,6 +26,9 @@ class WindowFactory {
             defer: false
         )
 
+        // Disable state restoration for custom windows
+        window.isRestorable = false
+
         let viewController = NSViewController()
         viewController.view = view
         window.contentViewController = viewController

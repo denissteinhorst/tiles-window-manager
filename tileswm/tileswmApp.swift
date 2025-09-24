@@ -7,9 +7,12 @@
 
 import SwiftUI
 import CoreFoundation
+import AppKit
 
 @main
 struct tileswmApp: App {
+    // Disable AppKit state restoration via delegate
+    @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     @StateObject private var menuState = MenuBarState()
     @StateObject private var globalStore = GlobalStore.shared
     @StateObject private var profileListController = ProfileListViewController.shared
@@ -44,17 +47,6 @@ struct tileswmApp: App {
             Image(systemName: menuState.isMenuVisible ? "rectangle.grid.2x2.fill" : "rectangle.grid.2x2")
         }
         .menuBarExtraStyle(.window)
-
-        // Settings Window Scene
-        WindowGroup("Settings") {
-            SettingsView(profileController: profileListController)
-                // Do not auto-activate; explicit opening will handle focus
-        }
-        .defaultPosition(.center)
-        .defaultSize(width: 800, height: 600)
-        .windowResizability(.contentSize)
-        .windowStyle(.titleBar)
-        .handlesExternalEvents(matching: Set(arrayLiteral: "*"))
     }
 }
 
