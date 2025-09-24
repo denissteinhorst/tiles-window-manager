@@ -40,6 +40,7 @@ class WindowManager {
     private var currentProfileId: UUID?             // Track current profile ID to detect changes
     private var activeDraggingAXWindow: AXUIElement? // Cached AX window during an active drag
     private var lastExternalWindowPID: pid_t?        // Last successfully targeted non-self application PID
+    private var wasDraggingSelfWindow: Bool = false  // Whether the current drag originated from our own (TilesWM) window
 
     // Determine the frontmost external application's PID by inspecting on-screen window list (z-ordered)
     private func frontmostExternalPID() -> pid_t? {
@@ -582,7 +583,14 @@ class WindowManager {
             return nil
         }()
 
-        guard let resolvedPair = resolved else { return }
+        guard let resolvedPair = resolved else {
+            debugStore.addMessage(
+                source: "WindowManager",
+                message: "Abort resize: no target window captured.",
+                group: "Error"
+            )
+            return
+        }
         let app = resolvedPair.app
         let window = resolvedPair.window
 
@@ -593,6 +601,15 @@ class WindowManager {
                 message: "Captured self window unexpectedly. Initiating fallback selection (CGWindow + history).",
                 group: "Informal"
             )
+            // Do not proceed if the drag originated from our own window — never resize other apps in that case
+            if wasDraggingSelfWindow {
+                debugStore.addMessage(
+                    source: "WindowManager",
+                    message: "Abort resize: TilesWM window involved; not falling back to any other app.",
+                    group: "Error"
+                )
+                return
+            }
 
             func windowForApp(_ candidate: NSRunningApplication) -> AXUIElement? {
                 let axApp = AXUIElementCreateApplication(candidate.processIdentifier)
@@ -686,6 +703,13 @@ class WindowManager {
             windowTitle = t
         }
 
+        // Prefer app.localizedName; if empty, fall back to windowTitle; else "Unknown"
+        let appDisplayName: String = {
+            if let name = app.localizedName, !name.isEmpty { return name }
+            if !windowTitle.isEmpty { return windowTitle }
+            return "Unknown"
+        }()
+
         debugStore.addMessage(
             source: "WindowManager",
             message: "Working with application: \(app.localizedName ?? "Unknown") (PID: \(app.processIdentifier)) windowTitle=\(windowTitle)",
@@ -722,9 +746,10 @@ class WindowManager {
                 } else {
                     debugStore.addMessage(
                         source: "WindowManager",
-                        message: "Warning: Target window not resizable (title=\(windowTitle)) app=\(app.localizedName ?? "Unknown") pid=\(app.processIdentifier)",
+                        message: "Skipped resize because window not resizable — app=\(appDisplayName)",
                         group: "Error"
                     )
+                    return
                 }
             }
         }
@@ -817,8 +842,13 @@ class WindowManager {
             let targetPosition = CGPoint(x: CGFloat(coordinates?.x ?? 100), y: CGFloat(coordinates?.y ?? 100))
 
             // Allow for small floating-point differences
-            let sizeMatches = abs(finalSize.width - targetSize.width) < 1.0 && abs(finalSize.height - targetSize.height) < 1.0
-            let positionMatches = abs(finalPosition.x - targetPosition.x) < 1.0 && abs(finalPosition.y - targetPosition.y) < 1.0
+            let eps: CGFloat = 1.0
+            let widthMatches = abs(finalSize.width - targetSize.width) < eps
+            let heightMatches = abs(finalSize.height - targetSize.height) < eps
+            let xMatches = abs(finalPosition.x - targetPosition.x) < eps
+            let yMatches = abs(finalPosition.y - targetPosition.y) < eps
+            let sizeMatches = widthMatches && heightMatches
+            let positionMatches = xMatches && yMatches
 
             if sizeMatches && positionMatches {
                 // Window was successfully resized, cancel the utility key debounce
@@ -829,6 +859,43 @@ class WindowManager {
                     message: "Window resize successful - cancelled utility key debounce",
                     group: "Debug"
                 )
+            } else {
+                // Create user-friendly message. Prefer size constraints wording.
+                var constraints: [String] = []
+                if !widthMatches {
+                    if finalSize.width < targetSize.width {
+                        constraints.append("can't be wider than \(finalSize.width)")
+                    } else {
+                        constraints.append("can't be narrower than \(finalSize.width)")
+                    }
+                }
+                if !heightMatches {
+                    if finalSize.height < targetSize.height {
+                        constraints.append("can't be higher than \(finalSize.height)")
+                    } else {
+                        constraints.append("can't be lower than \(finalSize.height)")
+                    }
+                }
+
+                let constraintsText = constraints.joined(separator: " and ")
+                if !constraints.isEmpty {
+                    debugStore.addMessage(
+                        source: "WindowManager",
+                        message: "Detected partial resize: App=\(appDisplayName) \(constraintsText)",
+                        group: "Error"
+                    )
+                } else {
+                    // Only position mismatched — note it succinctly
+                    var posParts: [String] = []
+                    if !xMatches { posParts.append("x -> \(finalPosition.x) (wanted \(targetPosition.x))") }
+                    if !yMatches { posParts.append("y -> \(finalPosition.y) (wanted \(targetPosition.y))") }
+                    let posText = posParts.joined(separator: ", ")
+                    debugStore.addMessage(
+                        source: "WindowManager",
+                        message: "Detected partial move: App=\(appDisplayName) position limited (\(posText))",
+                        group: "Error"
+                    )
+                }
             }
         }
     }
@@ -836,6 +903,16 @@ class WindowManager {
     // Convenience method to calculate the window coordinates and dimensions based on a tile's dimensions
     private func maximizeWindowIntoTileSpace() {
         guard let tileToMaximize = currentMatchedTile else {
+            return
+        }
+
+        // Never resize another window if the drag originated from our own app window
+        if wasDraggingSelfWindow {
+            debugStore.addMessage(
+                source: "WindowManager",
+                message: "Skipped resize because window not resizable — app=TilesWM",
+                group: "Error"
+            )
             return
         }
 
@@ -979,6 +1056,8 @@ class WindowManager {
                     group: "Informal"
                 )
                 // Capture current focused window immediately to reuse after drag (sandbox reliability)
+                // Reset drag-context flags
+                wasDraggingSelfWindow = false
                 activeDraggingAXWindow = captureCurrentFocusedAXWindow()
                 startTileMatching()
                 showEditorViewAsTransparentOverlay()
@@ -997,6 +1076,8 @@ class WindowManager {
                 highlightMatchingTile(state: false)
 
                 isPreconditionMet = false
+                // Reset flags at end of action
+                wasDraggingSelfWindow = false
                 debugStore.addMessage(
                     source: "WindowManager",
                     message: "Preconditions not met",
@@ -1044,6 +1125,7 @@ class WindowManager {
                     if running.bundleIdentifier != selfBundle { // external app
                         if let win = attemptWindow(for: running) {
                             lastExternalWindowPID = pid
+                            wasDraggingSelfWindow = false
                             debugStore.addMessage(
                                 source: "WindowManager",
                                 message: "Captured external focused window: \(running.localizedName ?? "Unknown") PID=\(pid)",
@@ -1052,19 +1134,14 @@ class WindowManager {
                             return win
                         }
                     } else {
-                        // Skip self; try active non-self applications
-                        let candidates = NSWorkspace.shared.runningApplications.filter { $0.isActive && $0.bundleIdentifier != selfBundle }
-                        for c in candidates {
-                            if let win = attemptWindow(for: c) {
-                                lastExternalWindowPID = c.processIdentifier
-                                debugStore.addMessage(
-                                    source: "WindowManager",
-                                    message: "Captured external active window (self was focused): \(c.localizedName ?? "Unknown") PID=\(c.processIdentifier)",
-                                    group: "Debug"
-                                )
-                                return win
-                            }
-                        }
+                        // Focused app is TilesWM; do not redirect to another app
+                        wasDraggingSelfWindow = true
+                        debugStore.addMessage(
+                            source: "WindowManager",
+                            message: "Focused app is TilesWM — not capturing any other window for this action.",
+                            group: "Informal"
+                        )
+                        return nil
                     }
                 }
             }
@@ -1072,6 +1149,15 @@ class WindowManager {
         }
 
         // Fallback chain when direct capture failed: (1) GlobalStore active PID -> (2) remembered PID -> (3) CGWindowList
+        // If our app was focused, skip fallbacks to avoid resizing a different app
+        if wasDraggingSelfWindow {
+            debugStore.addMessage(
+                source: "WindowManager",
+                message: "Capture aborted: TilesWM was focused; external fallbacks suppressed.",
+                group: "Informal"
+            )
+            return nil
+        }
         if let activePidStr = globalStore.global.activeWindowPid,
            let activePid = pid_t(activePidStr), let activeApp = NSRunningApplication(processIdentifier: activePid),
            activeApp.bundleIdentifier != Bundle.main.bundleIdentifier,
