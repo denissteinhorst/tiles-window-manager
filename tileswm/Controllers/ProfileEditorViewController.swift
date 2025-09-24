@@ -171,6 +171,16 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
                 setupWindowController(with: window, on: screen)
             }
 
+            // Install a single ESC key handler to close the editor (saves via windowWillClose)
+            if let existing = eventMonitor { NSEvent.removeMonitor(existing) }
+            eventMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                if event.keyCode == 53 { // ESC key
+                    self?.closeWindow()
+                    return nil
+                }
+                return event
+            }
+
         } catch {
             ProfileEditorViewController.isRegularWindowOpen = false
             NSLog("Failed to show settings window: \(error)")
