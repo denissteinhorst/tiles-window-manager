@@ -397,28 +397,28 @@ struct TilePreviewView: View {
                         .position(x: rect.maxX + dragOffset.width - 8, y: rect.maxY + dragOffset.height - 8)
 
                     // Edge handles: constrain to single axis
-                    EdgeResizeHandle(color: textColor.opacity(0.9), edge: .top, onResize: { pt in
+                    EdgeResizeHandle(color: textColor, edge: .top, length: max(0, rect.width - 40), thickness: 3, onResize: { pt in
                         startGesture()
                         handleResizeEdge(edge: .top, location: pt, windowFrame: geometry.frame(in: .global))
                         endGesture()
                     })
                     .position(x: rect.midX + dragOffset.width, y: rect.minY + dragOffset.height)
 
-                    EdgeResizeHandle(color: textColor.opacity(0.9), edge: .bottom, onResize: { pt in
+                    EdgeResizeHandle(color: textColor, edge: .bottom, length: max(0, rect.width - 40), thickness: 3, onResize: { pt in
                         startGesture()
                         handleResizeEdge(edge: .bottom, location: pt, windowFrame: geometry.frame(in: .global))
                         endGesture()
                     })
                     .position(x: rect.midX + dragOffset.width, y: rect.maxY + dragOffset.height)
 
-                    EdgeResizeHandle(color: textColor.opacity(0.9), edge: .left, onResize: { pt in
+                    EdgeResizeHandle(color: textColor, edge: .left, length: max(0, rect.height - 40), thickness: 3, onResize: { pt in
                         startGesture()
                         handleResizeEdge(edge: .left, location: pt, windowFrame: geometry.frame(in: .global))
                         endGesture()
                     })
                     .position(x: rect.minX + dragOffset.width, y: rect.midY + dragOffset.height)
 
-                    EdgeResizeHandle(color: textColor.opacity(0.9), edge: .right, onResize: { pt in
+                    EdgeResizeHandle(color: textColor, edge: .right, length: max(0, rect.height - 40), thickness: 3, onResize: { pt in
                         startGesture()
                         handleResizeEdge(edge: .right, location: pt, windowFrame: geometry.frame(in: .global))
                         endGesture()
@@ -499,6 +499,9 @@ struct TilePreviewView: View {
     }
 
     private var textColor: Color {
+        if isDeletionActive {
+            return Theme.dangerColor
+        }
         if isPreview {
             return isUndersized ? Theme.dangerColor : .accentColor
         }

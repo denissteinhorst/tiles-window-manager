@@ -13,10 +13,10 @@ struct ResizeHandle: View {
 
         var rotation: Double {
             switch self {
-            case .topLeft: return -45
-            case .topRight: return 45
-            case .bottomLeft: return 225
-            case .bottomRight: return 135
+                case .topLeft: return -45
+                case .topRight: return 45
+                case .bottomLeft: return 225
+                case .bottomRight: return 135
             }
         }
     }
@@ -113,14 +113,26 @@ struct EdgeResizeHandle: View {
 
     let color: Color
     let edge: Edge
+    let length: CGFloat
+    let thickness: CGFloat
     let onResize: ((CGPoint) -> Void)?
     @State private var isResizing: Bool = false
 
     var body: some View {
-        // A subtle capsule-like handle for edges
-        RoundedRectangle(cornerRadius: 3)
+        // A subtle, stroke-aligned handle for edges
+        let cornerRadius: CGFloat = 0
+        let size: CGSize = {
+            switch edge {
+            case .top, .bottom:
+                return CGSize(width: max(0, length), height: thickness)
+            case .left, .right:
+                return CGSize(width: thickness, height: max(0, length))
+            }
+        }()
+
+        return RoundedRectangle(cornerRadius: cornerRadius)
             .fill(color)
-            .frame(width: edge.size.width, height: edge.size.height)
+            .frame(width: size.width, height: size.height)
             .contentShape(Rectangle())
             .gesture(
                 DragGesture(minimumDistance: 1, coordinateSpace: .global)
