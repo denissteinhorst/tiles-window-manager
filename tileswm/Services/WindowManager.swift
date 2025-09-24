@@ -38,6 +38,30 @@ class WindowManager {
     private var overlayWindow: NSWindow?            // Highlight overlay window
     private var lastDraggingState: Bool = false     // Last dragging state
     private var currentProfileId: UUID?             // Track current profile ID to detect changes
+    private var activeDraggingAXWindow: AXUIElement? // Cached AX window during an active drag
+    private var lastExternalWindowPID: pid_t?        // Last successfully targeted non-self application PID
+
+    // Determine the frontmost external application's PID by inspecting on-screen window list (z-ordered)
+    private func frontmostExternalPID() -> pid_t? {
+        let selfPid = ProcessInfo.processInfo.processIdentifier
+        guard let windowList = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else {
+            return nil
+        }
+        for entry in windowList { // Already front-to-back order
+            guard let layer = entry[kCGWindowLayer as String] as? Int, layer == 0 else { continue } // Only normal windows
+            guard let pid = entry[kCGWindowOwnerPID as String] as? pid_t else { continue }
+            if pid == selfPid { continue }
+            // Optionally ignore transparent / zero-sized windows
+            if let boundsDict = entry[kCGWindowBounds as String] as? [String: Any],
+               let w = boundsDict["Width"] as? CGFloat,
+               let h = boundsDict["Height"] as? CGFloat,
+               (w < 40 || h < 40) { // Skip tiny utility windows
+                continue
+            }
+            return pid
+        }
+        return nil
+    }
 
     init() {
         // Initialize all stored properties first
@@ -451,57 +475,226 @@ class WindowManager {
     }
 
     // Resizes the focused window using the Accessibility API
-    private func resizeWindowUsingAxApi(applicationPID: String? = nil, coordinates: (x: Int, y: Int)? = nil, dimensions: (w: Int, h: Int)? = nil) {
-        var app: NSRunningApplication
+    private func resizeWindowUsingAxApi(applicationPID: String? = nil, windowElement: AXUIElement? = nil, coordinates: (x: Int, y: Int)? = nil, dimensions: (w: Int, h: Int)? = nil) {
+        // Guard for accessibility permission (sandbox can transiently claim no permission for a split second after prompt acceptance)
+        guard AXIsProcessTrusted() else {
+            debugStore.addMessage(
+                source: "WindowManager",
+                message: "Abort resize: accessibility not trusted at call time",
+                group: "Error"
+            )
+            return
+        }
 
-        // Get the specified application or fallback to frontmost application
-        if let pidStr = applicationPID, let pid = pid_t(pidStr) {
-            guard let foundApp = NSRunningApplication(processIdentifier: pid) else {
+        // Helper to resolve app + focused window robustly (with fallback + retries)
+        struct AXResolvedWindow {
+            let app: NSRunningApplication
+            let window: AXUIElement
+        }
+
+        func resolveFocusedWindow(pidOverride: pid_t?) -> AXResolvedWindow? {
+            // Order of attempts:
+            // 1. If PID provided use that app
+            // 2. System-wide kAXFocusedApplicationAttribute (preferred in sandbox)
+            // 3. NSWorkspace.frontmostApplication fallback
+
+            let targetApp: NSRunningApplication? = {
+                if let pid = pidOverride, let explicit = NSRunningApplication(processIdentifier: pid) { return explicit }
+                return nil
+            }()
+
+            let systemWide = AXUIElementCreateSystemWide()
+            var focusedAppRef: CFTypeRef?
+            let focusedAppResult = AXUIElementCopyAttributeValue(systemWide, kAXFocusedApplicationAttribute as CFString, &focusedAppRef)
+
+            // Prefer explicit PID, else focused application ref, else workspace frontmost
+            let resolvedApp: NSRunningApplication? = targetApp ?? {
+                if focusedAppResult == .success, let focusedAppRef, CFGetTypeID(focusedAppRef) == AXUIElementGetTypeID() {
+                    // Extract PID from AXUIElement
+                    var pid: pid_t = 0
+                    AXUIElementGetPid(focusedAppRef as! AXUIElement, &pid)
+                    return NSRunningApplication(processIdentifier: pid)
+                }
+                return NSWorkspace.shared.frontmostApplication
+            }()
+
+            guard let app = resolvedApp else { return nil }
+
+            // Attempt to fetch focused window with small retry loop to mitigate kAXErrorCannotComplete (-25204)
+            let axApp = AXUIElementCreateApplication(app.processIdentifier)
+            var attemptWindow: AXUIElement?
+            var lastErr: AXError = .success
+            for attempt in 0..<5 { // ~5 * 40ms = 200ms worst-case
+                var winRef: CFTypeRef?
+                let err = AXUIElementCopyAttributeValue(axApp, kAXFocusedWindowAttribute as CFString, &winRef)
+                lastErr = err
+                if err == .success, let winRef, CFGetTypeID(winRef) == AXUIElementGetTypeID() {
+                    attemptWindow = (winRef as! AXUIElement)
+                    break
+                }
+                if err == .cannotComplete { // transient while window is mid-drag or animating
+                    usleep(40_000) // 40ms
+                    continue
+                } else {
+                    // For other errors, still retry a couple times briefly
+                    usleep(20_000)
+                }
+            }
+
+            // Fallback: enumerate windows list if focused failed
+            if attemptWindow == nil {
+                var windowsRef: CFTypeRef?
+                let listErr = AXUIElementCopyAttributeValue(axApp, kAXWindowsAttribute as CFString, &windowsRef)
+                if listErr == .success, let arr = windowsRef as? [AXUIElement], let first = arr.first {
+                    attemptWindow = first
+                    debugStore.addMessage(
+                        source: "WindowManager",
+                        message: "Focused window fallback used (kAXWindowsAttribute) after error \(lastErr.rawValue)",
+                        group: "Debug"
+                    )
+                }
+            }
+
+            guard let windowEl = attemptWindow else {
                 debugStore.addMessage(
                     source: "WindowManager",
-                    message: "Error: Could not find application with PID \(pid)",
-                    group: "Error"
+                    message: "Error: Could not resolve focused window (last AX error: \(lastErr.rawValue))",
+                    group: lastErr == .cannotComplete ? "Informal" : "Error"
                 )
-                return
+                return nil
             }
-            app = foundApp
-        } else {
-            guard let frontmostApp = NSWorkspace.shared.frontmostApplication else {
+
+            return AXResolvedWindow(app: app, window: windowEl)
+        }
+
+        // Attempt resolution (if we just ended drag the window may still be moving; small delay can help)
+        // Introduce a tiny deferred run if mouse just released (<50ms ago) could be implemented later; for now immediate.
+        let pidParam: pid_t? = applicationPID.flatMap { pid_t($0) }
+        let resolved: (app: NSRunningApplication, window: AXUIElement)? = {
+            if let w = windowElement { // If caller supplied window, derive its app PID
+                var pid: pid_t = 0
+                AXUIElementGetPid(w, &pid)
+                if let app = NSRunningApplication(processIdentifier: pid) {
+                    return (app, w)
+                }
+            }
+            if let r = resolveFocusedWindow(pidOverride: pidParam) { return (r.app, r.window) }
+            return nil
+        }()
+
+        guard let resolvedPair = resolved else { return }
+        let app = resolvedPair.app
+        let window = resolvedPair.window
+
+        // If we accidentally captured our own app window, attempt a deterministic fallback sequence
+        if let bundleID = Bundle.main.bundleIdentifier, app.bundleIdentifier == bundleID {
+            debugStore.addMessage(
+                source: "WindowManager",
+                message: "Captured self window unexpectedly. Initiating fallback selection (CGWindow + history).",
+                group: "Informal"
+            )
+
+            func windowForApp(_ candidate: NSRunningApplication) -> AXUIElement? {
+                let axApp = AXUIElementCreateApplication(candidate.processIdentifier)
+                var winRef: CFTypeRef?
+                if AXUIElementCopyAttributeValue(axApp, kAXFocusedWindowAttribute as CFString, &winRef) == .success,
+                   let winRef, CFGetTypeID(winRef) == AXUIElementGetTypeID() {
+                    return (winRef as! AXUIElement)
+                }
+                var windowsRef: CFTypeRef?
+                if AXUIElementCopyAttributeValue(axApp, kAXWindowsAttribute as CFString, &windowsRef) == .success,
+                   let arr = windowsRef as? [AXUIElement], let first = arr.first {
+                    return first
+                }
+                return nil
+            }
+
+            // Priority 0: GlobalStore activeWindowPid (if present, external, and different from self)
+            if let activePidStr = globalStore.global.activeWindowPid,
+               let activePid = pid_t(activePidStr), activePid > 0,
+               let activeApp = NSRunningApplication(processIdentifier: activePid),
+               activeApp.bundleIdentifier != bundleID,
+               let activeWin = windowForApp(activeApp) {
+                lastExternalWindowPID = activePid
                 debugStore.addMessage(
                     source: "WindowManager",
-                    message: "Error: Could not get frontmost application",
-                    group: "Error"
+                    message: "Fallback (GlobalStore.activeWindowPid) -> \(activeApp.localizedName ?? "Unknown") PID=\(activePid)",
+                    group: "Informal"
                 )
-                return
+                return resizeWindowUsingAxApi(applicationPID: String(activePid), windowElement: activeWin, coordinates: coordinates, dimensions: dimensions)
             }
-            app = frontmostApp
+
+            // Priority 1: previously remembered PID (if still valid)
+            if let lastPid = lastExternalWindowPID,
+               let remembered = NSRunningApplication(processIdentifier: lastPid),
+               remembered.bundleIdentifier != bundleID,
+               let rememberedWin = windowForApp(remembered) {
+                debugStore.addMessage(
+                    source: "WindowManager",
+                    message: "Fallback (remembered PID) -> \(remembered.localizedName ?? "Unknown") PID=\(remembered.processIdentifier)",
+                    group: "Informal"
+                )
+                return resizeWindowUsingAxApi(applicationPID: String(remembered.processIdentifier), windowElement: rememberedWin, coordinates: coordinates, dimensions: dimensions)
+            }
+
+            // Priority 2: CGWindowList z-order (most reliable visual frontmost)
+            if let cgPid = frontmostExternalPID(),
+               let cgApp = NSRunningApplication(processIdentifier: cgPid),
+               let cgWin = windowForApp(cgApp) {
+                lastExternalWindowPID = cgPid
+                debugStore.addMessage(
+                    source: "WindowManager",
+                    message: "Fallback (CGWindowList) -> \(cgApp.localizedName ?? "Unknown") PID=\(cgPid)",
+                    group: "Informal"
+                )
+                return resizeWindowUsingAxApi(applicationPID: String(cgPid), windowElement: cgWin, coordinates: coordinates, dimensions: dimensions)
+            }
+
+            // Priority 3: any active non-self regular app
+            let activeNonSelf = NSWorkspace.shared.runningApplications
+                .filter { $0.isActive && $0.bundleIdentifier != bundleID }
+                .sorted { $0.activationPolicy.rawValue < $1.activationPolicy.rawValue }
+            for candidate in activeNonSelf {
+                if let altWindow = windowForApp(candidate) {
+                    lastExternalWindowPID = candidate.processIdentifier
+                    debugStore.addMessage(
+                        source: "WindowManager",
+                        message: "Fallback (active list) -> \(candidate.localizedName ?? "Unknown") PID=\(candidate.processIdentifier)",
+                        group: "Informal"
+                    )
+                    return resizeWindowUsingAxApi(applicationPID: String(candidate.processIdentifier), windowElement: altWindow, coordinates: coordinates, dimensions: dimensions)
+                }
+            }
+
+            debugStore.addMessage(
+                source: "WindowManager",
+                message: "Fallback failed to identify external window. Aborting resize.",
+                group: "Error"
+            )
+            return
+        }
+
+        // Update last external PID when we are resizing a non-self app window
+        if let bundleID = Bundle.main.bundleIdentifier, app.bundleIdentifier != bundleID {
+            lastExternalWindowPID = app.processIdentifier
+        }
+
+        // Retrieve window title for debug clarity
+        var titleRef: CFTypeRef?
+        var windowTitle: String = app.localizedName ?? "Unknown"
+        if AXUIElementCopyAttributeValue(window, kAXTitleAttribute as CFString, &titleRef) == .success, let t = titleRef as? String, !t.isEmpty {
+            windowTitle = t
         }
 
         debugStore.addMessage(
             source: "WindowManager",
-            message: "Working with application: \(app.localizedName ?? "Unknown") (PID: \(app.processIdentifier))",
+            message: "Working with application: \(app.localizedName ?? "Unknown") (PID: \(app.processIdentifier)) windowTitle=\(windowTitle)",
             group: "Debug"
         )
 
-        // Get the AX API application object
-        let axApp = AXUIElementCreateApplication(app.processIdentifier)
-
-        // Get the focused window
-        var axWindow: CFTypeRef?
-        let error = AXUIElementCopyAttributeValue(axApp, kAXFocusedWindowAttribute as CFString, &axWindow)
-        guard error == .success, let window = axWindow else {
-            debugStore.addMessage(
-                source: "WindowManager",
-                message: "Error: Could not get focused window, error code: \(error.rawValue)",
-                group: "Error"
-            )
-
-            return
-        }
-
         // Check if the window is resizable
         var isResizable: DarwinBoolean = false
-        let resizableError = AXUIElementIsAttributeSettable(window as! AXUIElement, kAXSizeAttribute as CFString, &isResizable)
+        let resizableError = AXUIElementIsAttributeSettable(window, kAXSizeAttribute as CFString, &isResizable)
 
         if resizableError != .success {
             debugStore.addMessage(
@@ -512,11 +705,28 @@ class WindowManager {
         }
 
         if !isResizable.boolValue {
-            debugStore.addMessage(
-                source: "WindowManager",
-                message: "Warning: Window: \(app.localizedName ?? "Unknown") (PID: \(app.processIdentifier)) does not appear to be resizable!",
-                group: "Error"
-            )
+            // Some apps report non-settable but still accept size/position; attempt a probe write of existing size
+            var probeSizeRef: CFTypeRef?
+            AXUIElementCopyAttributeValue(window, kAXSizeAttribute as CFString, &probeSizeRef)
+            if let probeSizeRef, CFGetTypeID(probeSizeRef) == AXValueGetTypeID() {
+                var probeSize = CGSize.zero
+                AXValueGetValue(probeSizeRef as! AXValue, .cgSize, &probeSize)
+                let probeValue = AXValueCreate(.cgSize, &probeSize)!
+                let probeResult = AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, probeValue)
+                if probeResult == .success {
+                    debugStore.addMessage(
+                        source: "WindowManager",
+                        message: "Window reported not resizable via attribute-settable check, but probe succeeded. Proceeding.",
+                        group: "Informal"
+                    )
+                } else {
+                    debugStore.addMessage(
+                        source: "WindowManager",
+                        message: "Warning: Target window not resizable (title=\(windowTitle)) app=\(app.localizedName ?? "Unknown") pid=\(app.processIdentifier)",
+                        group: "Error"
+                    )
+                }
+            }
         }
 
         // Get original size and position for debugging
@@ -525,8 +735,8 @@ class WindowManager {
         var origPosition = CGPoint.zero
         var origSize = CGSize.zero
 
-        AXUIElementCopyAttributeValue(window as! AXUIElement, kAXPositionAttribute as CFString, &origPosValue)
-        AXUIElementCopyAttributeValue(window as! AXUIElement, kAXSizeAttribute as CFString, &origSizeValue)
+    AXUIElementCopyAttributeValue(window, kAXPositionAttribute as CFString, &origPosValue)
+    AXUIElementCopyAttributeValue(window, kAXSizeAttribute as CFString, &origSizeValue)
 
         if let origPosValue = origPosValue, let origSizeValue = origSizeValue {
             AXValueGetValue(origPosValue as! AXValue, .cgPoint, &origPosition)
@@ -557,7 +767,7 @@ class WindowManager {
             """,
             group: "Debug"
         )
-        let sizeResult = AXUIElementSetAttributeValue(window as! AXUIElement, kAXSizeAttribute as CFString, axSize)
+    let sizeResult = AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, axSize)
         if sizeResult != .success {
             debugStore.addMessage(
                 source: "WindowManager",
@@ -573,7 +783,7 @@ class WindowManager {
             """,
             group: "Debug"
         )
-        let posResult = AXUIElementSetAttributeValue(window as! AXUIElement, kAXPositionAttribute as CFString, axPosition)
+    let posResult = AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, axPosition)
         if posResult != .success {
             debugStore.addMessage(
                 source: "WindowManager",
@@ -584,8 +794,8 @@ class WindowManager {
 
         // reset the size and position values 3 times to ensure the window is resized
         for _ in 0..<3 {
-            AXUIElementSetAttributeValue(window as! AXUIElement, kAXSizeAttribute as CFString, axSize)
-            AXUIElementSetAttributeValue(window as! AXUIElement, kAXPositionAttribute as CFString, axPosition)
+            AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, axSize)
+            AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, axPosition)
         }
 
         // After all the resize attempts, check if the window was actually resized
@@ -594,8 +804,8 @@ class WindowManager {
         var finalPosition = CGPoint.zero
         var finalSize = CGSize.zero
 
-        AXUIElementCopyAttributeValue(window as! AXUIElement, kAXPositionAttribute as CFString, &finalPosValue)
-        AXUIElementCopyAttributeValue(window as! AXUIElement, kAXSizeAttribute as CFString, &finalSizeValue)
+    AXUIElementCopyAttributeValue(window, kAXPositionAttribute as CFString, &finalPosValue)
+    AXUIElementCopyAttributeValue(window, kAXSizeAttribute as CFString, &finalSizeValue)
 
         if let finalPosValue = finalPosValue,
            let finalSizeValue = finalSizeValue {
@@ -646,9 +856,11 @@ class WindowManager {
         )
 
         resizeWindowUsingAxApi(
+            windowElement: activeDraggingAXWindow,
             coordinates: (x: Int(x), y: Int(y)),
             dimensions: (w: Int(width), h: Int(height))
         )
+        activeDraggingAXWindow = nil // Clear cached reference after use
     }
 
     // Creates the NSWindow overlay for highlighting the matched tile
@@ -766,6 +978,8 @@ class WindowManager {
                     message: "Preconditions are met",
                     group: "Informal"
                 )
+                // Capture current focused window immediately to reuse after drag (sandbox reliability)
+                activeDraggingAXWindow = captureCurrentFocusedAXWindow()
                 startTileMatching()
                 showEditorViewAsTransparentOverlay()
             }
@@ -797,6 +1011,105 @@ class WindowManager {
                 stopTileMatching()
             }
         }
+    }
+
+    // Capture focused AX window via system-wide element, skipping our own process and remembering last external PID
+    private func captureCurrentFocusedAXWindow() -> AXUIElement? {
+        guard AXIsProcessTrusted() else { return nil }
+        let systemWide = AXUIElementCreateSystemWide()
+        let selfBundle = Bundle.main.bundleIdentifier
+
+        func attemptWindow(for app: NSRunningApplication) -> AXUIElement? {
+            let axApp = AXUIElementCreateApplication(app.processIdentifier)
+            var winRef: CFTypeRef?
+            if AXUIElementCopyAttributeValue(axApp, kAXFocusedWindowAttribute as CFString, &winRef) == .success,
+               let winRef, CFGetTypeID(winRef) == AXUIElementGetTypeID() {
+                return (winRef as! AXUIElement)
+            }
+            var windowsRef: CFTypeRef?
+            if AXUIElementCopyAttributeValue(axApp, kAXWindowsAttribute as CFString, &windowsRef) == .success,
+               let arr = windowsRef as? [AXUIElement], let first = arr.first {
+                return first
+            }
+            return nil
+        }
+
+        for attempt in 0..<6 { // ~6 * 40ms = 240ms max
+            var appRef: CFTypeRef?
+            let appErr = AXUIElementCopyAttributeValue(systemWide, kAXFocusedApplicationAttribute as CFString, &appRef)
+            if appErr == .success, let appAX = appRef, CFGetTypeID(appAX) == AXUIElementGetTypeID() {
+                var pid: pid_t = 0
+                AXUIElementGetPid(appAX as! AXUIElement, &pid)
+                if let running = NSRunningApplication(processIdentifier: pid) {
+                    if running.bundleIdentifier != selfBundle { // external app
+                        if let win = attemptWindow(for: running) {
+                            lastExternalWindowPID = pid
+                            debugStore.addMessage(
+                                source: "WindowManager",
+                                message: "Captured external focused window: \(running.localizedName ?? "Unknown") PID=\(pid)",
+                                group: "Debug"
+                            )
+                            return win
+                        }
+                    } else {
+                        // Skip self; try active non-self applications
+                        let candidates = NSWorkspace.shared.runningApplications.filter { $0.isActive && $0.bundleIdentifier != selfBundle }
+                        for c in candidates {
+                            if let win = attemptWindow(for: c) {
+                                lastExternalWindowPID = c.processIdentifier
+                                debugStore.addMessage(
+                                    source: "WindowManager",
+                                    message: "Captured external active window (self was focused): \(c.localizedName ?? "Unknown") PID=\(c.processIdentifier)",
+                                    group: "Debug"
+                                )
+                                return win
+                            }
+                        }
+                    }
+                }
+            }
+            usleep(40_000) // Wait and retry
+        }
+
+        // Fallback chain when direct capture failed: (1) GlobalStore active PID -> (2) remembered PID -> (3) CGWindowList
+        if let activePidStr = globalStore.global.activeWindowPid,
+           let activePid = pid_t(activePidStr), let activeApp = NSRunningApplication(processIdentifier: activePid),
+           activeApp.bundleIdentifier != Bundle.main.bundleIdentifier,
+           let win = attemptWindow(for: activeApp) {
+            lastExternalWindowPID = activePid
+            debugStore.addMessage(
+                source: "WindowManager",
+                message: "Capture fallback (GlobalStore.activeWindowPid) succeeded PID=\(activePid)",
+                group: "Informal"
+            )
+            return win
+        }
+        if let lastPid = lastExternalWindowPID, let rememberedApp = NSRunningApplication(processIdentifier: lastPid) {
+            if let win = attemptWindow(for: rememberedApp) {
+                debugStore.addMessage(
+                    source: "WindowManager",
+                    message: "Capture fallback (remembered PID) succeeded PID=\(lastPid)",
+                    group: "Informal"
+                )
+                return win
+            }
+        }
+        if let cgPid = frontmostExternalPID(), let cgApp = NSRunningApplication(processIdentifier: cgPid), let cgWin = attemptWindow(for: cgApp) {
+            lastExternalWindowPID = cgPid
+            debugStore.addMessage(
+                source: "WindowManager",
+                message: "Capture fallback (CGWindowList) succeeded PID=\(cgPid)",
+                group: "Informal"
+            )
+            return cgWin
+        }
+
+        debugStore.addMessage(
+            source: "WindowManager",
+            message: "Failed to capture external focused window (all attempts + fallbacks)",
+            group: "Error"
+        )
+        return nil
     }
 
     // New method to handle profile changes in one place
