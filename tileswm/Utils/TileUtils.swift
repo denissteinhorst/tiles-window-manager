@@ -7,6 +7,9 @@ class TileUtils {
     private static let snapThreshold: CGFloat = 8          // Distance within which edges snap
     private static let minTileSize: CGFloat = 150          // Keep in sync with validateTileSize
 
+    // Public accessor for snap threshold (used by live resize snapping in views)
+    static var snapThresholdValue: CGFloat { snapThreshold }
+
     // MARK: - Snapping Helpers
     /// Returns the tile's rect in VIEW coordinates (not absolute screen coordinates)
     static func viewRect(for tile: Tile, monitor: Monitor, menuBarHeight: CGFloat) -> CGRect {

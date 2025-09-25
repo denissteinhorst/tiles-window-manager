@@ -114,7 +114,6 @@ struct TilePreviewView: View {
 
         switch corner {
         case .topLeft:
-            // Prevent flipping by clamping to original end point
             newStart.x = min(originalEnd.x - 150, location.x)
             newStart.y = min(originalEnd.y - 150, location.y)
         case .topRight:
@@ -127,6 +126,8 @@ struct TilePreviewView: View {
             newEnd.x = max(originalStart.x + 150, location.x)
             newEnd.y = max(originalStart.y + 150, location.y)
         }
+
+        applyLiveResizeSnapping(newStart: &newStart, newEnd: &newEnd)
 
         onPositionChanged?(newStart, newEnd)
     }
@@ -148,26 +149,24 @@ struct TilePreviewView: View {
 
         switch edge {
         case .top:
-            // Only change Y of start (top edge). Keep within bounds and maintain min height.
             let maxYForTop = newEnd.y - minHeight
             let proposedY = min(max(location.y, 0), min(maxYForTop, windowFrame.height))
             newStart.y = proposedY
         case .bottom:
-            // Only change Y of end (bottom edge)
             let minYForBottom = newStart.y + minHeight
             let proposedY = max(min(location.y, windowFrame.height), minYForBottom)
             newEnd.y = proposedY
         case .left:
-            // Only change X of start (left edge)
             let maxXForLeft = newEnd.x - minWidth
             let proposedX = min(max(location.x, 0), min(maxXForLeft, windowFrame.width))
             newStart.x = proposedX
         case .right:
-            // Only change X of end (right edge)
             let minXForRight = newStart.x + minWidth
             let proposedX = max(min(location.x, windowFrame.width), minXForRight)
             newEnd.x = proposedX
         }
+
+        applyLiveResizeSnapping(newStart: &newStart, newEnd: &newEnd)
 
         onPositionChanged?(newStart, newEnd)
     }
@@ -426,7 +425,7 @@ struct TilePreviewView: View {
                     }, onStart: {
                         startGesture()
                     }, onEnd: {
-                        endGesture()
+                        activeGuidelines.removeAll(); endGesture()
                     })
                         .position(x: rect.minX + dragOffset.width + 8, y: rect.minY + dragOffset.height + 8)
 
@@ -435,7 +434,7 @@ struct TilePreviewView: View {
                     }, onStart: {
                         startGesture()
                     }, onEnd: {
-                        endGesture()
+                        activeGuidelines.removeAll(); endGesture()
                     })
                         .position(x: rect.maxX + dragOffset.width - 8, y: rect.minY + dragOffset.height + 8)
 
@@ -444,7 +443,7 @@ struct TilePreviewView: View {
                     }, onStart: {
                         startGesture()
                     }, onEnd: {
-                        endGesture()
+                        activeGuidelines.removeAll(); endGesture()
                     })
                         .position(x: rect.minX + dragOffset.width + 8, y: rect.maxY + dragOffset.height - 8)
 
@@ -453,7 +452,7 @@ struct TilePreviewView: View {
                     }, onStart: {
                         startGesture()
                     }, onEnd: {
-                        endGesture()
+                        activeGuidelines.removeAll(); endGesture()
                     })
                         .position(x: rect.maxX + dragOffset.width - 8, y: rect.maxY + dragOffset.height - 8)
 
@@ -463,7 +462,7 @@ struct TilePreviewView: View {
                     }, onStart: {
                         startGesture()
                     }, onEnd: {
-                        endGesture()
+                        activeGuidelines.removeAll(); endGesture()
                     })
                     .position(x: rect.midX + dragOffset.width, y: rect.minY + dragOffset.height)
 
@@ -472,7 +471,7 @@ struct TilePreviewView: View {
                     }, onStart: {
                         startGesture()
                     }, onEnd: {
-                        endGesture()
+                        activeGuidelines.removeAll(); endGesture()
                     })
                     .position(x: rect.midX + dragOffset.width, y: rect.maxY + dragOffset.height)
 
@@ -481,7 +480,7 @@ struct TilePreviewView: View {
                     }, onStart: {
                         startGesture()
                     }, onEnd: {
-                        endGesture()
+                        activeGuidelines.removeAll(); endGesture()
                     })
                     .position(x: rect.minX + dragOffset.width, y: rect.midY + dragOffset.height)
 
@@ -490,7 +489,7 @@ struct TilePreviewView: View {
                     }, onStart: {
                         startGesture()
                     }, onEnd: {
-                        endGesture()
+                        activeGuidelines.removeAll(); endGesture()
                     })
                     .position(x: rect.maxX + dragOffset.width, y: rect.midY + dragOffset.height)
                 }
@@ -597,6 +596,58 @@ struct TilePreviewView: View {
             return isUndersized ? Theme.dangerColor : .accentColor
         }
         return .accentColor
+    }
+
+    // Live resize snapping helper
+    private func applyLiveResizeSnapping(newStart: inout CGPoint, newEnd: inout CGPoint) {
+        guard let monitor = monitor else { return }
+        let proposed = TileUtils.calculateTileRect(start: newStart, end: newEnd)
+        let original = rect // current stored rect before applying
+        let otherRects = allTiles.filter { $0.id != tileId }.map { TileUtils.viewRect(for: $0, monitor: monitor, menuBarHeight: menuBarHeight) }
+
+        // Collect candidate edges
+        let hTargets = ([CGFloat(0), CGFloat(monitor.totalWidth)] + otherRects.flatMap { [$0.minX, $0.maxX] }).sorted()
+        let vTargets = ([CGFloat(0), CGFloat(monitor.totalHeight)] + otherRects.flatMap { [$0.minY, $0.maxY] }).sorted()
+
+        func nearest(to value: CGFloat, in targets: [CGFloat]) -> CGFloat? {
+            guard let n = targets.min(by: { abs($0 - value) < abs($1 - value) }), abs(n - value) <= TileUtils.snapThresholdValue else { return nil }
+            return n
+        }
+
+        var snapped = proposed
+
+        // Decide which edges user is manipulating by comparing to original
+        let resizingLeft = abs(proposed.minX - original.minX) > 0.1
+        let resizingRight = abs(proposed.maxX - original.maxX) > 0.1
+        let resizingTop = abs(proposed.minY - original.minY) > 0.1
+        let resizingBottom = abs(proposed.maxY - original.maxY) > 0.1
+
+        if resizingLeft, let snap = nearest(to: proposed.minX, in: hTargets) { let delta = snap - proposed.minX; snapped.origin.x += delta; snapped.size.width -= delta }
+        if resizingRight, let snap = nearest(to: proposed.maxX, in: hTargets) { snapped.size.width += (snap - proposed.maxX) }
+        if resizingTop, let snap = nearest(to: proposed.minY, in: vTargets) { let delta = snap - proposed.minY; snapped.origin.y += delta; snapped.size.height -= delta }
+        if resizingBottom, let snap = nearest(to: proposed.maxY, in: vTargets) { snapped.size.height += (snap - proposed.maxY) }
+
+        // Enforce minimum size
+        if snapped.width < 150 { snapped.size.width = max(150, proposed.width) }
+        if snapped.height < 150 { snapped.size.height = max(150, proposed.height) }
+        if snapped.minX < 0 { snapped.origin.x = 0 }
+        if snapped.minY < 0 { snapped.origin.y = 0 }
+        if snapped.maxX > CGFloat(monitor.totalWidth) { snapped.origin.x = CGFloat(monitor.totalWidth) - snapped.width }
+        if snapped.maxY > CGFloat(monitor.totalHeight) { snapped.origin.y = CGFloat(monitor.totalHeight) - snapped.height }
+
+        // Update start/end points from snapped rect
+        newStart = CGPoint(x: snapped.minX, y: snapped.minY)
+        newEnd = CGPoint(x: snapped.maxX, y: snapped.maxY)
+
+        // Build guidelines for any snapped edges
+        var guides: [SnapGuide] = []
+        let accent = Color.accentColor
+        let epsilon: CGFloat = 0.5
+        if resizingLeft && abs(snapped.minX - proposed.minX) > epsilon { guides.append(SnapGuide(position: snapped.minX, isVertical: true, color: accent)) }
+        if resizingRight && abs(snapped.maxX - proposed.maxX) > epsilon { guides.append(SnapGuide(position: snapped.maxX, isVertical: true, color: accent)) }
+        if resizingTop && abs(snapped.minY - proposed.minY) > epsilon { guides.append(SnapGuide(position: snapped.minY, isVertical: false, color: accent)) }
+        if resizingBottom && abs(snapped.maxY - proposed.maxY) > epsilon { guides.append(SnapGuide(position: snapped.maxY, isVertical: false, color: accent)) }
+        activeGuidelines = guides
     }
 
     // Add a coordinator to capture gestures and prevent window closing
