@@ -3,6 +3,170 @@ import SwiftUI
 import ApplicationServices.HIServices
 
 class TileUtils {
+    // MARK: - Snapping Configuration
+    private static let snapThreshold: CGFloat = 8          // Distance within which edges snap
+    private static let minTileSize: CGFloat = 150          // Keep in sync with validateTileSize
+
+    // MARK: - Snapping Helpers
+    /// Returns the tile's rect in VIEW coordinates (not absolute screen coordinates)
+    static func viewRect(for tile: Tile, monitor: Monitor, menuBarHeight: CGFloat) -> CGRect {
+        let start = absoluteToViewCoordinates(
+            absolutePoint: CGPoint(x: tile.startX, y: tile.startY),
+            monitor: monitor,
+            menuBarHeight: menuBarHeight
+        )
+        let end = absoluteToViewCoordinates(
+            absolutePoint: CGPoint(x: tile.endX, y: tile.endY),
+            monitor: monitor,
+            menuBarHeight: menuBarHeight
+        )
+        return CGRect(x: min(start.x, end.x),
+                      y: min(start.y, end.y),
+                      width: abs(end.x - start.x),
+                      height: abs(end.y - start.y))
+    }
+
+    /// Classifies the drag intention (move vs which edges are being resized) by comparing original and new rects.
+    private struct DragComponents: OptionSet {
+        let rawValue: Int
+        static let moveX   = DragComponents(rawValue: 1 << 0)
+        static let moveY   = DragComponents(rawValue: 1 << 1)
+        static let left    = DragComponents(rawValue: 1 << 2)
+        static let right   = DragComponents(rawValue: 1 << 3)
+        static let top     = DragComponents(rawValue: 1 << 4)
+        static let bottom  = DragComponents(rawValue: 1 << 5)
+    }
+
+    private static func classifyDrag(original: CGRect, proposed: CGRect) -> DragComponents {
+        var components: DragComponents = []
+
+        // Treat near-identical size as a move along that axis.
+        let widthDiff = abs(proposed.width - original.width)
+        let heightDiff = abs(proposed.height - original.height)
+
+        if widthDiff < 1.0 { components.insert(.moveX) }
+        if heightDiff < 1.0 { components.insert(.moveY) }
+
+        // Edge deltas for resize detection when size changed meaningfully
+        let dxLeft = proposed.minX - original.minX
+        let dxRight = proposed.maxX - original.maxX
+        let dyTop = proposed.minY - original.minY
+        let dyBottom = proposed.maxY - original.maxY
+
+        if !components.contains(.moveX) {
+            if abs(dxLeft) > 0.1 { components.insert(.left) }
+            if abs(dxRight) > 0.1 { components.insert(.right) }
+        }
+        if !components.contains(.moveY) {
+            if abs(dyTop) > 0.1 { components.insert(.top) }
+            if abs(dyBottom) > 0.1 { components.insert(.bottom) }
+        }
+
+        // Fallback: if both sides on an axis moved almost equally, still treat as move (handles rounding cases)
+        if !components.contains(.moveX) && abs(dxLeft - dxRight) < 0.75 { components.insert(.moveX); components.remove([.left, .right]) }
+        if !components.contains(.moveY) && abs(dyTop - dyBottom) < 0.75 { components.insert(.moveY); components.remove([.top, .bottom]) }
+
+        return components
+    }
+
+    /// Apply snapping to a proposed rect (in view coordinates) relative to other tiles and monitor bounds.
+    /// - Parameters:
+    ///   - original: Original rect of the tile before drag began.
+    ///   - proposed: Proposed rect after user drag (view coordinates).
+    ///   - currentTile: The tile being modified (to exclude from comparisons).
+    ///   - profile: Current profile state.
+    ///   - monitor: Active monitor.
+    ///   - menuBarHeight: Menu bar offset.
+    /// - Returns: Snapped start & end points (view coordinates) to feed back into update logic.
+    static func applySnappingToRect(original: CGRect,
+                                    proposed: CGRect,
+                                    currentTile: Tile,
+                                    profile: Profile,
+                                    monitor: Monitor,
+                                    menuBarHeight: CGFloat) -> (CGPoint, CGPoint) {
+
+        var snapped = proposed
+        let dragType = classifyDrag(original: original, proposed: proposed)
+
+        // Collect candidate edges (view coordinates)
+        let otherRects: [CGRect] = profile.monitors
+            .first(where: { $0.device == monitor.device })?
+            .tiles
+            .filter { $0.id != currentTile.id }
+            .map { viewRect(for: $0, monitor: monitor, menuBarHeight: menuBarHeight) } ?? []
+
+        let monitorWidth = CGFloat(monitor.totalWidth)
+        let monitorHeight = CGFloat(monitor.totalHeight)
+
+        let horizontalSnapTargets: [CGFloat] = ([CGFloat(0), monitorWidth] + otherRects.flatMap { [$0.minX, $0.maxX] }).uniqueSorted()
+        let verticalSnapTargets: [CGFloat] = ([CGFloat(0), monitorHeight] + otherRects.flatMap { [$0.minY, $0.maxY] }).uniqueSorted()
+
+        func snap(value: CGFloat, targets: [CGFloat]) -> CGFloat {
+            guard let nearest = targets.min(by: { abs($0 - value) < abs($1 - value) }), abs(nearest - value) <= snapThreshold else { return value }
+            return nearest
+        }
+
+        // Movement: shift whole rect so the nearest edge snaps.
+        if dragType.contains(.moveX) {
+            // Determine best delta by considering left & right edges
+            let left = snapped.minX
+            let right = snapped.maxX
+            let snapLeft = snap(value: left, targets: horizontalSnapTargets)
+            let snapRight = snap(value: right, targets: horizontalSnapTargets)
+            let deltaLeft = snapLeft - left
+            let deltaRight = snapRight - right
+            let dx = abs(deltaLeft) < abs(deltaRight) ? deltaLeft : deltaRight
+            snapped.origin.x += dx
+        } else {
+            if dragType.contains(.left) {
+                let newLeft = snap(value: snapped.minX, targets: horizontalSnapTargets)
+                let delta = newLeft - snapped.minX
+                snapped.origin.x += delta
+                snapped.size.width -= delta
+            }
+            if dragType.contains(.right) {
+                let newRight = snap(value: snapped.maxX, targets: horizontalSnapTargets)
+                snapped.size.width += (newRight - snapped.maxX)
+            }
+        }
+
+        if dragType.contains(.moveY) {
+            let top = snapped.minY
+            let bottom = snapped.maxY
+            let snapTop = snap(value: top, targets: verticalSnapTargets)
+            let snapBottom = snap(value: bottom, targets: verticalSnapTargets)
+            let deltaTop = snapTop - top
+            let deltaBottom = snapBottom - bottom
+            let dy = abs(deltaTop) < abs(deltaBottom) ? deltaTop : deltaBottom
+            snapped.origin.y += dy
+        } else {
+            if dragType.contains(.top) {
+                let newTop = snap(value: snapped.minY, targets: verticalSnapTargets)
+                let delta = newTop - snapped.minY
+                snapped.origin.y += delta
+                snapped.size.height -= delta
+            }
+            if dragType.contains(.bottom) {
+                let newBottom = snap(value: snapped.maxY, targets: verticalSnapTargets)
+                snapped.size.height += (newBottom - snapped.maxY)
+            }
+        }
+
+        // Enforce bounds & minimum size
+        if snapped.width < minTileSize { snapped.size.width = max(minTileSize, original.width) }
+        if snapped.height < minTileSize { snapped.size.height = max(minTileSize, original.height) }
+        if snapped.minX < 0 { snapped.origin.x = 0 }
+        if snapped.minY < 0 { snapped.origin.y = 0 }
+        if snapped.maxX > monitorWidth { snapped.origin.x = monitorWidth - snapped.width }
+        if snapped.maxY > monitorHeight { snapped.origin.y = monitorHeight - snapped.height }
+
+        let start = CGPoint(x: snapped.minX, y: snapped.minY)
+        let end = CGPoint(x: snapped.maxX, y: snapped.maxY)
+        return (start, end)
+    }
+
+    // (Removed unused prepareEdgeTargets helper)
+
     static func validateTileSize(width: CGFloat, height: CGFloat) -> Bool {
         return width >= 150 && height >= 150
     }
@@ -151,6 +315,9 @@ class TileUtils {
             zIndex: tile.zIndex,
             isHighlighted: highlightedTileId == tile.id,
             tileId: tile.id,
+            monitor: monitor,
+            menuBarHeight: menuBarHeight,
+            allTiles: monitor.tiles,
             onPositionChanged: onPositionChanged,
             onDelete: onDelete
         )
@@ -198,10 +365,35 @@ class TileUtils {
 
     static func updateTilePositionWithController(tile: Tile, newStart: CGPoint, newEnd: CGPoint, windowController: ProfileEditorViewController, currentMonitor: Monitor?) {
         guard let profile = windowController.updatedProfile,
-              let currentMonitor = currentMonitor,
-              let updatedProfile = updateTilePosition(tile: tile, newStart: newStart, newEnd: newEnd, profile: profile, currentMonitor: currentMonitor, menuBarHeight: windowController.getMenuBarHeight(for: currentMonitor)) else {
-            return
-        }
+              let currentMonitor = currentMonitor else { return }
+
+        // Compute snapping in view coordinates
+        let menuBarHeight = windowController.getMenuBarHeight(for: currentMonitor)
+        let originalRect = viewRect(for: tile, monitor: currentMonitor, menuBarHeight: menuBarHeight)
+        let proposedRect = CGRect(
+            x: min(newStart.x, newEnd.x),
+            y: min(newStart.y, newEnd.y),
+            width: abs(newEnd.x - newStart.x),
+            height: abs(newEnd.y - newStart.y)
+        )
+        let (snappedStart, snappedEnd) = applySnappingToRect(
+            original: originalRect,
+            proposed: proposedRect,
+            currentTile: tile,
+            profile: profile,
+            monitor: currentMonitor,
+            menuBarHeight: menuBarHeight
+        )
+
+        guard let updatedProfile = updateTilePosition(
+            tile: tile,
+            newStart: snappedStart,
+            newEnd: snappedEnd,
+            profile: profile,
+            currentMonitor: currentMonitor,
+            menuBarHeight: menuBarHeight
+        ) else { return }
+
         windowController.updateProfile(updatedProfile)
     }
 
@@ -372,6 +564,74 @@ class TileUtils {
     }
 }
 
+// MARK: - Live Move Snapping (used during drag in editor)
+extension TileUtils {
+    /// Snap a moved (not resized) rect while dragging for immediate visual feedback.
+    /// Only considers translation; size is preserved.
+    static func snapMovedRect(original: CGRect,
+                              proposed: CGRect,
+                              otherRects: [CGRect],
+                              monitor: Monitor) -> CGRect {
+        var snapped = proposed
+        let monitorWidth = CGFloat(monitor.totalWidth)
+        let monitorHeight = CGFloat(monitor.totalHeight)
+
+        let horizontalTargets = ([CGFloat(0), monitorWidth] + otherRects.flatMap { [$0.minX, $0.maxX] }).uniqueSorted()
+        let verticalTargets = ([CGFloat(0), monitorHeight] + otherRects.flatMap { [$0.minY, $0.maxY] }).uniqueSorted()
+
+        func snapEdge(current: CGFloat, targets: [CGFloat]) -> CGFloat? {
+            guard let nearest = targets.min(by: { abs($0 - current) < abs($1 - current) }), abs(nearest - current) <= snapThreshold else { return nil }
+            return nearest
+        }
+
+        // Horizontal: choose snapping based on which edge is closer overall (left vs right)
+        let left = snapped.minX
+        let right = snapped.maxX
+        let snappedLeft = snapEdge(current: left, targets: horizontalTargets)
+        let snappedRight = snapEdge(current: right, targets: horizontalTargets)
+        if let sLeft = snappedLeft, let sRight = snappedRight {
+            // If both available pick the smaller translation magnitude
+            let dLeft = sLeft - left
+            let dRight = sRight - right
+            if abs(dLeft) < abs(dRight) {
+                snapped.origin.x += dLeft
+            } else {
+                snapped.origin.x += dRight
+            }
+        } else if let sLeft = snappedLeft {
+            snapped.origin.x += (sLeft - left)
+        } else if let sRight = snappedRight {
+            snapped.origin.x += (sRight - right)
+        }
+
+        // Vertical
+        let top = snapped.minY
+        let bottom = snapped.maxY
+        let snappedTop = snapEdge(current: top, targets: verticalTargets)
+        let snappedBottom = snapEdge(current: bottom, targets: verticalTargets)
+        if let sTop = snappedTop, let sBottom = snappedBottom {
+            let dTop = sTop - top
+            let dBottom = sBottom - bottom
+            if abs(dTop) < abs(dBottom) {
+                snapped.origin.y += dTop
+            } else {
+                snapped.origin.y += dBottom
+            }
+        } else if let sTop = snappedTop {
+            snapped.origin.y += (sTop - top)
+        } else if let sBottom = snappedBottom {
+            snapped.origin.y += (sBottom - bottom)
+        }
+
+        // Clamp to bounds
+        if snapped.minX < 0 { snapped.origin.x = 0 }
+        if snapped.minY < 0 { snapped.origin.y = 0 }
+        if snapped.maxX > monitorWidth { snapped.origin.x = monitorWidth - snapped.width }
+        if snapped.maxY > monitorHeight { snapped.origin.y = monitorHeight - snapped.height }
+        return snapped
+    }
+}
+
 // Move AXValue extension here and make it internal (default) access
 extension AXValue {
     static func from(_ point: CGPoint) -> AXValue {
@@ -383,4 +643,9 @@ extension AXValue {
         var size = size
         return AXValueCreate(.cgSize, &size)!
     }
+}
+
+// MARK: - Utility Extensions
+private extension Array where Element == CGFloat {
+    func uniqueSorted() -> [CGFloat] { Array(Set(self)).sorted() }
 }

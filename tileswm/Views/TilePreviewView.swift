@@ -9,6 +9,10 @@ struct TilePreviewView: View {
     let zIndex: Int
     let isHighlighted: Bool
     let tileId: UUID? // Used to lock highlight during active manipulation
+    // Snapping context
+    var monitor: Monitor?
+    var menuBarHeight: CGFloat = 0
+    var allTiles: [Tile] = []
     var onPositionChanged: ((CGPoint, CGPoint) -> Void)?
     var onDelete: (() -> Void)?
 
@@ -20,6 +24,9 @@ struct TilePreviewView: View {
     @State private var isCommandKeyPressed = false
     @State private var fillProgress: CGFloat = 0
     @State private var deleteTimer: Timer?
+
+    // Snap guideline state
+    @State private var activeGuidelines: [SnapGuide] = []
 
     // Add these properties
     @State private var coordinator: GestureCoordinator?
@@ -39,6 +46,9 @@ struct TilePreviewView: View {
         zIndex: Int = 0,
         isHighlighted: Bool = false,
         tileId: UUID? = nil,
+        monitor: Monitor? = nil,
+        menuBarHeight: CGFloat = 0,
+        allTiles: [Tile] = [],
         onPositionChanged: ((CGPoint, CGPoint) -> Void)? = nil,
         onDelete: (() -> Void)? = nil
     ) {
@@ -49,7 +59,10 @@ struct TilePreviewView: View {
         self.isOverlayMode = isOverlayMode
         self.zIndex = zIndex
         self.isHighlighted = isHighlighted
-        self.tileId = tileId
+    self.tileId = tileId
+    self.monitor = monitor
+    self.menuBarHeight = menuBarHeight
+    self.allTiles = allTiles
         self.onPositionChanged = onPositionChanged
         self.onDelete = onDelete
 
@@ -343,7 +356,21 @@ struct TilePreviewView: View {
                                                     width: value.location.x - value.startLocation.x,
                                                     height: value.location.y - value.startLocation.y
                                                 )
-                                                dragOffset = clampDragOffset(delta, windowFrame: geometry.frame(in: .global))
+                                                var clamped = clampDragOffset(delta, windowFrame: geometry.frame(in: .global))
+
+                                                // Live snapping (move only). Convert to proposed rect in view coords.
+                                                if let monitor = monitor {
+                                                    let originalRect = rect
+                                                    let proposed = originalRect.offsetBy(dx: clamped.width, dy: clamped.height)
+                                                    let otherRects = allTiles.filter { $0.id != tileId }.map { TileUtils.viewRect(for: $0, monitor: monitor, menuBarHeight: menuBarHeight) }
+                                                    let snapped = TileUtils.snapMovedRect(original: originalRect, proposed: proposed, otherRects: otherRects, monitor: monitor)
+                                                    // Replace offset with snapped delta
+                                                    clamped.width = snapped.minX - originalRect.minX
+                                                    clamped.height = snapped.minY - originalRect.minY
+                                                    // Store guideline info
+                                                    updateGuidelines(snapped: snapped, original: proposed, otherRects: otherRects, monitor: monitor)
+                                                }
+                                                dragOffset = clamped
                                             }
                                             .onEnded { value in
                                                 NSCursor.openHand.set()
@@ -359,6 +386,7 @@ struct TilePreviewView: View {
                                                     onPositionChanged?(newStart, newEnd)
                                                 }
                                                 dragOffset = .zero
+                                                activeGuidelines.removeAll()
                                                 endGesture() // release highlight lock
                                             }
                                     )
@@ -465,6 +493,21 @@ struct TilePreviewView: View {
                         endGesture()
                     })
                     .position(x: rect.maxX + dragOffset.width, y: rect.midY + dragOffset.height)
+                }
+                // Draw snap guidelines if any
+                ForEach(activeGuidelines, id: \._id) { guide in
+                    Path { path in
+                        if guide.isVertical {
+                            path.move(to: CGPoint(x: guide.position, y: 0))
+                            path.addLine(to: CGPoint(x: guide.position, y: geometry.size.height))
+                        } else {
+                            path.move(to: CGPoint(x: 0, y: guide.position))
+                            path.addLine(to: CGPoint(x: geometry.size.width, y: guide.position))
+                        }
+                    }
+                    .stroke(guide.color.opacity(0.85), style: StrokeStyle(lineWidth: 1, dash: [4,4]))
+                    .animation(.easeOut(duration: 0.08), value: activeGuidelines.count)
+                    .allowsHitTesting(false)
                 }
             }
             .onAppear {
@@ -574,5 +617,28 @@ struct TilePreviewView: View {
         @objc func handleGestureEnd() {
             onGestureEnd()
         }
+    }
+}
+
+// MARK: - Snap Guideline Support
+private struct SnapGuide: Identifiable {
+    let _id = UUID()
+    let position: CGFloat
+    let isVertical: Bool
+    let color: Color
+    var id: UUID { _id }
+}
+
+private extension TilePreviewView {
+    func updateGuidelines(snapped: CGRect, original: CGRect, otherRects: [CGRect], monitor: Monitor) {
+        // Build guidelines only for edges that actually snapped (difference beyond epsilon)
+        var newGuides: [SnapGuide] = []
+        let accent = Color.accentColor
+        let epsilon: CGFloat = 0.5
+        if abs(snapped.minX - original.minX) > epsilon { newGuides.append(SnapGuide(position: snapped.minX, isVertical: true, color: accent)) }
+        if abs(snapped.maxX - original.maxX) > epsilon { newGuides.append(SnapGuide(position: snapped.maxX, isVertical: true, color: accent)) }
+        if abs(snapped.minY - original.minY) > epsilon { newGuides.append(SnapGuide(position: snapped.minY, isVertical: false, color: accent)) }
+        if abs(snapped.maxY - original.maxY) > epsilon { newGuides.append(SnapGuide(position: snapped.maxY, isVertical: false, color: accent)) }
+        activeGuidelines = newGuides
     }
 }
