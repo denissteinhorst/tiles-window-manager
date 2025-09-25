@@ -57,15 +57,36 @@ struct SettingsView: View {
     }
 
     private func handleReset() {
+        // Ensure any ongoing shortcut capture is terminated so global shortcut becomes active immediately
+        EventTapManager.shared.endProfileEditorShortcutCapture()
+
+        // Reset core settings
         globalStore.updateUtilityKey(.leftShift)
         globalStore.updateDebounceDelay(0.25)
         globalStore.updateDebugState(false)
 
-        DebugStore.shared.addMessage(
-            source: "SettingsView",
-            message: "Settings reset to defaults",
-            group: "Informal"
-        )
+        // Force re-assignment of the Profile Editor shortcut even if it was already set to same combo
+        // by clearing first (avoids potential stale state in observers)
+        globalStore.updateProfileEditorShortcut(nil)
+
+        // Dynamically resolve key code for "ö" on current keyboard layout to avoid hard-coded (layout dependent) codes.
+        let desiredChar: Character = "ö"
+        if let dynamicKeyCode = KeyCodeLookup.keyCode(for: desiredChar) {
+            let defaultShortcut = ProfileEditorShortcut(keyCode: dynamicKeyCode, modifiers: [.command, .shift], character: String(desiredChar))
+            globalStore.updateProfileEditorShortcut(defaultShortcut)
+            DebugStore.shared.addMessage(
+                source: "SettingsView",
+                message: "Settings reset to defaults (utility key, debounce, debug mode, profile editor shortcut CMD+SHIFT+Ö using keyCode \(dynamicKeyCode))",
+                group: "Informal"
+            )
+        } else {
+            // If we cannot resolve the key (layout might not have it), leave shortcut unset so user can choose.
+            DebugStore.shared.addMessage(
+                source: "SettingsView",
+                message: "Settings reset to defaults (utility key, debounce, debug mode). Default Ö shortcut not set because key not found in current layout.",
+                group: "Informal"
+            )
+        }
     }
 
     private func handleWipeProfiles() {
@@ -93,6 +114,7 @@ struct SettingsView: View {
                     ScrollView {
                         VStack(spacing: 16) {
                             SettingsInputSection(globalStore: globalStore)
+                            SettingsProfileEditorShortcutSection(globalStore: globalStore)
                             SettingsLanguageSection()
                             SettingsDebugSection(globalStore: globalStore)
 

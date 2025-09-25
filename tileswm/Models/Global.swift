@@ -21,6 +21,8 @@ struct Global: Codable, Equatable {
     var isUtilityKeyPressed: Bool
     var hasAccessibilityPerm: Bool
     var debounceDelay: Double
+    // Optional keyboard shortcut to open the current profile editor window
+    var profileEditorShortcut: ProfileEditorShortcut?
 
     init(
         isDebug: Bool? = nil,
@@ -46,5 +48,6 @@ struct Global: Codable, Equatable {
         self.isUtilityKeyPressed = isUtilityKeyPressed
         self.hasAccessibilityPerm = hasAccessibilityPerm
         self.debounceDelay = min(max(debounceDelay, 0.0), 1.00)
+        self.profileEditorShortcut = nil
     }
 }

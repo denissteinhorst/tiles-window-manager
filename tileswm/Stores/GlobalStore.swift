@@ -244,4 +244,24 @@ class GlobalStore: ObservableObject {
             )
         }
     }
+
+    // MARK: - Profile Editor Shortcut
+    func updateProfileEditorShortcut(_ shortcut: ProfileEditorShortcut?) {
+        updateGlobal { global in
+            global.profileEditorShortcut = shortcut
+        }
+        if let shortcut = shortcut {
+            debugStore.addMessage(
+                source: "GlobalStore",
+                message: "Profile editor shortcut set to: \(shortcut.displayString)",
+                group: "Settings"
+            )
+        } else {
+            debugStore.addMessage(
+                source: "GlobalStore",
+                message: "Profile editor shortcut cleared",
+                group: "Settings"
+            )
+        }
+    }
 }

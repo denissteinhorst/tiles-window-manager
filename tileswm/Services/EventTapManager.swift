@@ -14,6 +14,8 @@ class EventTapManager {
     private var isRunning = false
     private var utilityKeyDebounceTimer: Timer?
     private let windowObserver = WindowObserver.shared
+    // Suppress profile editor shortcut while user is recording a new one
+    private var isCapturingProfileEditorShortcut = false
 
     // Track the actual state of the key separately from the UI state
     private var isUtilityKeyPhysicallyPressed = false
@@ -80,6 +82,7 @@ class EventTapManager {
     private func createEventTap() {
         // Break down event mask creation into individual components
         let flagsChangedMask = CGEventMask(1 << CGEventType.flagsChanged.rawValue)
+        let keyDownMask = CGEventMask(1 << CGEventType.keyDown.rawValue)
         let mouseDownMask = CGEventMask(1 << CGEventType.leftMouseDown.rawValue)
         let mouseDraggedMask = CGEventMask(1 << CGEventType.leftMouseDragged.rawValue)
         let mouseUpMask = CGEventMask(1 << CGEventType.leftMouseUp.rawValue)
@@ -92,7 +95,7 @@ class EventTapManager {
         let otherMouseUpMask = CGEventMask(1 << CGEventType.otherMouseUp.rawValue)
 
         // Combine masks using bitwise OR - removed mouseMovedMask
-        let eventMask = flagsChangedMask | mouseDownMask | mouseDraggedMask | mouseUpMask |
+    let eventMask = flagsChangedMask | keyDownMask | mouseDownMask | mouseDraggedMask | mouseUpMask |
                        rightMouseDownMask | rightMouseUpMask | otherMouseDownMask | otherMouseUpMask
 
         let selfPointer = UnsafeMutableRawPointer(Unmanaged.passRetained(self).toOpaque())
@@ -167,6 +170,39 @@ class EventTapManager {
         }
 
         switch type {
+        case .keyDown:
+            // Handle global shortcut for opening profile editor
+            if !isCapturingProfileEditorShortcut, let shortcut = globalStore.global.profileEditorShortcut {
+                let keyCode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
+                // Convert CGEventFlags to NSEvent.ModifierFlags for comparison
+                let eventModifierFlags = NSEvent.ModifierFlags(rawValue: UInt(event.flags.rawValue))
+                let flags = eventModifierFlags.intersection([.command, .shift, .option, .control])
+                if keyCode == shortcut.keyCode && flags == shortcut.modifiers {
+                    DispatchQueue.main.async {
+                        if !ProfileEditorViewController.isRegularWindowOpen {
+                            let controller = ProfileListViewController.shared
+                            // Prefer active profile, else fall back to first available
+                            let targetProfile = controller.profiles.first(where: { $0.isActive }) ?? controller.profiles.first
+                            if let profile = targetProfile {
+                                ProfileEditorViewController.shared.showWindow(with: profile, controller: controller)
+                                self.debugStore.addMessage(
+                                    source: "EventTapManager",
+                                    message: "Profile editor opened via shortcut \(shortcut.displayString) for profile: \(profile.name)",
+                                    group: "Shortcut"
+                                )
+                            } else {
+                                self.debugStore.addMessage(
+                                    source: "EventTapManager",
+                                    message: "Shortcut pressed but no profiles available to edit",
+                                    group: "Shortcut"
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            // Fall through to other cases not needed
+            break
         case .flagsChanged:
             let flags = event.flags
             let utilityKey = globalStore.global.utilityKey
@@ -249,6 +285,15 @@ class EventTapManager {
         default:
             break
         }
+    }
+
+    // MARK: - Shortcut capture control
+    func beginProfileEditorShortcutCapture() {
+        isCapturingProfileEditorShortcut = true
+    }
+
+    func endProfileEditorShortcutCapture() {
+        isCapturingProfileEditorShortcut = false
     }
 
     func stopEventTap() {
