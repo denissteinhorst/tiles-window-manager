@@ -365,11 +365,26 @@ class WindowManager {
     private func areTilesEqual(_ tiles1: [Tile], _ tiles2: [Tile]) -> Bool {
         guard tiles1.count == tiles2.count else { return false }
 
-        // Simple check - if any IDs are different, tiles are not equal
+        // First check ID set (fast path)
         let ids1 = Set(tiles1.map { $0.id })
         let ids2 = Set(tiles2.map { $0.id })
+        guard ids1 == ids2 else { return false }
 
-        return ids1 == ids2
+        // Sort deterministically by id to compare full tile data
+        let sorted1 = tiles1.sorted { $0.id.uuidString < $1.id.uuidString }
+        let sorted2 = tiles2.sorted { $0.id.uuidString < $1.id.uuidString }
+
+        for (a, b) in zip(sorted1, sorted2) {
+            if a != b { // Tile is Equatable so this checks geometry + zIndex + size
+                debugStore.addMessage(
+                    source: "WindowManager",
+                    message: "Tile changed detected for id: \(a.id). Old: (\(a.startX),\(a.startY),\(a.endX),\(a.endY)) z:\(a.zIndex) -> New: (\(b.startX),\(b.startY),\(b.endX),\(b.endY)) z:\(b.zIndex)",
+                    group: "Debug"
+                )
+                return false
+            }
+        }
+        return true
     }
 
     // Tried to find a matching tile in the Profile based on the current cursor position
