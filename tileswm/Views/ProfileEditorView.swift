@@ -34,7 +34,13 @@ struct ProfileEditorView: View {
             return
         }
         let cursor = EventTapManager.shared.getCurrentCursorPosition().cgPoint
-        let matchedTile = TileUtils.findMatchingTile(cursorPosition: cursor, tiles: monitorTiles, previousHighlightedId: highlightedTileId, hysteresis: 8)
+        let matchedTile = TileUtils.findMatchingTile(
+            cursorPosition: cursor,
+            tiles: monitorTiles,
+            previousHighlightedId: highlightedTileId,
+            hysteresis: 8,
+            softEdge: 6 // a few extra pixels forgiveness for resize targeting
+        )
         highlightedTileId = matchedTile?.id
     }
 
