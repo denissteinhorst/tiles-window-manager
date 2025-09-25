@@ -148,7 +148,19 @@ class ProfileStore: ObservableObject {
 
     /// Sets the active profile
     func setActiveProfile(_ profile: Profile?) {
-        activeProfile = profile
+        // Update isActive flags consistently
+        if let profile = profile {
+            profiles = profiles.map { existing in
+                var mutable = existing
+                mutable.isActive = (existing.id == profile.id)
+                return mutable
+            }
+            activeProfile = profiles.first(where: { $0.id == profile.id })
+        } else {
+            profiles = profiles.map { var mutable = $0; mutable.isActive = false; return mutable }
+            activeProfile = nil
+        }
+        do { try saveProfiles() } catch { NSLog("Failed to persist active profile change: \(error)") }
         objectWillChange.send()
     }
 }

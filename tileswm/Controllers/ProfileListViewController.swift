@@ -28,10 +28,23 @@ final class ProfileListViewController: ObservableObject {
             }
             .store(in: &cancellables)
 
-        // Load saved active profile by name
-        if let savedProfileName = UserDefaults.standard.string(forKey: "activeProfileName"),
-           let savedProfile = profiles.first(where: { $0.name == savedProfileName }) {
+        // Load saved active profile (prefer ID, fallback to legacy name-based key)
+        if let savedProfileId = UserDefaults.standard.string(forKey: "activeProfileId"),
+           let uuid = UUID(uuidString: savedProfileId),
+           let savedProfile = profiles.first(where: { $0.id == uuid }) {
             setActiveProfile(savedProfile)
+        } else if let legacyValue = UserDefaults.standard.string(forKey: "activeProfileName") { // legacy (stored ID under wrong key previously)
+            // Try interpreting legacy value first as UUID, else as a real name
+            if let uuid = UUID(uuidString: legacyValue), let legacyProfile = profiles.first(where: { $0.id == uuid }) {
+                // Migrate to new key
+                UserDefaults.standard.set(uuid.uuidString, forKey: "activeProfileId")
+                setActiveProfile(legacyProfile)
+            } else if let byName = profiles.first(where: { $0.name == legacyValue }) {
+                UserDefaults.standard.set(byName.id.uuidString, forKey: "activeProfileId")
+                setActiveProfile(byName)
+            } else {
+                ensureActiveProfile()
+            }
         } else {
             ensureActiveProfile()
         }
@@ -93,6 +106,7 @@ final class ProfileListViewController: ObservableObject {
             var updatedActiveProfile = profile
             updatedActiveProfile.isActive = true
             self.store.updateProfile(updatedActiveProfile)
+            self.store.setActiveProfile(updatedActiveProfile) // Publish immediately
 
             // Deactivate other profiles
             self.profiles.filter { $0.id != profile.id }.forEach { profile in
@@ -102,7 +116,7 @@ final class ProfileListViewController: ObservableObject {
             }
 
             self.activeProfileId = profile.id
-            UserDefaults.standard.set(profile.id.uuidString, forKey: "activeProfileName")
+            UserDefaults.standard.set(profile.id.uuidString, forKey: "activeProfileId")
             GlobalStore.shared.updateActiveProfile(profile.id.uuidString)
         }
     }

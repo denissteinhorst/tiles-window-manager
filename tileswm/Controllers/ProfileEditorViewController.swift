@@ -51,14 +51,14 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
         globalStoreCancellable = GlobalStore.shared.$global
             .compactMap(\.currentActiveProfile)
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] profileName in
+            .sink { [weak self] profileIdStr in
                 guard let self = self,
                       let profileController = self.profileController,
-                      let newProfile = profileController.profiles.first(where: { $0.name == profileName && $0.isActive }) else {
+                      let uuid = UUID(uuidString: profileIdStr),
+                      let newProfile = profileController.profiles.first(where: { $0.id == uuid && $0.isActive }) else {
                     return
                 }
 
-                // Only update if it's a different profile
                 if self.updatedProfile?.id != newProfile.id {
                     self.updatedProfile = newProfile
                 }
