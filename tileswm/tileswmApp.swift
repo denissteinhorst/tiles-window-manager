@@ -70,6 +70,11 @@ class AppWindowManager {
                 if window.title == "Settings" {
                     window.makeKeyAndOrderFront(nil)
                     NSApp.activate(ignoringOtherApps: true)
+                    DispatchQueue.main.async {
+                        if NSApp.activationPolicy() != .accessory {
+                            NSApp.setActivationPolicy(.accessory)
+                        }
+                    }
                     return
                 }
             }

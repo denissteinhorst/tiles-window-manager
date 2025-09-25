@@ -112,8 +112,15 @@ class BaseWindowController: NSObject, NSWindowDelegate {
             menuItem.close()
         }
 
-        // Activate app and set focus
+        // Activate app and set focus. Activation may temporarily switch the
+        // activationPolicy to .regular. Force it back to accessory right after
+        // the runloop cycle so the Dock icon does not reappear.
         NSApp.activate(ignoringOtherApps: true)
+        DispatchQueue.main.async {
+            if NSApp.activationPolicy() != .accessory {
+                NSApp.setActivationPolicy(.accessory)
+            }
+        }
 
         // Ensure the window becomes key and first responder
         if let window = windowController?.window {

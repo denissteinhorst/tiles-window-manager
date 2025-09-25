@@ -375,6 +375,11 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
         window.makeKeyAndOrderFront(nil)
         window.orderFrontRegardless()
         NSApp.activate(ignoringOtherApps: true)
+        DispatchQueue.main.async {
+            if NSApp.activationPolicy() != .accessory {
+                NSApp.setActivationPolicy(.accessory)
+            }
+        }
     }
 
     private func setupOverlayWindowController(with window: NSWindow, on screen: NSScreen) {
@@ -544,6 +549,11 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
             window.makeKeyAndOrderFront(nil)
             window.orderFrontRegardless()
             if let content = window.contentView { window.makeFirstResponder(content) }
+            DispatchQueue.main.async {
+                if NSApp.activationPolicy() != .accessory {
+                    NSApp.setActivationPolicy(.accessory)
+                }
+            }
         }
     }
 

@@ -175,6 +175,11 @@ struct SettingsView: View {
                     selectedTab = .debug
                     DispatchQueue.main.async {
                         NSApp.activate(ignoringOtherApps: true)
+                        DispatchQueue.main.async {
+                            if NSApp.activationPolicy() != .accessory {
+                                NSApp.setActivationPolicy(.accessory)
+                            }
+                        }
                         if let window = NSApp.windows.first(where: { $0.title == "🟢Settings" }) {
                             window.makeKeyAndOrderFront(nil)
                         }

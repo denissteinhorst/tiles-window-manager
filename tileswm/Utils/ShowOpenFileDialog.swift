@@ -16,6 +16,11 @@ func showOpenFileDialog(
     openPanel.message = message
 
     NSApp.activate(ignoringOtherApps: true)
+    DispatchQueue.main.async {
+        if NSApp.activationPolicy() != .accessory {
+            NSApp.setActivationPolicy(.accessory)
+        }
+    }
     openPanel.beginSheetModal(for: NSApp.keyWindow!) { response in
         completion(response == .OK ? openPanel.url : nil)
     }

@@ -85,6 +85,11 @@ class AccessibilityHelper {
         DispatchQueue.main.async {
             // Bring app to foreground to help System Settings surface the prompt reliably
             NSApp.activate(ignoringOtherApps: true)
+            DispatchQueue.main.async {
+                if NSApp.activationPolicy() != .accessory {
+                    NSApp.setActivationPolicy(.accessory)
+                }
+            }
             let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
             let prompted = AXIsProcessTrustedWithOptions(options)
 
