@@ -47,7 +47,7 @@ struct ResizeHandle: View {
             // Invisible larger hit target
             Rectangle()
                 .fill(Color.clear)
-                .frame(width: 28, height: 28)
+                .frame(width: 34, height: 34) // Larger forgiving target
                 .contentShape(Rectangle())
             Image(systemName: "chevron.up")
                 .font(.system(size: 12, weight: .semibold))
@@ -140,7 +140,7 @@ struct EdgeResizeHandle: View {
 
     var body: some View {
         let visualThickness: CGFloat = thickness
-        let hitThickness: CGFloat = 14 // Larger hit area
+    let hitThickness: CGFloat = 18 // Larger hit area for easier edge grabs
 
         let visualSize: CGSize = {
             switch edge {
@@ -151,12 +151,14 @@ struct EdgeResizeHandle: View {
             }
         }()
 
+        // Preserve 20px corner space by not extending hit box along axis beyond provided length.
+        // We only increase thickness perpendicular to the edge for forgiveness.
         let hitSize: CGSize = {
             switch edge {
             case .top, .bottom:
-                return CGSize(width: max(0, length) + 24, height: hitThickness) // add horizontal slop
+                return CGSize(width: max(0, length), height: hitThickness)
             case .left, .right:
-                return CGSize(width: hitThickness, height: max(0, length) + 24) // add vertical slop
+                return CGSize(width: hitThickness, height: max(0, length))
             }
         }()
 

@@ -259,9 +259,33 @@ class TileUtils {
         return position.cgPoint
     }
 
-    static func findMatchingTile(cursorPosition: CGPoint, tiles: [Tile]) -> Tile? {
-        // Sort by z-index (highest first) to get top-most tiles first
-        return tiles.sorted(by: { $0.zIndex > $1.zIndex })
+    static func findMatchingTile(cursorPosition: CGPoint, tiles: [Tile], previousHighlightedId: UUID? = nil, hysteresis: CGFloat = 6) -> Tile? {
+        // If we have a previously highlighted tile, apply hysteresis (sticky region) so we don't flip highlight too easily
+        if let prevId = previousHighlightedId, let prev = tiles.first(where: { $0.id == prevId }) {
+            let coreRect = CGRect(x: prev.startX, y: prev.startY, width: prev.endX - prev.startX, height: prev.endY - prev.startY)
+            let expandedRect = coreRect.insetBy(dx: -hysteresis, dy: -hysteresis)
+
+            if expandedRect.contains(cursorPosition) {
+                if coreRect.contains(cursorPosition) {
+                    // Cursor truly inside previous tile; honor highest zIndex under cursor
+                    let candidates = tiles.filter { tile in
+                        let tileRect = CGRect(x: tile.startX, y: tile.startY, width: tile.endX - tile.startX, height: tile.endY - tile.startY)
+                        return tileRect.contains(cursorPosition)
+                    }
+                    if let topMost = candidates.sorted(by: { $0.zIndex > $1.zIndex }).first {
+                        return topMost
+                    }
+                    return prev
+                } else {
+                    // In the outer hysteresis ring (buffer) – keep previous tile to avoid flicker / accidental switch
+                    return prev
+                }
+            }
+        }
+
+        // Normal top-most hit test using z-index ordering
+        return tiles
+            .sorted(by: { $0.zIndex > $1.zIndex })
             .first { tile in
                 isPointInTile(cursorPosition, tile: tile)
             }
