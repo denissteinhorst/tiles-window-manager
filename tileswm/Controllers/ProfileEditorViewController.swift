@@ -253,8 +253,16 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
     self.menuBarHeightByMonitorId[screen.localizedName] = self.menuBarHeight
 
         // Use KeyableWindow instead of NSWindow
+        // Use full screen frame (not visibleFrame) so we can overlap Dock regions; we'll account for menu bar separately.
+        let fullFrame = screen.frame
+        let menuBarHeight = getMacOsTaskbarHeight(forMonitor: screen.localizedName)
+        // Shift origin up by menu bar height to avoid drawing under the menu bar while still covering Dock area.
+        let editorFrame = NSRect(x: fullFrame.origin.x,
+                                 y: fullFrame.origin.y,
+                                 width: fullFrame.size.width,
+                                 height: fullFrame.size.height - menuBarHeight)
         let window = KeyableWindow(
-            contentRect: screen.visibleFrame,
+            contentRect: editorFrame,
             styleMask: [.borderless],
             backing: .buffered,
             defer: false
@@ -264,7 +272,7 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
         class FirstMouseContainerView: NSView {
             override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
         }
-        let container = FirstMouseContainerView(frame: NSRect(origin: .zero, size: screen.visibleFrame.size))
+    let container = FirstMouseContainerView(frame: NSRect(origin: .zero, size: editorFrame.size))
         container.autoresizingMask = [.width, .height]
         window.contentView = container
         hostingView.frame = container.bounds
@@ -346,10 +354,14 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
             }
         }
 
-        // For regular window, use visibleFrame to account for menu bar
-    // Pin exactly to this screen's visible frame to align view-space (0,0) to visibleFrame.origin
-    let visibleFrame = screen.visibleFrame
-    window.setFrame(visibleFrame, display: true)
+        // For regular window: we already created with frame covering Dock; ensure frame is enforced (menu bar excluded via height adjustment)
+        let fullScreenFrame = screen.frame
+        let menuBarHeight = getMacOsTaskbarHeight(forMonitor: screen.localizedName)
+        let adjusted = NSRect(x: fullScreenFrame.origin.x,
+                              y: fullScreenFrame.origin.y,
+                              width: fullScreenFrame.size.width,
+                              height: fullScreenFrame.size.height - menuBarHeight)
+        window.setFrame(adjusted, display: true)
 
         windowController.showWindow(nil)
         window.makeKeyAndOrderFront(nil)
