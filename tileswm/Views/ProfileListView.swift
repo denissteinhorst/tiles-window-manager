@@ -11,18 +11,27 @@ struct ProfileListView: View {
                 EmptyStateView()
             } else {
                 // Sort profiles: fully connected profiles first, then those with a disconnected monitor.
-                ForEach(profileStore.profiles.sorted {
-                    let aSelectable = $0.monitors.allSatisfy { $0.isConnected }
-                    let bSelectable = $1.monitors.allSatisfy { $0.isConnected }
-                    return (aSelectable == bSelectable) ? $0.name < $1.name : (aSelectable && !bSelectable)
-                }) { profile in
-                    ProfileRowView(
-                        profile: profile,
-                        onEdit: { _ in },
-                        onDelete: profileController.deleteProfile,
-                        controller: profileController,
-                        autoEdit: profile.id == profileController.newProfileId
-                    )
+                let sortedProfiles = profileStore.profiles.sorted { lhs, rhs in
+                    let aSelectable = lhs.monitors.allSatisfy { $0.isConnected }
+                    let bSelectable = rhs.monitors.allSatisfy { $0.isConnected }
+                    return (aSelectable == bSelectable) ? lhs.name < rhs.name : (aSelectable && !bSelectable)
+                }
+
+                ForEach(Array(sortedProfiles.enumerated()), id: \.element.id) { index, profile in
+                    VStack(spacing: 0) {
+                        ProfileRowView(
+                            profile: profile,
+                            onEdit: { _ in },
+                            onDelete: profileController.deleteProfile,
+                            controller: profileController,
+                            autoEdit: profile.id == profileController.newProfileId
+                        )
+                        if index < sortedProfiles.count - 1 {
+                            Divider()
+                                .padding(.top, -4)
+                                .padding(.bottom, 4)
+                        }
+                    }
                 }
             }
         }
@@ -138,11 +147,6 @@ struct ProfileRowView: View {
                 isEditing = true
             }
         }
-        .overlay(
-            Divider()
-                .padding(.horizontal, -Theme.Padding.horizontal),
-            alignment: .bottom
-        )
         .onReceive(controller.$shouldFinalizeEdits) { shouldFinalize in
             if shouldFinalize && isEditing {
                 submitProfileName()

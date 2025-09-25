@@ -10,7 +10,6 @@ struct TrayMenuView: View {
                 TitleBar()
                 AddProfileRow()
                 ProfileListView()
-                Divider()
                 MenuSection()
             } else {
                 // Limited menu when Accessibility permission is missing
@@ -62,6 +61,9 @@ struct MenuSection: View {
 
     var body: some View {
         VStack(spacing: -2) {
+            // Top divider to match style of internal menu dividers; replaces the removed one in parent
+            Divider()
+                .padding(.bottom, 3)
             MenuItem(title: "About", icon: "info.circle", action: showAboutWindow)
             MenuItem(title: "Settings", icon: "gearshape", action: showSettingsWindow)
             MenuItem(title: "Restart TilesWM", icon: "arrow.clockwise", action: restartApplication).padding(.bottom, 3)
