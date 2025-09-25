@@ -8,6 +8,7 @@ struct TilePreviewView: View {
     let isOverlayMode: Bool
     let zIndex: Int
     let isHighlighted: Bool
+    let tileId: UUID? // Used to lock highlight during active manipulation
     var onPositionChanged: ((CGPoint, CGPoint) -> Void)?
     var onDelete: (() -> Void)?
 
@@ -37,6 +38,7 @@ struct TilePreviewView: View {
         isOverlayMode: Bool = false,
         zIndex: Int = 0,
         isHighlighted: Bool = false,
+        tileId: UUID? = nil,
         onPositionChanged: ((CGPoint, CGPoint) -> Void)? = nil,
         onDelete: (() -> Void)? = nil
     ) {
@@ -47,6 +49,7 @@ struct TilePreviewView: View {
         self.isOverlayMode = isOverlayMode
         self.zIndex = zIndex
         self.isHighlighted = isHighlighted
+        self.tileId = tileId
         self.onPositionChanged = onPositionChanged
         self.onDelete = onDelete
 
@@ -286,10 +289,11 @@ struct TilePreviewView: View {
             ZStack(alignment: .topLeading) {
                 // Background highlight (editor view only) – controlled by parent matching logic
                 if !isPreview && !isOverlayMode {
+                    // Subtle highlight using accent color tint, locked while resizing/dragging
                     Rectangle()
-                        .fill(Color.white)
-                        .opacity(isHighlighted ? 0.05 : 0)
-                        .animation(.easeInOut(duration: 0.1), value: isHighlighted)
+                        .fill(Color.accentColor)
+                        .opacity(isHighlighted ? 0.18 : 0)
+                        .animation(.easeInOut(duration: 0.12), value: isHighlighted)
                         .frame(width: rect.width, height: rect.height)
                         .position(
                             x: rect.minX + dragOffset.width + rect.width / 2,
@@ -332,6 +336,9 @@ struct TilePreviewView: View {
                                         DragGesture(minimumDistance: 1, coordinateSpace: .global)
                                             .onChanged { value in
                                                 NSCursor.closedHand.set()
+                                                if !isPerformingGesture { // begin drag operation
+                                                    startGesture()
+                                                }
                                                 let delta = CGSize(
                                                     width: value.location.x - value.startLocation.x,
                                                     height: value.location.y - value.startLocation.y
@@ -352,6 +359,7 @@ struct TilePreviewView: View {
                                                     onPositionChanged?(newStart, newEnd)
                                                 }
                                                 dragOffset = .zero
+                                                endGesture() // release highlight lock
                                             }
                                     )
                                     .onHover { isHovered in
@@ -385,59 +393,75 @@ struct TilePreviewView: View {
 
                 // Only show resize handles if not preview and not in overlay mode
                 if !isPreview && !isOverlayMode {
-                    ResizeHandle(color: textColor, corner: .topLeft, onResize: {
+                    ResizeHandle(color: textColor, corner: .topLeft, onResize: { pt in
+                        handleResize(from: .topLeft, location: pt)
+                    }, onStart: {
                         startGesture()
-                        handleResize(from: .topLeft, location: $0)
+                    }, onEnd: {
                         endGesture()
                     })
                         .position(x: rect.minX + dragOffset.width + 8, y: rect.minY + dragOffset.height + 8)
 
-                    ResizeHandle(color: textColor, corner: .topRight, onResize: {
+                    ResizeHandle(color: textColor, corner: .topRight, onResize: { pt in
+                        handleResize(from: .topRight, location: pt)
+                    }, onStart: {
                         startGesture()
-                        handleResize(from: .topRight, location: $0)
+                    }, onEnd: {
                         endGesture()
                     })
                         .position(x: rect.maxX + dragOffset.width - 8, y: rect.minY + dragOffset.height + 8)
 
-                    ResizeHandle(color: textColor, corner: .bottomLeft, onResize: {
+                    ResizeHandle(color: textColor, corner: .bottomLeft, onResize: { pt in
+                        handleResize(from: .bottomLeft, location: pt)
+                    }, onStart: {
                         startGesture()
-                        handleResize(from: .bottomLeft, location: $0)
+                    }, onEnd: {
                         endGesture()
                     })
                         .position(x: rect.minX + dragOffset.width + 8, y: rect.maxY + dragOffset.height - 8)
 
-                    ResizeHandle(color: textColor, corner: .bottomRight, onResize: {
+                    ResizeHandle(color: textColor, corner: .bottomRight, onResize: { pt in
+                        handleResize(from: .bottomRight, location: pt)
+                    }, onStart: {
                         startGesture()
-                        handleResize(from: .bottomRight, location: $0)
+                    }, onEnd: {
                         endGesture()
                     })
                         .position(x: rect.maxX + dragOffset.width - 8, y: rect.maxY + dragOffset.height - 8)
 
                     // Edge handles: constrain to single axis
                     EdgeResizeHandle(color: textColor, edge: .top, length: max(0, rect.width - 40), thickness: 3, onResize: { pt in
-                        startGesture()
                         handleResizeEdge(edge: .top, location: pt, windowFrame: geometry.frame(in: .global))
+                    }, onStart: {
+                        startGesture()
+                    }, onEnd: {
                         endGesture()
                     })
                     .position(x: rect.midX + dragOffset.width, y: rect.minY + dragOffset.height)
 
                     EdgeResizeHandle(color: textColor, edge: .bottom, length: max(0, rect.width - 40), thickness: 3, onResize: { pt in
-                        startGesture()
                         handleResizeEdge(edge: .bottom, location: pt, windowFrame: geometry.frame(in: .global))
+                    }, onStart: {
+                        startGesture()
+                    }, onEnd: {
                         endGesture()
                     })
                     .position(x: rect.midX + dragOffset.width, y: rect.maxY + dragOffset.height)
 
                     EdgeResizeHandle(color: textColor, edge: .left, length: max(0, rect.height - 40), thickness: 3, onResize: { pt in
-                        startGesture()
                         handleResizeEdge(edge: .left, location: pt, windowFrame: geometry.frame(in: .global))
+                    }, onStart: {
+                        startGesture()
+                    }, onEnd: {
                         endGesture()
                     })
                     .position(x: rect.minX + dragOffset.width, y: rect.midY + dragOffset.height)
 
                     EdgeResizeHandle(color: textColor, edge: .right, length: max(0, rect.height - 40), thickness: 3, onResize: { pt in
-                        startGesture()
                         handleResizeEdge(edge: .right, location: pt, windowFrame: geometry.frame(in: .global))
+                    }, onStart: {
+                        startGesture()
+                    }, onEnd: {
                         endGesture()
                     })
                     .position(x: rect.maxX + dragOffset.width, y: rect.midY + dragOffset.height)
@@ -481,6 +505,10 @@ struct TilePreviewView: View {
         isInDrawingOperation = true
         // Forcibly disable window observer during gesture
         WindowObserver.shared.setEnabled(false)
+        if let tileId = tileId {
+            // Lock highlight to this tile for the duration of the gesture
+            ProfileEditorViewController.beginTileOperation(tileId: tileId)
+        }
     }
 
     private func endGesture() {
@@ -491,6 +519,9 @@ struct TilePreviewView: View {
             WindowObserver.shared.enableDrawingMode(false)
         }
         // Don't re-enable here - let ProfileEditorViewController handle that
+        if tileId != nil {
+            ProfileEditorViewController.endTileOperation()
+        }
     }
 
     private func startDeletionAnimation() {

@@ -6,6 +6,8 @@ struct ResizeHandle: View {
     let color: Color
     let corner: Corner
     let onResize: ((CGPoint) -> Void)?
+    let onStart: (() -> Void)?
+    let onEnd: (() -> Void)?
     @State private var isResizing: Bool = false
 
     enum Corner {
@@ -41,39 +43,55 @@ struct ResizeHandle: View {
     }
 
     var body: some View {
-        Image(systemName: "chevron.up")
-            .font(.system(size: 12, weight: .semibold))  // Reduced size and weight
-            .foregroundColor(color)
-            .rotationEffect(.degrees(corner.rotation))
-            .padding(4)
-            .frame(width: 16, height: 16)  // Reduced frame size
-            .contentShape(Rectangle())
-            .gesture(
-                DragGesture(minimumDistance: 1, coordinateSpace: .global)
-                    .onChanged { value in
-                        if !isResizing {
-                            isResizing = true
-                            cursor.set()
-                        }
-                        onResize?(value.location)
+        ZStack {
+            // Invisible larger hit target
+            Rectangle()
+                .fill(Color.clear)
+                .frame(width: 28, height: 28)
+                .contentShape(Rectangle())
+            Image(systemName: "chevron.up")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundColor(color.opacity(isResizing ? 1.0 : 0.9))
+                .rotationEffect(.degrees(corner.rotation))
+                .padding(4)
+                .frame(width: 16, height: 16)
+                .background(
+                    Circle()
+                        .fill(Color.accentColor.opacity(0.15))
+                        .scaleEffect(isResizing ? 1.1 : 0.9)
+                        .opacity(0.7)
+                        .blur(radius: 0.5)
+                        .animation(.easeInOut(duration: 0.15), value: isResizing)
+                )
+        }
+        .gesture(
+            DragGesture(minimumDistance: 0, coordinateSpace: .global)
+                .onChanged { value in
+                    if !isResizing {
+                        isResizing = true
+                        cursor.set()
+                        onStart?()
                     }
-                    .onEnded { _ in
-                        isResizing = false
-                        NSCursor.arrow.set()
-                    }
-            )
-            .onHover { isHovered in
-                if isHovered && !isResizing {
-                    cursor.set()
-                } else if !isResizing {
+                    onResize?(value.location)
+                }
+                .onEnded { _ in
+                    if isResizing { onEnd?() }
+                    isResizing = false
                     NSCursor.arrow.set()
                 }
+        )
+        .onHover { isHovered in
+            if isHovered && !isResizing {
+                cursor.set()
+            } else if !isResizing {
+                NSCursor.arrow.set()
             }
-            .onDisappear {
-                if !isResizing {
-                    NSCursor.arrow.set()
-                }
+        }
+        .onDisappear {
+            if !isResizing {
+                NSCursor.arrow.set()
             }
+        }
     }
 }
 
@@ -116,49 +134,75 @@ struct EdgeResizeHandle: View {
     let length: CGFloat
     let thickness: CGFloat
     let onResize: ((CGPoint) -> Void)?
+    let onStart: (() -> Void)?
+    let onEnd: (() -> Void)?
     @State private var isResizing: Bool = false
 
     var body: some View {
-        // A subtle, stroke-aligned handle for edges
-        let cornerRadius: CGFloat = 0
-        let size: CGSize = {
+        let visualThickness: CGFloat = thickness
+        let hitThickness: CGFloat = 14 // Larger hit area
+
+        let visualSize: CGSize = {
             switch edge {
             case .top, .bottom:
-                return CGSize(width: max(0, length), height: thickness)
+                return CGSize(width: max(0, length), height: visualThickness)
             case .left, .right:
-                return CGSize(width: thickness, height: max(0, length))
+                return CGSize(width: visualThickness, height: max(0, length))
             }
         }()
 
-        return RoundedRectangle(cornerRadius: cornerRadius)
-            .fill(color)
-            .frame(width: size.width, height: size.height)
-            .contentShape(Rectangle())
-            .gesture(
-                DragGesture(minimumDistance: 1, coordinateSpace: .global)
-                    .onChanged { value in
-                        if !isResizing {
-                            isResizing = true
-                            edge.cursor.set()
-                        }
-                        onResize?(value.location)
+        let hitSize: CGSize = {
+            switch edge {
+            case .top, .bottom:
+                return CGSize(width: max(0, length) + 24, height: hitThickness) // add horizontal slop
+            case .left, .right:
+                return CGSize(width: hitThickness, height: max(0, length) + 24) // add vertical slop
+            }
+        }()
+
+        return ZStack {
+            // Invisible larger hit area
+            Rectangle()
+                .fill(Color.clear)
+                .frame(width: hitSize.width, height: hitSize.height)
+                .contentShape(Rectangle())
+
+            // Visual slim bar
+            RoundedRectangle(cornerRadius: 0)
+                .fill(color.opacity(isResizing ? 0.9 : 0.6))
+                .frame(width: visualSize.width, height: visualSize.height)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 0)
+                        .stroke(Color.accentColor.opacity(isResizing ? 0.9 : 0.3), lineWidth: 1)
+                )
+        }
+        .gesture(
+            DragGesture(minimumDistance: 0, coordinateSpace: .global)
+                .onChanged { value in
+                    if !isResizing {
+                        isResizing = true
+                        edge.cursor.set()
+                        onStart?()
                     }
-                    .onEnded { _ in
-                        isResizing = false
-                        NSCursor.arrow.set()
-                    }
-            )
-            .onHover { isHovered in
-                if isHovered && !isResizing {
-                    edge.cursor.set()
-                } else if !isResizing {
+                    onResize?(value.location)
+                }
+                .onEnded { _ in
+                    if isResizing { onEnd?() }
+                    isResizing = false
                     NSCursor.arrow.set()
                 }
+        )
+        .onHover { isHovered in
+            if isHovered && !isResizing {
+                edge.cursor.set()
+            } else if !isResizing {
+                NSCursor.arrow.set()
             }
-            .onDisappear {
-                if !isResizing {
-                    NSCursor.arrow.set()
-                }
+        }
+        .onDisappear {
+            if !isResizing {
+                NSCursor.arrow.set()
             }
+        }
     }
 }

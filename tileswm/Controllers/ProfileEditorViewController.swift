@@ -35,6 +35,7 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
 
     // Add these properties to track gesture state
     static var isPerformingTileOperation = false
+    static var lockedHighlightTileId: UUID? = nil
     private var windowObserverTimer: Timer?
 
     private override init() {
@@ -498,13 +499,15 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
     }
 
     // Also add this helper method to signal tile operations
-    static func beginTileOperation() {
+    static func beginTileOperation(tileId: UUID) {
         isPerformingTileOperation = true
+        lockedHighlightTileId = tileId
         WindowObserver.shared.setEnabled(false)
     }
 
     static func endTileOperation() {
         isPerformingTileOperation = false
+        lockedHighlightTileId = nil
         // Don't re-enable here - let the window close handler do it
     }
 

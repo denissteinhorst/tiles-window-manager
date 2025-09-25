@@ -25,6 +25,14 @@ struct ProfileEditorView: View {
             highlightedTileId = nil
             return
         }
+        // If a tile operation is active, keep the locked highlight
+        if ProfileEditorViewController.isPerformingTileOperation,
+           let locked = ProfileEditorViewController.lockedHighlightTileId {
+            if highlightedTileId != locked {
+                highlightedTileId = locked
+            }
+            return
+        }
         let cursor = EventTapManager.shared.getCurrentCursorPosition().cgPoint
         let matchedTile = TileUtils.findMatchingTile(cursorPosition: cursor, tiles: monitorTiles)
         highlightedTileId = matchedTile?.id

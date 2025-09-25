@@ -148,8 +148,9 @@ class TileUtils {
             currentPoint: viewEnd,
             isPreview: false,
             isOverlayMode: isOverlayMode,
-            zIndex: tile.zIndex,  // Add this line to pass the zIndex
+            zIndex: tile.zIndex,
             isHighlighted: highlightedTileId == tile.id,
+            tileId: tile.id,
             onPositionChanged: onPositionChanged,
             onDelete: onDelete
         )
