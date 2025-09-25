@@ -23,6 +23,8 @@ struct Global: Codable, Equatable {
     var debounceDelay: Double
     // Optional keyboard shortcut to open the current profile editor window
     var profileEditorShortcut: ProfileEditorShortcut?
+    // User selected language (UI preference)
+    var language: Language? // Optional for backward compatibility with older saved globals
 
     init(
         isDebug: Bool? = nil,
@@ -35,7 +37,8 @@ struct Global: Codable, Equatable {
         utilityKey: UtilityKey = .leftShift,
         isUtilityKeyPressed: Bool = false,
         hasAccessibilityPerm: Bool = false,
-        debounceDelay: Double = 0.50
+        debounceDelay: Double = 0.50,
+        language: Language? = .english
     ) {
         self.isDebug = isDebug ?? Self.isDebugMode()
         self.currentMonitorName = currentMonitorName
@@ -49,5 +52,6 @@ struct Global: Codable, Equatable {
         self.hasAccessibilityPerm = hasAccessibilityPerm
         self.debounceDelay = min(max(debounceDelay, 0.0), 1.00)
         self.profileEditorShortcut = nil
+        self.language = language
     }
 }

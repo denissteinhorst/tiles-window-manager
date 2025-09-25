@@ -1,6 +1,6 @@
 import Foundation
 
-enum Language: String, CaseIterable, Identifiable, CustomStringConvertible {
+enum Language: String, CaseIterable, Identifiable, CustomStringConvertible, Codable {
     case english = "en"
     case german = "de"
     case spanish = "es"

@@ -264,4 +264,16 @@ class GlobalStore: ObservableObject {
             )
         }
     }
+
+    // MARK: - Language
+    func updateLanguage(_ language: Language) {
+        updateGlobal { global in
+            global.language = language
+        }
+        debugStore.addMessage(
+            source: "GlobalStore",
+            message: "Language updated to: \(language.displayName)",
+            group: "Settings"
+        )
+    }
 }

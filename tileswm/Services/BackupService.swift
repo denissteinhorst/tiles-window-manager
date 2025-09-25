@@ -4,19 +4,35 @@ import UniformTypeIdentifiers
 class BackupService {
     static let shared = BackupService()
     private let debugStore: DebugStore
+    private let globalStore = GlobalStore.shared
 
     private init() {
         self.debugStore = DebugStore.shared
     }
 
-    func backup(profiles: [Profile], completion: @escaping (Bool, String) -> Void) {
-        guard let jsonData = try? JSONEncoder().encode(profiles),
-              let jsonString = String(data: jsonData, encoding: .utf8) else {
-            completion(false, "Backup Failed! Could not encode profiles")
+    // Container written to disk so we can evolve structure.
+    struct BackupPayload: Codable {
+        struct Settings: Codable {
+            var utilityKey: UtilityKey
+            var debounceDelay: Double
+            var profileEditorShortcut: ProfileEditorShortcut?
+            var language: Language?
+            var isDebug: Bool
+        }
+        var version: Int
+        var createdAt: Date
+        var profiles: [Profile]
+        var settings: Settings
+    }
 
+    func backup(profiles: [Profile], completion: @escaping (Bool, String) -> Void) {
+        let payload = makePayload(profiles: profiles)
+        guard let jsonData = try? encoder().encode(payload),
+              let jsonString = String(data: jsonData, encoding: .utf8) else {
+            completion(false, "Backup Failed! Could not encode backup payload")
             self.debugStore.addMessage(
                 source: "BackupService",
-                message: "Backup Failed! Could not encode profiles",
+                message: "Backup Failed! Could not encode backup payload",
                 group: "Error"
             )
             return
@@ -51,13 +67,26 @@ class BackupService {
 
             do {
                 let data = try Data(contentsOf: url)
-                let profiles = try JSONDecoder().decode([Profile].self, from: data)
-                completion(.success(profiles))
-                self.debugStore.addMessage(
-                    source: "BackupService",
-                    message: "Profile data has been restored successfully",
-                    group: "Informal"
-                )
+                let decoder = JSONDecoder()
+                // Try new payload first
+                if let payload = try? decoder.decode(BackupPayload.self, from: data) {
+                    self.applySettings(from: payload.settings)
+                    completion(.success(payload.profiles))
+                    self.debugStore.addMessage(
+                        source: "BackupService",
+                        message: "Backup (v\(payload.version)) restored: profiles + settings",
+                        group: "Informal"
+                    )
+                } else {
+                    // Fallback to legacy array-of-profiles format
+                    let profiles = try decoder.decode([Profile].self, from: data)
+                    completion(.success(profiles))
+                    self.debugStore.addMessage(
+                        source: "BackupService",
+                        message: "Legacy profile-only backup restored",
+                        group: "Informal"
+                    )
+                }
             } catch {
                 completion(.failure(error))
                 self.debugStore.addMessage(
@@ -69,9 +98,42 @@ class BackupService {
         }
     }
 
+    private func applySettings(from settings: BackupPayload.Settings) {
+        let globalStore = GlobalStore.shared
+        globalStore.updateUtilityKey(settings.utilityKey)
+        globalStore.updateDebounceDelay(settings.debounceDelay)
+        globalStore.updateProfileEditorShortcut(settings.profileEditorShortcut)
+        if let lang = settings.language { globalStore.updateLanguage(lang) }
+        globalStore.updateDebugState(settings.isDebug)
+    }
+
     private func generateBackupFilename() -> String {
         let dateFormatter = DateFormatter()
         dateFormatter.dateFormat = "yyyy-MM-dd-HH-mm-ss"
         return "tileswm-backup-\(dateFormatter.string(from: Date())).json"
+    }
+
+    // MARK: - Public Helpers (Preview / Future evolutions)
+    func makePayload(profiles: [Profile]) -> BackupPayload {
+        let g = globalStore.global
+        let settings = BackupPayload.Settings(
+            utilityKey: g.utilityKey,
+            debounceDelay: g.debounceDelay,
+            profileEditorShortcut: g.profileEditorShortcut,
+            language: g.language,
+            isDebug: g.isDebug
+        )
+        return BackupPayload(
+            version: 1,
+            createdAt: Date(),
+            profiles: profiles,
+            settings: settings
+        )
+    }
+
+    func encoder() -> JSONEncoder {
+        let enc = JSONEncoder()
+        enc.outputFormatting = [.prettyPrinted, .sortedKeys]
+        return enc
     }
 }

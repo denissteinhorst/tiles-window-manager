@@ -1,7 +1,13 @@
 import SwiftUI
 
 struct SettingsLanguageSection: View {
+    @ObservedObject private var globalStore: GlobalStore = .shared
     @State private var selectedLanguage: Language = .english
+
+    init() {
+        // Initialize with stored language if any
+        _selectedLanguage = State(initialValue: GlobalStore.shared.global.language ?? .english)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -16,11 +22,7 @@ struct SettingsLanguageSection: View {
                         selectedItem: selectedLanguage
                     ) { language in
                         selectedLanguage = language
-                        DebugStore.shared.addMessage(
-                            source: "SettingsLanguageSection",
-                            message: "Language changed to: \(language.displayName)",
-                            group: "Informal"
-                        )
+                        globalStore.updateLanguage(language)
                     }
                 }
                 Text("Here you can choose your preferred language language")
@@ -32,5 +34,10 @@ struct SettingsLanguageSection: View {
         .padding(16)
         .hairlineBorder()
         .padding(.horizontal, 16)
+        .onChange(of: globalStore.global.language) { _, newValue in
+            if let newValue, newValue != selectedLanguage {
+                selectedLanguage = newValue
+            }
+        }
     }
 }

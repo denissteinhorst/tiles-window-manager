@@ -13,10 +13,6 @@ struct SettingsView: View {
     @State private var selectedTab = SettingsTab.general
     @State private var showRestartModal = false
     @State private var previousDebugState: Bool = false
-    @State private var content: AnyView = AnyView(EmptyView())
-    @State private var generalContent: AnyView?
-    @State private var profilesContent: AnyView?
-    @State private var debugContent: AnyView?
     @State private var showWipeProfilesModal = false
 
     init(profileController: ProfileListViewController) {
@@ -47,7 +43,7 @@ struct SettingsView: View {
                     profileController.setActiveProfile(firstProfile)
                 }
                 alertTitle = "Success"
-                alertMessage = "🟢Profile data has been restored successfully."
+                alertMessage = "🟢Backup restored successfully (profiles + settings)."
             case .failure(let error):
                 alertTitle = "🟢Restore Failed"
                 alertMessage = error.localizedDescription
@@ -106,57 +102,43 @@ struct SettingsView: View {
         }
     }
 
-    private func updateContent() {
+    // Dynamic tab content (always fresh so state reflects GlobalStore changes immediately)
+    @ViewBuilder
+    private var tabContent: some View {
         switch selectedTab {
         case .general:
-            if generalContent == nil {
-                generalContent = AnyView(
-                    ScrollView {
-                        VStack(spacing: 16) {
-                            SettingsInputSection(globalStore: globalStore)
-                            SettingsProfileEditorShortcutSection(globalStore: globalStore)
-                            SettingsLanguageSection()
-                            SettingsDebugSection(globalStore: globalStore)
+            ScrollView {
+                VStack(spacing: 16) {
+                    SettingsInputSection(globalStore: globalStore)
+                    SettingsProfileEditorShortcutSection(globalStore: globalStore)
+                    SettingsLanguageSection()
+                    SettingsDebugSection(globalStore: globalStore)
 
-                            HStack {
-                                Spacer()
-                                Button(action: handleReset) {
-                                    Text("🟢Reset Settings")
-                                }
-                                .onHoverShowPointer()
-                                Button(action: {
-                                    showWipeProfilesModal = true
-                                }) {
-                                    Text("🟢Wipe profiles data")
-                                }
-                                .onHoverShowPointer()
-
-                                Button(action: {
-                                    openURL("http://steinhorst.dev")
-                                }) {
-                                    Image(systemName: "questionmark.circle")
-                                }
-                                .padding(.leading, 8)
-                                .onHoverShowPointer()
-                            }
-                            .padding(.horizontal, 16)
-                            .padding(.top, 8)
-                            .padding(.bottom, 16)
+                    HStack {
+                        Spacer()
+                        Button(action: handleReset) {
+                            Text("🟢Reset Settings")
                         }
+                        .onHoverShowPointer()
+                        Button(action: { showWipeProfilesModal = true }) {
+                            Text("🟢Wipe profiles data")
+                        }
+                        .onHoverShowPointer()
+                        Button(action: { openURL("http://steinhorst.dev") }) {
+                            Image(systemName: "questionmark.circle")
+                        }
+                        .padding(.leading, 8)
+                        .onHoverShowPointer()
                     }
-                )
+                    .padding(.horizontal, 16)
+                    .padding(.top, 8)
+                    .padding(.bottom, 16)
+                }
             }
-            content = generalContent ?? AnyView(EmptyView())
         case .profiles:
-            if profilesContent == nil {
-                profilesContent = AnyView(BackupView(profileController: profileController))
-            }
-            content = profilesContent ?? AnyView(EmptyView())
+            BackupView(profileController: profileController)
         case .debug:
-            if debugContent == nil {
-                debugContent = AnyView(DebugView())
-            }
-            content = debugContent ?? AnyView(EmptyView())
+            DebugView()
         }
     }
 
@@ -179,7 +161,7 @@ struct SettingsView: View {
 
                 Divider()
 
-                LazyView(content: content)
+                tabContent
             }
             .frame(minWidth: 800, minHeight: 600)
             .alert(alertTitle, isPresented: $showAlert) {
@@ -188,7 +170,6 @@ struct SettingsView: View {
                 Text(alertMessage)
             }
             .onAppear {
-                updateContent()
                 previousDebugState = globalStore.global.isDebug
                 if globalStore.global.isDebug {
                     selectedTab = .debug
@@ -211,9 +192,7 @@ struct SettingsView: View {
                 }
                 previousDebugState = newValue
             }
-            .onChange(of: selectedTab) { _, _ in
-                updateContent()
-            }
+            // No need for onChange; content is recomputed dynamically
 
             if showRestartModal {
                 SettingsDebugModal(

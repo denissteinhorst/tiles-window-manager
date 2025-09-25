@@ -56,17 +56,15 @@ struct BackupView: View {
                 .background(RoundedRectangle(cornerRadius: 8).stroke(Color.gray.opacity(0.3)))
                 .padding(.horizontal, 16)
 
-                // JSON Section
+                // JSON Section (Full Backup Payload Preview: profiles + settings)
                 VStack(alignment: .leading, spacing: 0) {
                     VStack(alignment: .leading) {
-                        Text("🟢Profile JSON")
+                        Text("🟢Backup JSON")
                             .font(.headline)
-                        Text("🟢Raw profile data in formatted JSON")
+                        Text("🟢Raw backup payload (profiles + settings) in formatted JSON")
                             .font(.footnote)
                             .foregroundColor(.gray)
-
-                        if let jsonData = try? JSONEncoder().encode(profileController.profiles),
-                           let prettyJSON = prettyPrintJSON(jsonData) {
+                        if let prettyJSON = buildBackupPreviewJSON() {
                             ScrollView {
                                 JSONSyntaxHighlightedText(jsonString: prettyJSON)
                                     .font(.system(size: 11, design: .monospaced))
@@ -80,7 +78,7 @@ struct BackupView: View {
                             .cornerRadius(4)
                             .padding(.top, 8)
                         } else {
-                            Text("🟢No profiles data available")
+                            Text("🟢No backup data available")
                                 .foregroundColor(.secondary)
                                 .padding(.top, 8)
                         }
@@ -114,7 +112,7 @@ struct BackupView: View {
                     profileController.setActiveProfile(firstProfile)
                 }
                 alertTitle = "🟢Import Successful"
-                alertMessage = "🟢Profile data has been restored successfully."
+                alertMessage = "🟢Backup restored successfully (profiles + settings)."
             case .failure(let error):
                 alertTitle = "🟢Import Failed"
                 alertMessage = error.localizedDescription
@@ -131,5 +129,12 @@ struct BackupView: View {
             return nil
         }
         return prettyPrinted
+    }
+
+    // Build preview JSON using the actual BackupPayload encoder for exact fidelity
+    private func buildBackupPreviewJSON() -> String? {
+        let payload = BackupService.shared.makePayload(profiles: profileController.profiles)
+        guard let data = try? BackupService.shared.encoder().encode(payload) else { return nil }
+        return String(data: data, encoding: .utf8)
     }
 }
