@@ -4,6 +4,12 @@ struct DebugViewGlobalsObserver: View {
     @StateObject private var globalStore = GlobalStore.shared
     @Binding var cursorPosition: CursorPosition
 
+    // Countdown state for visualizing the debounce delay while utility key is pressed
+    @State private var debounceCountdownRemaining: Double? = nil
+    @State private var debounceCountdownStart: Date? = nil
+    @State private var debounceCountdownBase: Double = 0
+    private let countdownTimer = Timer.publish(every: 0.05, on: .main, in: .common).autoconnect()
+
     private var globalProperties: [(String, String)] {
         let global = globalStore.global
         let props = NSMutableArray()
@@ -16,7 +22,12 @@ struct DebugViewGlobalsObserver: View {
         mirror.children.forEach { child in
             if let label = child.label {
                 let formattedLabel = formatPropertyLabel(label)
-                let value = formatPropertyValue(child.value)
+                var value = formatPropertyValue(child.value)
+                if label == "debounceDelay" {
+                    if let remaining = debounceCountdownRemaining {
+                        value += String(format: " (%.2f)", max(remaining, 0.0))
+                    }
+                }
                 props.add((formattedLabel, value))
             }
         }
@@ -33,6 +44,41 @@ struct DebugViewGlobalsObserver: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
+        .onReceive(countdownTimer) { _ in
+            guard let start = debounceCountdownStart, debounceCountdownRemaining != nil else { return }
+            let elapsed = Date().timeIntervalSince(start)
+            let remaining = max(debounceCountdownBase - elapsed, 0)
+            debounceCountdownRemaining = remaining
+            if remaining <= 0 {
+                // Schedule automatic reset shortly after reaching zero
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                    // Only clear if not restarted meanwhile
+                    if let currentStart = debounceCountdownStart, Date().timeIntervalSince(currentStart) >= debounceCountdownBase {
+                        debounceCountdownRemaining = nil
+                        debounceCountdownStart = nil
+                    }
+                }
+            }
+        }
+        .onChange(of: globalStore.global.isUtilityKeyPressed) { _, isPressed in
+            if isPressed {
+                // Start / restart countdown
+                debounceCountdownBase = globalStore.global.debounceDelay
+                debounceCountdownStart = Date()
+                debounceCountdownRemaining = debounceCountdownBase
+            } else {
+                // When released, let it finish counting down naturally if already at zero then clear quickly
+                if let remaining = debounceCountdownRemaining, remaining > 0 {
+                    // Keep showing until it naturally reaches zero (do nothing)
+                } else {
+                    // If already zero (or nil) clear sooner
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                        debounceCountdownRemaining = nil
+                        debounceCountdownStart = nil
+                    }
+                }
+            }
+        }
 
     }
 
@@ -52,6 +98,14 @@ struct DebugViewGlobalsObserver: View {
     }
 
     private func formatPropertyValue(_ value: Any) -> String {
+        // Custom handling for the Profile Editor Shortcut so it appears as symbols separated by plus signs
+        if let shortcut = value as? ProfileEditorShortcut {
+            return formatShortcutDisplay(shortcut)
+        }
+        if let optionalShortcut = value as? ProfileEditorShortcut? { // Handle optional specifically
+            if let s = optionalShortcut { return formatShortcutDisplay(s) }
+            return "none"
+        }
         switch value {
         case let optionalString as Optional<String>:
             return optionalString ?? "none"
@@ -62,5 +116,16 @@ struct DebugViewGlobalsObserver: View {
         default:
             return String(describing: value)
         }
+    }
+
+    private func formatShortcutDisplay(_ shortcut: ProfileEditorShortcut) -> String {
+        var parts: [String] = []
+        let mods = shortcut.modifiers
+        if mods.contains(.command) { parts.append("⌘") }
+        if mods.contains(.shift) { parts.append("⇧") }
+        if mods.contains(.option) { parts.append("⌥") }
+        if mods.contains(.control) { parts.append("⌃") }
+        if let key = shortcut.displayCharacterUppercased { parts.append(key) }
+        return parts.joined(separator: " + ")
     }
 }
