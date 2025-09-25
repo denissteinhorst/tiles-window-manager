@@ -473,36 +473,49 @@ class TileUtils {
                                  previousHighlightedId: UUID? = nil,
                                  hysteresis: CGFloat = 6,
                                  softEdge: CGFloat = 4) -> Tile? {
-
-        // Build geometry cache to avoid repeated CGRect construction
+        // Build geometry cache (core = exact tile bounds, soft = expanded hover zone)
         struct TileGeom { let tile: Tile; let core: CGRect; let soft: CGRect }
         let geoms: [TileGeom] = tiles.map { tile in
-            let rect = CGRect(x: tile.startX, y: tile.startY, width: tile.endX - tile.startX, height: tile.endY - tile.startY)
-            return TileGeom(tile: tile, core: rect, soft: rect.insetBy(dx: -softEdge, dy: -softEdge))
+            let rect = CGRect(
+                x: tile.startX,
+                y: tile.startY,
+                width: tile.endX - tile.startX,
+                height: tile.endY - tile.startY
+            )
+            return TileGeom(
+                tile: tile,
+                core: rect,
+                soft: rect.insetBy(dx: -softEdge, dy: -softEdge)
+            )
         }
 
-        // 1. If we already have a highlighted tile and the cursor is still within its core OR hysteresis ring, keep it.
-        if let prevId = previousHighlightedId, let prevGeom = geoms.first(where: { $0.tile.id == prevId }) {
-            let stickyRect = prevGeom.core.insetBy(dx: -hysteresis, dy: -hysteresis)
+        // Collect hits (first precise core hits, if none then soft hits)
+        let coreHits = geoms.filter { $0.core.contains(cursorPosition) }
+        let softHits: [TileGeom] = coreHits.isEmpty ? geoms.filter { $0.soft.contains(cursorPosition) } : []
+
+        // Determine strongest candidate (highest zIndex) among current hits
+        let bestCandidate: TileGeom? = {
+            if !coreHits.isEmpty { return coreHits.max(by: { $0.tile.zIndex < $1.tile.zIndex }) }
+            if !softHits.isEmpty { return softHits.max(by: { $0.tile.zIndex < $1.tile.zIndex }) }
+            return nil
+        }()
+
+        // Hysteresis / stickiness logic:
+        // If previous tile is still within its sticky ring AND **no higher zIndex tile has claimed the cursor**, keep it.
+        if let prevId = previousHighlightedId,
+           let prev = geoms.first(where: { $0.tile.id == prevId }) {
+            let stickyRect = prev.core.insetBy(dx: -hysteresis, dy: -hysteresis)
             if stickyRect.contains(cursorPosition) {
-                // Stay on previous; DO NOT switch even if overlapping higher zIndex tile is also under cursor.
-                return prevGeom.tile
+                if let candidate = bestCandidate {
+                    // Only override if candidate visually sits above previous (higher zIndex)
+                    if candidate.tile.zIndex > prev.tile.zIndex { return candidate.tile }
+                }
+                // Keep previous (prevents flicker & unintended jumping to lower tiles)
+                return prev.tile
             }
         }
 
-        // 2. We left the sticky region -> choose a new tile if any core contains the cursor, pick highest zIndex.
-        let coreHits = geoms.filter { $0.core.contains(cursorPosition) }
-        if !coreHits.isEmpty {
-            return coreHits.sorted { $0.tile.zIndex > $1.tile.zIndex }.first!.tile
-        }
-
-        // 3. No core hits: allow soft-edge expansion to select a tile (improves edge targeting) outside sticky region.
-        let softHits = geoms.filter { $0.soft.contains(cursorPosition) }
-        if !softHits.isEmpty {
-            return softHits.sorted { $0.tile.zIndex > $1.tile.zIndex }.first!.tile
-        }
-
-        return nil
+        return bestCandidate?.tile
     }
 
     static func setupOverlayWindow(rect: NSRect) -> NSWindow {

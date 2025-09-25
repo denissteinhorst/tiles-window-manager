@@ -409,25 +409,21 @@ class WindowManager {
         let cursorPosition = EventTapManager.shared.getCurrentCursorPosition()
         let globalPoint = cursorPosition.cgPoint
 
-        // Sort tiles by zIndex in descending order before finding a match
-        let matchedTile = currentMonitorTiles
-            .sorted(by: { $0.zIndex > $1.zIndex })
-            .first { tile in
-                let tileRect = CGRect(
-                    x: tile.startX,
-                    y: tile.startY,
-                    width: tile.endX - tile.startX,
-                    height: tile.endY - tile.startY
-                )
-                return tileRect.contains(globalPoint)
-            }
+        // Use shared utility so editor + runtime share identical prioritization semantics
+        let matchedTile = TileUtils.findMatchingTile(
+            cursorPosition: globalPoint,
+            tiles: currentMonitorTiles,
+            previousHighlightedId: lastMatchedTileId,
+            hysteresis: 8,      // Slightly larger in runtime for smoother movement
+            softEdge: 6         // Match editor behaviour for edge forgiveness
+        )
 
         if let tile = matchedTile {
             if lastMatchedTileId != tile.id {
                 // Only log when entering a new tile
                 debugStore.addMessage(
                     source: "WindowManager",
-                    message: "Entered tile: \(tile.id), bounds: (\(tile.startX),\(tile.startY)) - (\(tile.endX),\(tile.endY))",
+                    message: "Entered tile: \(tile.id), bounds: (\(tile.startX),\(tile.startY)) - (\(tile.endX),\(tile.endY)) z:\(tile.zIndex)",
                     group: "Debug"
                 )
 
