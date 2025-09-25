@@ -7,6 +7,7 @@ TilesWM is a macOS dynamic tiling window manager style menu bar app focused on s
 Backups are JSON files containing profiles plus user settings. To allow safe evolution of the format a `version` field is stored at the root of the backup payload.
 
 ### Current Format (version: 1)
+
 ```
 {
 	"version": 1,
@@ -28,22 +29,29 @@ Older (pre v1) backups were plain arrays of `Profile` objects (no wrapper object
 2. If that fails, try decode `[Profile]` (legacy). No settings are restored in that case.
 
 ### Adding Fields (Non-Breaking)
+
 When introducing new optional fields inside `settings` or inside nested models:
+
 - Add the Swift property as `Optional` with a default.
 - Bump nothing; keep `version` the same if all existing readers can ignore it.
 
 ### Backward-Compatible Changes
+
 Examples: adding an optional field, adding new enum cases.
+
 - Keep `version` the same.
 - Ensure decoding supplies sensible defaults.
 
 ### Breaking Changes (Requires Version Bump)
+
 Breaking means older app versions would misinterpret data or crash. Examples:
+
 - Renaming/removing existing keys.
 - Changing semantic meaning or type of a field (e.g. `debounceDelay` becomes an object).
 - Making a previously optional field required.
 
 Steps:
+
 1. Increment `version` integer in `BackupService.makePayload`.
 2. Create a new struct `BackupPayloadV2` (do not mutate old one in-place if decoding still needs to read v1).
 3. In `restore`, attempt decode in descending order (latest first, then fall back).
@@ -51,6 +59,7 @@ Steps:
 5. Optionally log a migration message via `DebugStore`.
 
 ### Suggested Restore Decoding Pseudocode
+
 ```swift
 // Pseudocode inside restore:
 if let v3 = try? decoder.decode(BackupPayloadV3.self, from: data) { migrate(v3) }
@@ -61,21 +70,25 @@ else { throw BackupError.unsupported }
 ```
 
 ### Migration Guidelines
+
 - Keep each historical payload struct frozen once released.
 - Never repurpose a JSON key for a different meaning.
 - Prefer additive design; only bump when absolutely necessary.
 - Provide debug log entries to aid user support in case of import issues.
 
 ### Testing Checklist for Schema Changes
+
 - Export backup before change -> import after change (should still work).
 - Export backup after change -> import in prior version (expect graceful failure or partial, documented fallback).
 - Validate new optional fields decode correctly when absent.
 - Corrupt / truncated file should yield a single clear error message.
 
 ### Future Ideas
+
 - Add checksum or signature field for integrity.
 - Provide selective restore (profiles only / settings only).
 - Offer compression if payload grows large.
 
 ---
+
 This section will evolve as new versions of the schema are introduced.
