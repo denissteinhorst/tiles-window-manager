@@ -1,15 +1,24 @@
 import AppKit
 
+// Central ESC handler used by standard app windows (e.g. settings/about).
+// Priority requirement: the Profile Editor must always consume ESC first if open.
+// Implementation: when editor is open, we DO NOT close this window; we pass the event along
+// so the editor's own monitor can handle it. Once the editor closes, next ESC closes this window.
 func onPressEscKeyCloseView(window: NSWindow, existingMonitor: Any?) -> Any? {
     if let monitor = existingMonitor {
         NSEvent.removeMonitor(monitor)
     }
 
     return NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-        if event.keyCode == 53 { // ESC key
-            window.close()
-            return nil
+        guard event.keyCode == 53 else { return event }
+
+        // If profile editor regular window is currently open, let its handler process ESC.
+        if ProfileEditorViewController.isRegularWindowOpen {
+            return event // pass through (do not swallow)
         }
-        return event
+
+        // Otherwise close this window and swallow the event.
+        window.close()
+        return nil
     }
 }

@@ -172,11 +172,18 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
                 setupWindowController(with: window, on: screen)
             }
 
+            // Focus the window under current cursor so ESC & drawing work instantly
+            DispatchQueue.main.async { [weak self] in
+                self?.focusInitialWindow()
+            }
+
             // Install a single ESC key handler to close the editor (saves via windowWillClose)
             if let existing = eventMonitor { NSEvent.removeMonitor(existing) }
             eventMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-                if event.keyCode == 53 { // ESC key
-                    self?.closeWindow()
+                guard let self = self else { return event }
+                if event.keyCode == 53 { // ESC
+                    // Always close the editor first; swallow event so other windows don't also react
+                    self.closeWindow()
                     return nil
                 }
                 return event
@@ -268,11 +275,11 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
             defer: false
         )
 
-        // Ensure first click delivers to content by overriding acceptsFirstMouse on a container view
+        // Container view that opts into firstMouse so initial click + drag works without pre-activation
         class FirstMouseContainerView: NSView {
             override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
         }
-    let container = FirstMouseContainerView(frame: NSRect(origin: .zero, size: editorFrame.size))
+        let container = FirstMouseContainerView(frame: NSRect(origin: .zero, size: editorFrame.size))
         container.autoresizingMask = [.width, .height]
         window.contentView = container
         hostingView.frame = container.bounds
@@ -287,6 +294,7 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
         window.backgroundColor = .clear
         window.isOpaque = false
         window.orderFrontRegardless()  // Add this line
+        window.makeFirstResponder(container) // Ensure ESC + drawing work immediately
 
         return window
     }
@@ -521,6 +529,22 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
         isPerformingTileOperation = false
         lockedHighlightTileId = nil
         // Don't re-enable here - let the window close handler do it
+    }
+
+    // Focus the editor window located at the current mouse location (fallback to first window)
+    private func focusInitialWindow() {
+        guard !windowControllers.isEmpty else { return }
+        let mouseLocation = NSEvent.mouseLocation // Global coordinate space
+        let target = windowControllers.first { wc in
+            if let frame = wc.window?.frame { return frame.contains(mouseLocation) }
+            return false
+        } ?? windowControllers.first
+        if let window = target?.window {
+            NSApp.activate(ignoringOtherApps: true)
+            window.makeKeyAndOrderFront(nil)
+            window.orderFrontRegardless()
+            if let content = window.contentView { window.makeFirstResponder(content) }
+        }
     }
 
     deinit {
