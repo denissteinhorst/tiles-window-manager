@@ -81,6 +81,10 @@ class BaseWindowController: NSObject, NSWindowDelegate {
             view: view
         )
 
+        // Enable height-only resizing for the Settings window by making it resizable
+        // and constraining the width to a fixed value while allowing flexible height.
+        // Settings window no longer resizable; keep default style (titled, closable) without resize.
+
         try configureWindow(window, title: title)
 
         let windowController = NSWindowController(window: window)
@@ -120,6 +124,14 @@ class BaseWindowController: NSObject, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         cleanupResources()
+    }
+
+    func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
+        // Lock width for settings window while allowing height adjustments
+        if let controller = windowController, let type = BaseWindowController.activeWindows.first(where: { $0.value === controller })?.key, type == .settings {
+            return NSSize(width: sender.frame.size.width, height: frameSize.height)
+        }
+        return frameSize
     }
 
     private func cleanupResources() {

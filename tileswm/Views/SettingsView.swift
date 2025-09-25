@@ -209,6 +209,8 @@ struct SettingsView: View {
             }
         }
     }
+
+    // Measurement + dynamic resize removed per simplified requirement
 }
 
 struct GlobalStateRow: View {
