@@ -178,8 +178,8 @@ struct SettingsColorPreferenceSection: View {
             // Disable implicit animations to avoid flicker
             withAnimation(.none) {
                 selectedPreference = .system
-                overlayOpacity = 0.25
-                tileOverlayOpacity = 0.25
+                overlayOpacity = 0.33
+                tileOverlayOpacity = 0.15
             }
             // Forcefully persist even if values appear unchanged due to threshold logic
             forcePersistReset()

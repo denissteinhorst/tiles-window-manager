@@ -615,7 +615,10 @@ struct TilePreviewView: View {
         // In editor (non-overlay) mode keep strokes fully visible (unless deleting)
         guard isOverlayMode else { return 1.0 * opacity }
         let s = sliderValue()
-        let base: Double = isHighlighted ? 0.10 : 0.05
+        // User request: non-highlighted tile borders in overlay mode should be +5% stronger.
+        // Previously: non-highlighted 5%, highlighted 10%. Now baseline becomes 10% for non-highlighted, highlighted stays 10%.
+        // This keeps highlighted tiles distinct mainly via fill/background difference, while strengthening unselected outlines.
+        let base: Double = isHighlighted ? 0.10 : 0.15
         // Linear interpolation from base -> 1.0
         let value = base + (1.0 - base) * s
         return value * opacity // adjust for deletion animation state
