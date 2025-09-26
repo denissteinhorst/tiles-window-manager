@@ -71,9 +71,9 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private func addProfilesSection(to menu: NSMenu) {
         // Add a creation row if below max
         if profileStore.profiles.count < 8 {
-            let add = NSMenuItem(title: "Add Profile…", action: #selector(addProfile), keyEquivalent: "")
+            let add = NSMenuItem(title: "Profile Manager…", action: #selector(openProfileManager), keyEquivalent: "")
             add.target = self
-            add.image = symbol("plus")
+            add.image = symbol("folder")
             menu.addItem(add)
             menu.addItem(.separator())
         }
@@ -138,11 +138,10 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         rebuildMenu()
     }
 
-    @objc private func addProfile() {
-        profileController.createProfile()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
-            self?.rebuildMenu()
-        }
+    @objc private func addProfile() { /* no longer used (manager handles) */ }
+
+    @objc private func openProfileManager() {
+        do { try SettingsViewController.shared.showWindow(initialTab: .profiles) } catch { print("Settings error: \(error)") }
     }
 
     @objc private func openAbout() {

@@ -1,23 +1,237 @@
 import SwiftUI
 
-// Placeholder view for forthcoming Profiles tab content.
-// Currently empty per request – to be populated with profile management UI later.
 struct ProfilesView: View {
+    @ObservedObject var controller: ProfileListViewController
+    @ObservedObject private var profileStore = ProfileStore.shared
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
-        VStack(spacing: 16) {
-            Text("🟢Profiles")
-                .font(.title2)
-                .padding(.top, 24)
-            Text("This section will host advanced profile-related settings and tools in a future update.")
-                .foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 40)
-            Spacer()
+        VStack(alignment: .leading, spacing: 12) {
+            header
+            content
+            Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(16)
     }
+
+    private var header: some View {
+        HStack {
+            Text("🟢Profiles")
+                .font(.title2).bold()
+            Spacer()
+            Button(action: addProfile) {
+                Label("🟢Add Profile", systemImage: "plus")
+            }
+            .keyboardShortcut(.init("n"), modifiers: [.command])
+            .help("🟢Create a new profile")
+        }
+        .padding(.horizontal, 4)
+    }
+
+    private var content: some View {
+        Group {
+            if profileStore.profiles.isEmpty {
+                VStack(spacing: 8) {
+                    Text("🟢No profiles yet")
+                        .font(.headline)
+                    Text("🟢Click 'Add Profile' to create your first profile or import your profiles from a Backup.")
+                        .foregroundColor(.secondary)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+            } else {
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 10) {
+                        ForEach(profileStore.profiles) { profile in
+                            ProfileManagerRow(
+                                profile: profile,
+                                controller: controller,
+                                autoEdit: profile.id == controller.newProfileId
+                            )
+                            .id(profile.id)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+            }
+        }
+    }
+
+    private func addProfile() { controller.createProfile() }
 }
 
-#Preview {
-    ProfilesView()
+private struct ProfileManagerRow: View {
+    let profile: Profile
+    @ObservedObject var controller: ProfileListViewController
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var isEditing: Bool
+    @State private var editingName: String
+    @State private var isDeletionActive = false
+    @State private var fillProgress: CGFloat = 0
+    @State private var deleteTimer: Timer?
+    @State private var isCommandKeyPressed = false
+    let autoEdit: Bool
+
+    init(profile: Profile, controller: ProfileListViewController, autoEdit: Bool) {
+        self.profile = profile
+        self.controller = controller
+        self.autoEdit = autoEdit
+        _editingName = State(initialValue: profile.name)
+        _isEditing = State(initialValue: autoEdit)
+    }
+
+    var body: some View {
+        let isSelectable = profile.monitors.allSatisfy { $0.isConnected }
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Image(systemName: profile.isActive ? "circle.fill" : "circle")
+                    .foregroundColor(profile.isActive ? .accentColor : Theme.textColor(for: colorScheme))
+                    .frame(width: 22)
+                    .onTapGesture { if isSelectable { controller.setActiveProfile(profile) } }
+
+                if isEditing {
+                    EditableProfileNameView(text: $editingName) {
+                        submitProfileName()
+                    }
+                    .frame(height: 22)
+                    .onAppear { focusSoon() }
+                } else {
+                    Text(profile.name)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundColor(isSelectable ? .primary : .secondary)
+                        .onTapGesture(count: 2) { beginEditing() }
+                        .onTapGesture { if isSelectable { controller.setActiveProfile(profile) } }
+                }
+
+                Spacer()
+
+                HStack(spacing: 8) {
+                    // Open profile editor window (layout editor)
+                    Button(action: openProfileEditor) {
+                        Image(systemName: "slider.horizontal.3")
+                    }
+                    .buttonStyle(.plain)
+                    .help("Open Profile Editor")
+
+                    deleteButton
+                }
+            }
+            .frame(height: 24)
+
+            if !profile.monitors.isEmpty {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(Array(profile.monitors.enumerated()), id: \.element.device) { index, monitor in
+                        HStack(spacing: 4) {
+                            Text("\(index + 1): \(monitor.device)")
+                            Circle()
+                                .fill(monitor.isConnected ? Color.green : Color.red)
+                                .frame(width: 4, height: 4)
+                        }
+                        .font(.system(size: 11))
+                        .foregroundColor(.secondary)
+                    }
+                }
+                .padding(.leading, 28)
+                .padding(.top, -4)
+            }
+        }
+        .padding(.vertical, 8)
+        .padding(.horizontal, 10)
+        .background(
+            RoundedRectangle(cornerRadius: 8)
+                .fill(Color(nsColor: .windowBackgroundColor))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8)
+                        .stroke(profile.isActive ? Color.accentColor : Color.gray.opacity(0.2), lineWidth: profile.isActive ? 1.2 : 1)
+                )
+        )
+        .opacity(isSelectable ? 1 : 0.45)
+        .onTapGesture { if isSelectable { controller.setActiveProfile(profile) } }
+        .onAppear {
+            addFlagMonitor()
+            if autoEdit { isEditing = true }
+        }
+        .onReceive(controller.$shouldFinalizeEdits) { finalize in
+            if finalize && isEditing { submitProfileName() }
+        }
+    }
+
+    private var deleteButton: some View {
+        ZStack {
+            if isDeletionActive {
+                Circle()
+                    .stroke(Theme.textColor(for: colorScheme), lineWidth: 1.3)
+                    .frame(width: 16, height: 16)
+                Circle()
+                    .trim(from: 0, to: fillProgress)
+                    .stroke(Color.red, style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
+                    .frame(width: 16, height: 16)
+                    .rotationEffect(.degrees(-90))
+            } else {
+                Image(systemName: "trash")
+                    .foregroundColor(isCommandKeyPressed ? .red : .secondary)
+            }
+        }
+        .frame(width: 18, height: 18)
+        .contentShape(Rectangle())
+        // Instant delete with Command key
+        .onTapGesture { if isCommandKeyPressed { commitDeletion() } }
+        // Press-and-hold progress (mouse down starts, mouse up cancels)
+        .onLongPressGesture(minimumDuration: 30, maximumDistance: 100, pressing: { pressing in
+            if pressing {
+                if !isCommandKeyPressed && !isDeletionActive {
+                    isDeletionActive = true
+                    startDeletionTimer()
+                }
+            } else {
+                // Mouse released before completion
+                if isDeletionActive { cancelDeletion() }
+            }
+        }, perform: {})
+        .help(isCommandKeyPressed ? "Delete instantly" : "Hold mouse button to delete (or hold ⌘ and click)")
+    }
+
+    // MARK: - Actions
+    private func openProfileEditor() {
+        ProfileEditorViewController.shared.showWindow(with: profile)
+    }
+
+    private func beginEditing() { if !isEditing { isEditing = true } }
+    private func submitProfileName() {
+        var updated = profile
+        updated.name = editingName
+        controller.updateProfile(updated)
+        isEditing = false
+    }
+
+    private func startDeletionTimer() {
+        fillProgress = 0
+        deleteTimer?.invalidate()
+        deleteTimer = Timer.scheduledTimer(withTimeInterval: 0.02, repeats: true) { timer in
+            fillProgress += 0.02 // fills in ~1 second
+            if fillProgress >= 1.0 {
+                timer.invalidate()
+                commitDeletion()
+            }
+        }
+    }
+    private func cancelDeletion() {
+        deleteTimer?.invalidate(); deleteTimer = nil; isDeletionActive = false; fillProgress = 0
+    }
+    private func commitDeletion() {
+        cancelDeletion()
+        controller.deleteProfile(profile)
+    }
+
+    private func addFlagMonitor() {
+        NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { event in
+            isCommandKeyPressed = event.modifierFlags.contains(.command)
+            return event
+        }
+    }
+
+    private func focusSoon() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+            NSApp.activate(ignoringOtherApps: true)
+        }
+    }
 }

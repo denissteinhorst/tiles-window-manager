@@ -10,8 +10,8 @@ final class SettingsViewController: BaseWindowController {
         super.init(windowType: .settings)
     }
 
-    func showWindow() throws {
-        let settingsView = SettingsView(profileController: ProfileListViewController.shared)
+    func showWindow(initialTab: SettingsTab? = nil) throws {
+        let settingsView = SettingsView(profileController: ProfileListViewController.shared, initialTab: initialTab)
         let hostingView = NSHostingView(rootView: settingsView)
 
         try super.showWindow(

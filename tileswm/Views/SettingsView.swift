@@ -15,9 +15,13 @@ struct SettingsView: View {
     @State private var previousDebugState: Bool = false
     @State private var showWipeProfilesModal = false
 
-    init(profileController: ProfileListViewController) {
+    init(profileController: ProfileListViewController, initialTab: SettingsTab? = nil) {
         self.profileController = profileController
-        _selectedTab = State(initialValue: GlobalStore.shared.global.isDebug ? .debug : .general)
+        if let initial = initialTab {
+            _selectedTab = State(initialValue: initial)
+        } else {
+            _selectedTab = State(initialValue: GlobalStore.shared.global.isDebug ? .debug : .general)
+        }
     }
 
     private func handleBackup() {
@@ -137,7 +141,7 @@ struct SettingsView: View {
         case .backup:
             BackupView(profileController: profileController)
         case .profiles:
-            ProfilesView() // New placeholder view
+            ProfilesView(controller: profileController)
         case .debug:
             DebugView()
         }
