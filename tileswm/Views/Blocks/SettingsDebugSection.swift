@@ -2,6 +2,8 @@ import SwiftUI
 
 struct SettingsDebugSection: View {
     @ObservedObject private var globalStore: GlobalStore
+    // Observe color store so toggle reflects live accent changes (including system accent)
+    @ObservedObject private var colorStore = ColorStore.shared
 
     init(globalStore: GlobalStore) {
         self.globalStore = globalStore
@@ -21,6 +23,9 @@ struct SettingsDebugSection: View {
                         }
                     ))
                     .toggleStyle(SwitchToggleStyle())
+                    // Always show this toggle as red to emphasize caution, independent of user accent color
+                    .tint(.red)
+                    .accentColor(.red) // Legacy modifier for older APIs
                     .labelsHidden()
                 }
 

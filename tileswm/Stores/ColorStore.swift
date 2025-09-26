@@ -28,8 +28,30 @@ class ColorStore: ObservableObject {
         Color(red: 0.5, green: 0.5, blue: 0.8),  // Periwinkle
         Color(red: 0.2, green: 0.7, blue: 0.5)   // Sea green
     ]
+    // Dynamic system color used for generic source/group colorization when the literal string "System" is encountered.
+    // Use the actual macOS controlAccentColor so visual language stays coherent.
+    private var systemColor: Color = Color(NSColor.controlAccentColor)
 
-    private let systemColor: Color = .yellow
+    private var systemAccentObservation: Any?
+
+    private init() {
+        // Observe macOS accent color changes so .system preference updates live.
+        systemAccentObservation = DistributedNotificationCenter.default.addObserver(
+            forName: Notification.Name("AppleColorPreferencesChangedNotification"),
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            guard let self = self else { return }
+            // Refresh dynamic system references
+            let sys = NSColor.controlAccentColor
+            self.systemColor = Color(sys)
+            // Only update published accent if current profile preference is .system
+            if ProfileStore.shared.activeProfile?.accentColorPreference == .system {
+                self.accentNSColor = sys
+                self.accentColor = Color(sys)
+            }
+        }
+    }
 
     func colorForSource(_ source: String) -> Color {
         if source == "System" {

@@ -78,7 +78,10 @@ struct selectBox<T: Identifiable & CustomStringConvertible & Hashable>: View {
             set: { onSelect($0) }
         )) {
             ForEach(items) { item in
-                Text(item.description).tag(item)
+                // Force primary text color so global accent/tint changes do not recolor menu labels
+                Text(item.description)
+                    .foregroundStyle(.primary)
+                    .tag(item)
             }
         }
         .labelsHidden()
