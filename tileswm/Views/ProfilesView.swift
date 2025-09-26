@@ -5,6 +5,10 @@ struct ProfilesView: View {
     @ObservedObject private var profileStore = ProfileStore.shared
     @Environment(\.colorScheme) private var colorScheme
     @State private var keyMonitor: Any?
+    // Deferred add profile state
+    @State private var isAddInProgress = false
+    @State private var addFillProgress: CGFloat = 0
+    @State private var addTimer: Timer?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -22,11 +26,25 @@ struct ProfilesView: View {
             Text("🟢Profiles")
                 .font(.title2).bold()
             Spacer()
-            Button(action: addProfile) {
-                Label("🟢Add Profile", systemImage: "plus")
+            Button(action: beginDeferredAddProfile) {
+                HStack(spacing: 6) {
+                    // Swap the plus icon for a progress ring while adding; keeps button width stable.
+                    if isAddInProgress {
+                        RingProgressView(progress: addFillProgress)
+                            .animation(.linear(duration: 0.02), value: addFillProgress)
+                    } else {
+                        Image(systemName: "plus")
+                    }
+                    Text("🟢Add Profile")
+                        .opacity(isAddInProgress ? 0.55 : 1)
+                }
+                .contentShape(Rectangle())
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Add Profile")
             }
+            .disabled(isAddInProgress)
             .keyboardShortcut(.init("n"), modifiers: [.command])
-            .help("🟢Create a new profile")
+            .help(isAddInProgress ? "Preparing to add profile…" : "🟢Click to add (hold disabled while animating) – ⌘N for instant add")
         }
         .padding(.horizontal, 4)
     }
@@ -80,6 +98,53 @@ struct ProfilesView: View {
     }
 
     private func addProfile() { controller.createProfile() }
+
+    // MARK: - Deferred Add Logic
+    private func beginDeferredAddProfile() {
+        guard !isAddInProgress else { return }
+        isAddInProgress = true
+        addFillProgress = 0
+        addTimer?.invalidate()
+        // Fill over ~0.45s to give layout time and avoid rapid bursts causing focus bridge churn
+        addTimer = Timer.scheduledTimer(withTimeInterval: 0.02, repeats: true) { timer in
+            let increment: CGFloat = 0.02 / 0.45 // normalized per tick
+            addFillProgress += increment
+            if addFillProgress >= 1 {
+                timer.invalidate()
+                commitDeferredAdd()
+            }
+        }
+    }
+
+    private func commitDeferredAdd() {
+        controller.createProfile()
+        // Small post-create cooldown to prevent immediate re-trigger during layout
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+            resetDeferredAddState()
+        }
+    }
+
+    private func resetDeferredAddState() {
+        addTimer?.invalidate(); addTimer = nil
+        addFillProgress = 0
+        isAddInProgress = false
+    }
+
+    // MARK: - Progress Ring View (Add Button)
+    private struct RingProgressView: View {
+        let progress: CGFloat
+        var body: some View {
+            ZStack {
+                Circle()
+                    .stroke(Color.secondary.opacity(0.25), lineWidth: 2)
+                Circle()
+                    .trim(from: 0, to: min(max(progress, 0), 1))
+                    .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+            }
+            .frame(width: 14, height: 14)
+        }
+    }
 
     // MARK: - Key Handling
     private func installKeyMonitor() {
@@ -286,8 +351,26 @@ private struct ProfileManagerRow: View {
     }
 
     private func focusSoon() {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-            NSApp.activate(ignoringOtherApps: true)
+        // Defer focus attempts until the window hierarchy is stable to avoid
+        // transient ViewBridge (Code=18) cancellation warnings that can occur
+        // when activating too early during layout/scroll animations.
+        attemptDeferredFocus(triesRemaining: 6)
+    }
+
+    private func attemptDeferredFocus(triesRemaining: Int) {
+        guard triesRemaining > 0 else { return }
+        // ~1 frame delay (60fps) between attempts
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.016) {
+            // Proceed only when a key window exists and we are still in editing mode.
+            // (EditableProfileNameView is expected to claim first responder itself;
+            // we only needed to wait for a stable window.)
+            if NSApp.keyWindow != nil && isEditing {
+                // Nothing explicit needed; avoiding NSApp.activate prevents churn in
+                // the responder chain that led to benign ViewBridge warnings.
+                return
+            }
+            // Try again (window not ready yet or editing toggled off mid-way)
+            attemptDeferredFocus(triesRemaining: triesRemaining - 1)
         }
     }
 }
