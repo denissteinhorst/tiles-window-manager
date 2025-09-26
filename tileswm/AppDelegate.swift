@@ -1,47 +1,39 @@
 import AppKit
-import ApplicationServices
 
-// Disables AppKit state restoration to avoid restoration errors on launch
+/// Minimal AppDelegate for a pure menu bar (tray) application.
+/// The app is already declared as an agent (LSUIElement=true) in Info.plist, so
+/// we avoid any manual process transforms or repeated activationPolicy toggling.
+/// This prevents the flicker / duplicate launch artefacts you observed.
 class AppDelegate: NSObject, NSApplicationDelegate {
+
+    // Disable state restoration explicitly (not useful for a menu bar utility)
     func applicationShouldSaveApplicationState(_ app: NSApplication) -> Bool { false }
     func applicationShouldRestoreApplicationState(_ app: NSApplication) -> Bool { false }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        enforceAccessoryMode(reason: "didFinishLaunching")
+        // As a safety net, ensure we're in accessory mode only once.
+        ensureAccessoryMode()
     }
 
-    func applicationDidBecomeActive(_ notification: Notification) {
-        // Re-enforce in case the system (e.g., opening certain panels) promoted us.
-        enforceAccessoryMode(reason: "didBecomeActive")
+    func applicationWillTerminate(_ notification: Notification) {
+        // Place any explicit teardown here if needed later (timers, observers, etc.)
     }
 
-    private func enforceAccessoryMode(reason: String) {
-        // First attempt classic policy set
+    private func ensureAccessoryMode() {
+        // With LSUIElement this should already be true, but guard just in case.
         if NSApp.activationPolicy() != .accessory {
             NSApp.setActivationPolicy(.accessory)
         }
-        // Use legacy Carbon transform as a hard guarantee (some edge cases w/ permission prompts)
-    var psn = ProcessSerialNumber(highLongOfPSN: 0, lowLongOfPSN: UInt32(kCurrentProcess))
-        let uiElementState = ProcessApplicationTransformState(UInt32(kProcessTransformToUIElementApplication))
-        let err = TransformProcessType(&psn, uiElementState)
-        #if DEBUG
-        if err != 0 {
-            print("[DockHide] TransformProcessType error \(err) while enforcing accessory mode (reason=\(reason))")
-        } else {
-            print("[DockHide] Enforced accessory/UIElement mode (reason=\(reason))")
-        }
-        #endif
     }
 }
 
-// Central helper to keep activation policy accessory
+// Convenience to foreground the app without ever escaping accessory mode.
 extension NSApplication {
     func activatePreservingAccessory() {
-        self.activate(ignoringOtherApps: true)
-        DispatchQueue.main.async {
-            if self.activationPolicy() != .accessory {
-                self.setActivationPolicy(.accessory)
-            }
+        activate(ignoringOtherApps: true)
+        // No policy flipping back & forth; only correct if it somehow changed.
+        if activationPolicy() != .accessory {
+            setActivationPolicy(.accessory)
         }
     }
 }
