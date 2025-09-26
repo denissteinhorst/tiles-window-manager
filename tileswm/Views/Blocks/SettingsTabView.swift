@@ -7,6 +7,7 @@ struct SettingsTabView: View {
         HStack(spacing: 0) {
             TabButton(tab: .general, selectedTab: $selectedTab)
             TabButton(tab: .profiles, selectedTab: $selectedTab)
+            TabButton(tab: .backup, selectedTab: $selectedTab)
             TabButton(tab: .debug, selectedTab: $selectedTab)
         }
         .cornerRadius(4)

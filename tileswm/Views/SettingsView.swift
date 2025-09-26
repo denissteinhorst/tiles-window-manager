@@ -115,7 +115,6 @@ struct SettingsView: View {
                     SettingsDebugSection(globalStore: globalStore)
 
                     HStack {
-                        Spacer()
                         Button(action: handleReset) {
                             Text("🟢Reset Settings")
                         }
@@ -124,10 +123,10 @@ struct SettingsView: View {
                             Text("🟢Wipe profiles data")
                         }
                         .onHoverShowPointer()
+                        Spacer()
                         Button(action: { openURL("http://steinhorst.dev") }) {
                             Image(systemName: "questionmark.circle")
                         }
-                        .padding(.leading, 8)
                         .onHoverShowPointer()
                     }
                     .padding(.horizontal, 16)
@@ -135,8 +134,10 @@ struct SettingsView: View {
                     .padding(.bottom, 16)
                 }
             }
-        case .profiles:
+        case .backup:
             BackupView(profileController: profileController)
+        case .profiles:
+            ProfilesView() // New placeholder view
         case .debug:
             DebugView()
         }
@@ -147,12 +148,9 @@ struct SettingsView: View {
             VStack {
                 // Tab Navigation
                 HStack {
-                    HStack {
-                        Text("\(selectedTab.title)")
-                        Text("🟢 Settings")
-                    }
-                    .font(.title2)
-                    .padding(.leading)
+                    Text("🟢 Settings")
+                        .font(.title2)
+                        .padding(.leading)
                     Spacer()
                     SettingsTabView(selectedTab: $selectedTab)
                         .padding(.trailing)
