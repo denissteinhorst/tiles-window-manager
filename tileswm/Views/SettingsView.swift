@@ -78,24 +78,24 @@ struct SettingsView: View {
         // by clearing first (avoids potential stale state in observers)
     globalStore.updateProfileManagerShortcut(nil)
 
-        // Set default Profile Manager shortcut to CMD+SHIFT+D
+        // Set default Profile Manager shortcut to CMD+SHIFT+D (keyCode 2 on macOS ANSI/ISO)
         let desiredChar: Character = "d"
-        if let dynamicKeyCode = KeyCodeLookup.keyCode(for: desiredChar) ?? ProfileManagerShortcut.keyCodeToString(2).flatMap({ _ in 2 }) { // fallback to known 'd' keyCode = 2
-            let defaultShortcut = ProfileManagerShortcut(keyCode: UInt16(2), modifiers: [.command, .shift], character: String(desiredChar))
-            globalStore.updateProfileManagerShortcut(defaultShortcut)
+        let dKeyCode: UInt16 = 2 // known hardware code for 'D'
+        // Even if dynamic lookup fails, we still apply the fallback 2 to ensure a default exists.
+        if KeyCodeLookup.keyCode(for: desiredChar) == nil {
             DebugStore.shared.addMessage(
                 source: "SettingsView",
-                message: "Settings reset to defaults (utility key, debounce, debug mode, profile manager shortcut CMD+SHIFT+D using keyCode 2)",
-                group: "Informal"
-            )
-        } else {
-            // If we cannot resolve the key (layout might not have it), leave shortcut unset so user can choose.
-            DebugStore.shared.addMessage(
-                source: "SettingsView",
-                message: "Settings reset to defaults (utility key, debounce, debug mode). Default D profile manager shortcut not set because key not found in current layout.",
+                message: "Dynamic key lookup for 'd' failed; using fallback keyCode 2.",
                 group: "Informal"
             )
         }
+        let defaultShortcut = ProfileManagerShortcut(keyCode: dKeyCode, modifiers: [.command, .shift], character: String(desiredChar))
+        globalStore.updateProfileManagerShortcut(defaultShortcut)
+        DebugStore.shared.addMessage(
+            source: "SettingsView",
+            message: "Settings reset to defaults (utility key, debounce, debug mode, profile manager shortcut CMD+SHIFT+D using keyCode 2)",
+            group: "Informal"
+        )
     }
 
     private func handleWipeProfiles() {

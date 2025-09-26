@@ -73,8 +73,14 @@ class BaseWindowController: NSObject, NSWindowDelegate {
                 if GlobalStore.shared.global.isDebug {
                     _debugStore_baseWindow.addMessage(source: "BaseWindowController", message: "Reusing existing window for type: \(windowType)", group: "Window")
                 }
-                existingController.window?.makeKeyAndOrderFront(nil)
-                dismissMenuBarAndFocus()
+                // Capture reference so focus logic works on reuse
+                self.windowController = existingController
+                if let win = existingController.window {
+                    win.makeKeyAndOrderFront(nil)
+                    dismissMenuBarAndFocus(targetWindow: win)
+                } else {
+                    dismissMenuBarAndFocus(targetWindow: nil)
+                }
                 return
             }
             if GlobalStore.shared.global.isDebug {
@@ -115,7 +121,7 @@ class BaseWindowController: NSObject, NSWindowDelegate {
         eventMonitor = onPressEscKeyCloseView(window: window, existingMonitor: eventMonitor)
 
         windowController.showWindow(nil)
-        dismissMenuBarAndFocus()
+        dismissMenuBarAndFocus(targetWindow: window)
 
         self.currentWindow = window
     }
@@ -127,7 +133,7 @@ class BaseWindowController: NSObject, NSWindowDelegate {
         window.delegate = self
     }
 
-    private func dismissMenuBarAndFocus() {
+    private func dismissMenuBarAndFocus(targetWindow: NSWindow? = nil) {
         // Dismiss the menu bar extra window
         if let menuItem = NSApp.windows.first(where: { $0.className.contains("MenuBarExtraWindow") }) {
             menuItem.close()
@@ -144,7 +150,7 @@ class BaseWindowController: NSObject, NSWindowDelegate {
         }
 
         // Ensure the window becomes key and first responder
-        if let window = windowController?.window {
+        if let window = targetWindow ?? windowController?.window {
             window.makeKeyAndOrderFront(nil)
             window.makeFirstResponder(window.contentView)
         }
