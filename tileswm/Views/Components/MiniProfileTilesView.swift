@@ -1,0 +1,112 @@
+import SwiftUI
+
+/// A compact, non-interactive miniature preview of a profile's tile layout.
+/// Shows all monitors (laid out using their frameX ordering) and their tiles scaled
+/// into a small fixed preview rectangle. Intended for use in list rows.
+struct MiniProfileTilesView: View {
+    // We only keep an ID; we always resolve the freshest profile from the store so updates propagate.
+    let profileId: UUID
+    @ObservedObject private var store = ProfileStore.shared
+
+    // Visual model
+    private struct MonitorVisual: Identifiable {
+        let id = UUID()
+        let monitorIndex: Int
+        let frame: CGRect   // monitor frame normalized (origin relative to first monitor X)
+        let tiles: [CGRect] // tiles in monitor-local coordinates
+    }
+
+    private var profile: Profile? { store.profiles.first(where: { $0.id == profileId }) }
+
+    private var visuals: [MonitorVisual] {
+        guard let profile = profile, !profile.monitors.isEmpty else { return [] }
+        // Alignment baseline on X axis
+        let minX = profile.monitors.map { $0.frameX }.min() ?? 0
+        return profile.monitors
+            .sorted { $0.frameX < $1.frameX }
+            .enumerated()
+            .map { (idx, monitor) in
+                let frame = CGRect(x: monitor.frameX - minX,
+                                   y: 0, // vertical stacking not represented yet
+                                   width: monitor.totalWidth,
+                                   height: monitor.totalHeight)
+                let tiles = monitor.tiles.map { tile in
+                    CGRect(x: tile.startX - monitor.frameX,
+                           y: tile.startY, // treat menu bar offset as negligible here
+                           width: max(1, tile.endX - tile.startX),
+                           height: max(1, tile.endY - tile.startY))
+                }
+                return MonitorVisual(monitorIndex: idx, frame: frame, tiles: tiles)
+            }
+    }
+
+    private var bounding: CGRect {
+        guard !visuals.isEmpty else { return .zero }
+        let maxX = visuals.map { $0.frame.maxX }.max() ?? 1
+        let maxY = visuals.map { $0.frame.maxY }.max() ?? 1
+        return CGRect(x: 0, y: 0, width: maxX, height: maxY)
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            let size = geo.size
+            let bw = max(1, bounding.width)
+            let bh = max(1, bounding.height)
+            let scale = min(size.width / bw, size.height / bh)
+            let monitorGap: CGFloat = 4 * scale // gap inside preview between monitors visually
+
+            ZStack {
+                if visuals.isEmpty || visuals.allSatisfy({ $0.tiles.isEmpty }) {
+                    RoundedRectangle(cornerRadius: 4)
+                        .stroke(Color.secondary.opacity(0.35), style: StrokeStyle(lineWidth: 1, dash: [4,3]))
+                        .overlay(
+                            Text("No Tiles")
+                                .font(.system(size: 8, weight: .regular, design: .monospaced))
+                                .foregroundColor(.secondary.opacity(0.6))
+                        )
+                } else {
+                    ForEach(visuals) { mv in
+                        // Monitor rect (no vertical flip now)
+                        let monitorRect = CGRect(x: mv.frame.minX * scale,
+                                                 y: mv.frame.minY * scale,
+                                                 width: mv.frame.width * scale,
+                                                 height: mv.frame.height * scale)
+
+                        // Monitor background & border
+                        let insetRect = monitorRect.insetBy(dx: monitorGap/4, dy: monitorGap/4)
+                        Path { $0.addRect(insetRect) }
+                            .fill(Color.secondary.opacity(0.08))
+                        Path { $0.addRect(insetRect) }
+                            .stroke(Color.secondary.opacity(0.45), lineWidth: 1)
+                            .overlay(
+                                Text("\(mv.monitorIndex + 1)")
+                                    .font(.system(size: 7, weight: .bold, design: .monospaced))
+                                    .foregroundColor(.secondary.opacity(0.75))
+                                    .padding(2)
+                                    .background(Color.secondary.opacity(0.15))
+                                    .clipShape(RoundedRectangle(cornerRadius: 2))
+                                    .position(x: insetRect.minX + 10, y: insetRect.minY + 8)
+                            )
+
+                        // Tiles (no numbering)
+                        ForEach(Array(mv.tiles.enumerated()), id: \.offset) { _, tile in
+                            let tileRect = CGRect(
+                                x: tile.minX * scale + insetRect.minX,
+                                y: tile.minY * scale + insetRect.minY,
+                                width: max(1, tile.width * scale - monitorGap/4),
+                                height: max(1, tile.height * scale - monitorGap/4)
+                            )
+                            Path { $0.addRect(tileRect) }
+                                .fill(Color.accentColor.opacity(0.12))
+                            Path { $0.addRect(tileRect) }
+                                .stroke(Color.accentColor.opacity(0.85), lineWidth: 0.8)
+                        }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Tile layout preview"))
+    }
+}

@@ -81,58 +81,68 @@ private struct ProfileManagerRow: View {
 
     var body: some View {
         let isSelectable = profile.monitors.allSatisfy { $0.isConnected }
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 8) {
-                Image(systemName: profile.isActive ? "circle.fill" : "circle")
-                    .foregroundColor(profile.isActive ? .accentColor : Theme.textColor(for: colorScheme))
-                    .frame(width: 22)
-                    .onTapGesture { if isSelectable { controller.setActiveProfile(profile) } }
+        HStack(alignment: .center, spacing: 12) {
+            // Dedicated preview column
+            MiniProfileTilesView(profileId: profile.id)
+                .frame(width: 90, height: 70)
+                .padding(6)
+                .background(
+                    RoundedRectangle(cornerRadius: 6)
+                        .fill(Color.secondary.opacity(0.05))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6)
+                        .stroke(Color.secondary.opacity(0.15), lineWidth: 1)
+                )
 
-                if isEditing {
-                    EditableProfileNameView(text: $editingName) {
-                        submitProfileName()
-                    }
-                    .frame(height: 22)
-                    .onAppear { focusSoon() }
-                } else {
-                    Text(profile.name)
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundColor(isSelectable ? .primary : .secondary)
-                        .onTapGesture(count: 2) { beginEditing() }
-                        .onTapGesture { if isSelectable { controller.setActiveProfile(profile) } }
-                }
-
-                Spacer()
-
+            VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
-                    // Open profile editor window (layout editor)
-                    Button(action: openProfileEditor) {
-                        Image(systemName: "slider.horizontal.3")
+                    Image(systemName: profile.isActive ? "circle.fill" : "circle")
+                        .foregroundColor(profile.isActive ? .accentColor : Theme.textColor(for: colorScheme))
+                        .frame(width: 20)
+                        .onTapGesture { if isSelectable { controller.setActiveProfile(profile) } }
+
+                    if isEditing {
+                        EditableProfileNameView(text: $editingName) { submitProfileName() }
+                            .frame(height: 22)
+                            .onAppear { focusSoon() }
+                    } else {
+                        Text(profile.name)
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundColor(isSelectable ? .primary : .secondary)
+                            .onTapGesture(count: 2) { beginEditing() }
+                            .onTapGesture { if isSelectable { controller.setActiveProfile(profile) } }
                     }
-                    .buttonStyle(.plain)
-                    .help("Open Profile Editor")
 
-                    deleteButton
+                    Spacer(minLength: 8)
+
+                    HStack(spacing: 8) {
+                        Button(action: openProfileEditor) { Image(systemName: "slider.horizontal.3") }
+                            .buttonStyle(.plain)
+                            .help("Open Profile Editor")
+                        deleteButton
+                    }
                 }
-            }
-            .frame(height: 24)
 
-            if !profile.monitors.isEmpty {
-                VStack(alignment: .leading, spacing: 2) {
-                    ForEach(Array(profile.monitors.enumerated()), id: \.element.device) { index, monitor in
-                        HStack(spacing: 4) {
-                            Text("\(index + 1): \(monitor.device)")
-                            Circle()
-                                .fill(monitor.isConnected ? Color.green : Color.red)
-                                .frame(width: 4, height: 4)
+                // Monitor list with clearer separation
+                if !profile.monitors.isEmpty {
+                    VStack(alignment: .leading, spacing: 2) {
+                        ForEach(Array(profile.monitors.enumerated()), id: \.element.device) { index, monitor in
+                            HStack(spacing: 6) {
+                                Text("Monitor \(index + 1):")
+                                    .fontWeight(.medium)
+                                Text(monitor.device)
+                                Circle()
+                                    .fill(monitor.isConnected ? Color.green : Color.red)
+                                    .frame(width: 5, height: 5)
+                            }
+                            .font(.system(size: 10))
+                            .foregroundColor(.secondary)
                         }
-                        .font(.system(size: 11))
-                        .foregroundColor(.secondary)
                     }
                 }
-                .padding(.leading, 28)
-                .padding(.top, -4)
             }
+            .frame(maxHeight: .infinity, alignment: .center)
         }
         .padding(.vertical, 8)
         .padding(.horizontal, 10)
