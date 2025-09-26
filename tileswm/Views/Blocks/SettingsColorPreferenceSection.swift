@@ -60,28 +60,20 @@ struct SettingsColorPreferenceSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .center) {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
                     Text("🟢Color Preference")
                         .font(.headline)
                     Spacer()
-                    Picker("🟢Color Preference", selection: $selectedPreference) {
-                        ForEach(AccentColorPreference.allCases) { pref in
-                            HStack(spacing: 6) {
-                                Circle()
-                                    .fill(pref == .system ? Color(NSColor.controlAccentColor) : pref.color)
-                                    .frame(width: 10, height: 10)
-                                Text(pref.description)
-                            }
-                            .tag(pref)
-                        }
+                    selectBox(
+                        title: "🟢Color Preference",
+                        items: AccentColorPreference.allCases,
+                        selectedItem: selectedPreference
+                    ) { newPref in
+                        selectedPreference = newPref
+                        commitPreference(newPref)
                     }
-                    .labelsHidden()
-                    .modifier(SelectBoxStyle())
-                    .frame(maxWidth: 240)
+                    .frame(width: 250)
                     .disabled(activeProfile == nil)
-                    .onChange(of: selectedPreference) { _, newValue in
-                        commitPreference(newValue)
-                    }
                 }
                 Text("🟢Choose a custom accent color for this profile. 'System' follows macOS settings.")
                     .font(.footnote)

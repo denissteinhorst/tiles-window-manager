@@ -175,6 +175,14 @@ class WindowManager {
                 }
             }
             .store(in: &cancellables)
+
+        // React to accent color changes so overlay highlight updates instantly
+        ColorStore.shared.$accentNSColor
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.updateOverlayWindowAppearance()
+            }
+            .store(in: &cancellables)
     }
 
     deinit {
@@ -506,8 +514,9 @@ class WindowManager {
                     let slider = min(max(profile.tileOverlayOpacity, 0.0), 1.0)
                     let backgroundAlpha = 0.075 + (1.0 - 0.075) * slider
                     let strokeAlphaHighlighted = 0.10 + (1.0 - 0.10) * slider
-                    layer.backgroundColor = NSColor.controlAccentColor.withAlphaComponent(backgroundAlpha).cgColor
-                    layer.borderColor = NSColor.controlAccentColor.withAlphaComponent(strokeAlphaHighlighted).cgColor
+                    let accent = ColorStore.shared.accentNSColor
+                    layer.backgroundColor = accent.withAlphaComponent(backgroundAlpha).cgColor
+                    layer.borderColor = accent.withAlphaComponent(strokeAlphaHighlighted).cgColor
                 }
             }
 
@@ -1054,9 +1063,10 @@ class WindowManager {
         let normalized = (raw - 0.05) / (1.0 - 0.05)
         let backgroundAlpha = 0.075 + (1.0 - 0.075) * normalized
         let strokeAlphaHighlighted = 0.10 + (1.0 - 0.10) * normalized
-        highlightView.layer?.backgroundColor = NSColor.controlAccentColor.withAlphaComponent(backgroundAlpha).cgColor
+    let accent = ColorStore.shared.accentNSColor
+    highlightView.layer?.backgroundColor = accent.withAlphaComponent(backgroundAlpha).cgColor
         highlightView.layer?.borderWidth = 2
-        highlightView.layer?.borderColor = NSColor.controlAccentColor.withAlphaComponent(strokeAlphaHighlighted).cgColor
+    highlightView.layer?.borderColor = accent.withAlphaComponent(strokeAlphaHighlighted).cgColor
         highlightView.autoresizingMask = [.width, .height]
 
         window.contentView = highlightView
@@ -1070,8 +1080,9 @@ class WindowManager {
         let normalized = (raw - 0.05) / (1.0 - 0.05)
         let backgroundAlpha = 0.075 + (1.0 - 0.075) * normalized
         let strokeAlphaHighlighted = 0.10 + (1.0 - 0.10) * normalized
-        layer.backgroundColor = NSColor.controlAccentColor.withAlphaComponent(backgroundAlpha).cgColor
-        layer.borderColor = NSColor.controlAccentColor.withAlphaComponent(strokeAlphaHighlighted).cgColor
+    let accent = ColorStore.shared.accentNSColor
+    layer.backgroundColor = accent.withAlphaComponent(backgroundAlpha).cgColor
+    layer.borderColor = accent.withAlphaComponent(strokeAlphaHighlighted).cgColor
     }
 
     // Showing the available tiles from the ProfileEditorView as a transparent overlay
