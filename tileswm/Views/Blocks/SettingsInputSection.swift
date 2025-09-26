@@ -106,7 +106,6 @@ struct SettingsInputSection: View {
         .padding(16)
         .hairlineBorder()
         .padding(.horizontal, 16)
-        .padding(.top, 16)
         .onChange(of: globalStore.global) { _, newGlobalState in
             selectedUtilityKey = newGlobalState.utilityKey
             isEventTapActive = newGlobalState.isUtilityKeyPressed

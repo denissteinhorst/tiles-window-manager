@@ -146,10 +146,11 @@ struct SettingsView: View {
         case .general:
             ScrollView {
                 VStack(spacing: 16) {
-                    SettingsInputSection(globalStore: globalStore)
-                    SettingsProfileManagerShortcutSection(globalStore: globalStore)
+                    // Ordered: Language, Input Settings, Color Preferences, Profile Manager Shortcut, Advanced Debugging Mode
                     SettingsLanguageSection()
+                    SettingsInputSection(globalStore: globalStore)
                     SettingsColorPreferenceSection(profileController: profileController)
+                    SettingsProfileManagerShortcutSection(globalStore: globalStore)
                     SettingsDebugSection(globalStore: globalStore)
 
                     HStack {
@@ -171,6 +172,7 @@ struct SettingsView: View {
                     .padding(.top, 8)
                     .padding(.bottom, 16)
                 }
+                .padding(.top, 16)
             }
         case .backup:
             BackupView(profileController: profileController)
