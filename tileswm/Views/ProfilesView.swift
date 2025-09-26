@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct ProfilesView: View {
     @ObservedObject var controller: ProfileListViewController
@@ -9,6 +10,9 @@ struct ProfilesView: View {
     @State private var isAddInProgress = false
     @State private var addFillProgress: CGFloat = 0
     @State private var addTimer: Timer?
+    // Drag reorder state
+    @State private var dragItem: Profile? = nil
+    @State private var dragOverId: UUID? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -63,13 +67,27 @@ struct ProfilesView: View {
                 ScrollViewReader { proxy in
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 10) {
-                            ForEach(profileStore.profiles) { profile in
+                            let ordered = profileStore.profiles.sorted { $0.order < $1.order }
+                            ForEach(ordered) { profile in
                                 ProfileManagerRow(
                                     profile: profile,
                                     controller: controller,
-                                    autoEdit: profile.id == controller.newProfileId
+                                    autoEdit: profile.id == controller.newProfileId,
+                                    dragItem: $dragItem,
+                                    dragOverId: $dragOverId
                                 )
                                 .id(profile.id)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 8)
+                                        .stroke(ColorStore.shared.accentColor.opacity(dragOverId == profile.id ? 0.55 : 0), lineWidth: 1)
+                                )
+                                .onDrop(of: [UTType.text], delegate: ProfileReorderDropDelegate(
+                                    target: profile,
+                                    profiles: ordered,
+                                    controller: controller,
+                                    dragItem: $dragItem,
+                                    dragOverId: $dragOverId
+                                ))
                             }
                         }
                         .padding(.vertical, 4)
@@ -173,6 +191,8 @@ struct ProfilesView: View {
 private struct ProfileManagerRow: View {
     let profile: Profile
     @ObservedObject var controller: ProfileListViewController
+    @Binding var dragItem: Profile?
+    @Binding var dragOverId: UUID?
     @Environment(\.colorScheme) private var colorScheme
     @State private var isEditing: Bool
     @State private var editingName: String
@@ -181,11 +201,15 @@ private struct ProfileManagerRow: View {
     @State private var deleteTimer: Timer?
     @State private var isCommandKeyPressed = false
     let autoEdit: Bool
+    @State private var isHandleHover = false
+    @State private var isHandleDragging = false
 
-    init(profile: Profile, controller: ProfileListViewController, autoEdit: Bool) {
+    init(profile: Profile, controller: ProfileListViewController, autoEdit: Bool, dragItem: Binding<Profile?>, dragOverId: Binding<UUID?>) {
         self.profile = profile
         self.controller = controller
         self.autoEdit = autoEdit
+        _dragItem = dragItem
+        _dragOverId = dragOverId
         _editingName = State(initialValue: profile.name)
         _isEditing = State(initialValue: autoEdit)
     }
@@ -193,6 +217,39 @@ private struct ProfileManagerRow: View {
     var body: some View {
         let isSelectable = profile.monitors.allSatisfy { $0.isConnected }
         HStack(alignment: .center, spacing: 12) {
+            // Drag handle (burger icon) with proper macOS hand cursor behavior
+            Image(systemName: "line.3.horizontal")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundColor(.secondary)
+                .frame(width: 16, height: 16)
+                .padding(.leading, 2)
+                .contentShape(Rectangle())
+                .help("Drag to reorder profiles")
+                .onHover { inside in
+                    isHandleHover = inside
+                    updateCursor()
+                }
+                .gesture(DragGesture(minimumDistance: 0)
+                    .onChanged { _ in
+                        if !isHandleDragging {
+                            isHandleDragging = true
+                            updateCursor()
+                        }
+                    }
+                    .onEnded { _ in
+                        isHandleDragging = false
+                        updateCursor()
+                    }
+                )
+                .onDrag {
+                    // Start SwiftUI drag & drop (used by DropDelegate for reordering)
+                    dragItem = profile
+                    isHandleDragging = true
+                    updateCursor()
+                    return NSItemProvider(object: profile.name as NSString)
+                }
+                .onDisappear { resetCursor() }
+
             // Dedicated preview column
             MiniProfileTilesView(profileId: profile.id)
                 .frame(width: 90, height: 70)
@@ -266,6 +323,11 @@ private struct ProfileManagerRow: View {
                 )
         )
         .opacity(isSelectable ? 1 : 0.45)
+        .onDrag {
+            // Fallback drag start if user grabs elsewhere in the row while intending to reorder
+            dragItem = profile
+            return NSItemProvider(object: profile.name as NSString)
+        }
         .onTapGesture { if isSelectable { controller.setActiveProfile(profile) } }
         .onAppear {
             addFlagMonitor()
@@ -273,6 +335,10 @@ private struct ProfileManagerRow: View {
         }
         .onReceive(controller.$shouldFinalizeEdits) { finalize in
             if finalize && isEditing { submitProfileName() }
+        }
+        .onDisappear {
+            if dragOverId == profile.id { dragOverId = nil }
+            resetCursor()
         }
     }
 
@@ -373,4 +439,50 @@ private struct ProfileManagerRow: View {
             attemptDeferredFocus(triesRemaining: triesRemaining - 1)
         }
     }
+
+    // MARK: - Cursor Handling
+    private func updateCursor() {
+        // Use open hand on hover, closed hand while dragging, arrow otherwise.
+        if isHandleDragging {
+            NSCursor.closedHand.set()
+        } else if isHandleHover {
+            NSCursor.openHand.set()
+        } else {
+            NSCursor.arrow.set()
+        }
+    }
+
+    private func resetCursor() {
+        isHandleHover = false
+        isHandleDragging = false
+        NSCursor.arrow.set()
+    }
+}
+
+// MARK: - Reorder Drop Delegate
+private struct ProfileReorderDropDelegate: DropDelegate {
+    let target: Profile
+    let profiles: [Profile]
+    let controller: ProfileListViewController
+    @Binding var dragItem: Profile?
+    @Binding var dragOverId: UUID?
+
+    func dropEntered(info: DropInfo) {
+        guard let dragging = dragItem, dragging.id != target.id else { return }
+        // Only update highlight; actual reordering happens on performDrop to avoid jitter.
+        dragOverId = target.id
+    }
+
+    func performDrop(info: DropInfo) -> Bool {
+        defer { dragItem = nil; dragOverId = nil }
+        guard let dragging = dragItem, dragging.id != target.id else { return true }
+        // Use latest ordered list from controller to compute accurate indices
+        let ordered = controller.profiles.sorted { $0.order < $1.order }
+        guard let fromIndex = ordered.firstIndex(where: { $0.id == dragging.id }),
+              let toIndex = ordered.firstIndex(where: { $0.id == target.id }) else { return true }
+        controller.moveProfile(fromOffsets: IndexSet(integer: fromIndex), toOffset: toIndex > fromIndex ? toIndex + 1 : toIndex)
+        return true
+    }
+    func dropExited(info: DropInfo) { if dragOverId == target.id { dragOverId = nil } }
+    func validateDrop(info: DropInfo) -> Bool { true }
 }

@@ -6,7 +6,7 @@ import Combine
 final class ProfileListViewController: ObservableObject {
     static let shared = ProfileListViewController()
     private let store = ProfileStore.shared
-    private let maxProfiles = 8  // Add this constant
+    private let maxProfiles = 8  // maximum number of profiles user can create
     private var monitorCheckTimer: Timer?
     private var lastKnownMonitorState: Set<String> = []
     private var cancellables = Set<AnyCancellable>()
@@ -17,13 +17,13 @@ final class ProfileListViewController: ObservableObject {
     @Published private(set) var newProfileId: UUID?
 
     private init() {
-        profiles = store.profiles
+    profiles = store.profiles.sorted { $0.order < $1.order }
 
         // Observe store changes
         store.$profiles
             .receive(on: DispatchQueue.main)
             .sink { [weak self] updatedProfiles in
-                self?.profiles = updatedProfiles
+                self?.profiles = updatedProfiles.sorted { $0.order < $1.order }
                 self?.objectWillChange.send()
             }
             .store(in: &cancellables)
@@ -65,7 +65,7 @@ final class ProfileListViewController: ObservableObject {
 
         let isFirstProfile = store.profiles.isEmpty
         let newProfile = Profile(
-            name: "Start typing...",
+            name: "🟢Start typing...",
             monitors: getConnectedScreens(),
             isActive: isFirstProfile
         )
@@ -73,7 +73,7 @@ final class ProfileListViewController: ObservableObject {
         if store.createProfile(newProfile) {
             newProfileId = newProfile.id // Set the ID of the newly created profile
             objectWillChange.send()
-            profiles = store.profiles  // Refresh profiles list from store
+            profiles = store.profiles.sorted { $0.order < $1.order }  // Refresh profiles list from store
 
             if isFirstProfile {
                 setActiveProfile(newProfile)
@@ -84,6 +84,11 @@ final class ProfileListViewController: ObservableObject {
                 self?.newProfileId = nil
             }
         }
+    }
+
+    // MARK: - Reordering
+    func moveProfile(fromOffsets: IndexSet, toOffset: Int) {
+        store.moveProfile(fromOffsets: fromOffsets, toOffset: toOffset)
     }
 
     func deleteProfile(_ profile: Profile) {

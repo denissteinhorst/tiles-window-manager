@@ -35,8 +35,16 @@ class ProfileStore: ObservableObject {
 
             // Update monitor frames for all profiles
             loadedProfiles = loadedProfiles.map { updateMonitorFrames($0) }
-            profiles = loadedProfiles
+            // Normalize order (assign incremental if missing / duplicates)
+            let sortedByExisting = loadedProfiles.sorted { ($0.order, $0.name) < ($1.order, $1.name) }
+            profiles = sortedByExisting.enumerated().map { idx, p in
+                var cp = p
+                cp.order = idx
+                return cp
+            }
             activeProfile = profiles.first { $0.isActive }
+            // Persist normalized ordering if it changed from source
+            try? saveProfiles()
         } catch {
             NSLog("Failed to read profiles: \(error)")
             // Start with empty profiles list instead of showing error
@@ -61,7 +69,9 @@ class ProfileStore: ObservableObject {
     /// Returns: Boolean indicating success
     @discardableResult
     func createProfile(_ profile: Profile) -> Bool {
-        profiles.append(profile)
+        var newProfile = profile
+        newProfile.order = (profiles.map { $0.order }.max() ?? -1) + 1
+        profiles.append(newProfile)
 
         do {
             let encodedData = try JSONEncoder().encode(profiles)
@@ -108,6 +118,10 @@ class ProfileStore: ObservableObject {
         do {
             if profiles.contains(where: { $0.id == profile.id }) {
                 profiles.removeAll { $0.id == profile.id }
+                // Re-normalize order
+                profiles = profiles.enumerated().map { idx, p in
+                    var cp = p; cp.order = idx; return cp
+                }
                 try saveProfiles()
             } else {
                 throw NSError(
@@ -161,6 +175,17 @@ class ProfileStore: ObservableObject {
             activeProfile = nil
         }
         do { try saveProfiles() } catch { NSLog("Failed to persist active profile change: \(error)") }
+        objectWillChange.send()
+    }
+
+    // MARK: - Reordering
+    /// Reorder profiles by moving the profile with id fromIndex to toIndex (in visual order).
+    func moveProfile(fromOffsets: IndexSet, toOffset: Int) {
+        var ordered = profiles.sorted { $0.order < $1.order }
+        ordered.move(fromOffsets: fromOffsets, toOffset: toOffset)
+        ordered = ordered.enumerated().map { idx, p in var cp = p; cp.order = idx; return cp }
+        profiles = ordered
+        do { try saveProfiles() } catch { NSLog("Failed to save reordered profiles: \(error)") }
         objectWillChange.send()
     }
 }

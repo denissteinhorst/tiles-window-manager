@@ -41,12 +41,14 @@ class WindowFactory {
 
 extension NSWindow {
     func configureAsTitlelessWindow(title: String) {
+        // Revert to standard macOS window appearance & behavior for reliable dragging.
         self.title = title
-        self.titleVisibility = .hidden
-        self.titlebarAppearsTransparent = true
-        self.standardWindowButton(.miniaturizeButton)?.isHidden = true
-        self.standardWindowButton(.zoomButton)?.isHidden = true
-        self.isMovableByWindowBackground = true
+        self.titleVisibility = .visible
+        self.titlebarAppearsTransparent = false
+        self.standardWindowButton(.miniaturizeButton)?.isHidden = false
+        self.standardWindowButton(.zoomButton)?.isHidden = false
+        // Only draggable via the standard title bar now.
+        self.isMovableByWindowBackground = false
     }
 }
 

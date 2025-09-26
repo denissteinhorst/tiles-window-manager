@@ -5,6 +5,8 @@ struct Profile: Identifiable, Codable, Equatable {
     var name: String
     var monitors: [Monitor]
     var isActive: Bool
+    // Order / position in list (lower first). Added for manual reordering support.
+    var order: Int
     // New preferences (per profile)
     var accentColorPreference: AccentColorPreference
     /// Opacity for editor overlay background (0-1). Only applied in overlay mode.
@@ -16,6 +18,7 @@ struct Profile: Identifiable, Codable, Equatable {
          name: String,
          monitors: [Monitor] = [],
          isActive: Bool = false,
+         order: Int = 0,
          accentColorPreference: AccentColorPreference = .system,
          overlayOpacity: Double = 0.25,
          tileOverlayOpacity: Double = 0.18) {
@@ -23,6 +26,7 @@ struct Profile: Identifiable, Codable, Equatable {
         self.name = name
         self.monitors = monitors
         self.isActive = isActive
+        self.order = order
         self.accentColorPreference = accentColorPreference
         self.overlayOpacity = overlayOpacity
         self.tileOverlayOpacity = tileOverlayOpacity
@@ -30,7 +34,7 @@ struct Profile: Identifiable, Codable, Equatable {
 
     // MARK: - Codable (custom to remain backward compatible with existing stored profiles)
     enum CodingKeys: String, CodingKey {
-        case id, name, monitors, isActive, accentColorPreference, overlayOpacity, tileOverlayOpacity
+        case id, name, monitors, isActive, order, accentColorPreference, overlayOpacity, tileOverlayOpacity
     }
 
     init(from decoder: Decoder) throws {
@@ -39,6 +43,7 @@ struct Profile: Identifiable, Codable, Equatable {
         self.name = try container.decode(String.self, forKey: .name)
         self.monitors = try container.decodeIfPresent([Monitor].self, forKey: .monitors) ?? []
         self.isActive = try container.decodeIfPresent(Bool.self, forKey: .isActive) ?? false
+        self.order = try container.decodeIfPresent(Int.self, forKey: .order) ?? 0 // will be normalized after load
         self.accentColorPreference = try container.decodeIfPresent(AccentColorPreference.self, forKey: .accentColorPreference) ?? .system
         self.overlayOpacity = try container.decodeIfPresent(Double.self, forKey: .overlayOpacity) ?? 0.25
         self.tileOverlayOpacity = try container.decodeIfPresent(Double.self, forKey: .tileOverlayOpacity) ?? 0.18
@@ -50,6 +55,7 @@ struct Profile: Identifiable, Codable, Equatable {
         try container.encode(name, forKey: .name)
         try container.encode(monitors, forKey: .monitors)
         try container.encode(isActive, forKey: .isActive)
+        try container.encode(order, forKey: .order)
         try container.encode(accentColorPreference, forKey: .accentColorPreference)
         try container.encode(overlayOpacity, forKey: .overlayOpacity)
         try container.encode(tileOverlayOpacity, forKey: .tileOverlayOpacity)

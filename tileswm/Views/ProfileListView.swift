@@ -1,36 +1,87 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct ProfileListView: View {
     @StateObject private var profileController = ProfileListViewController.shared
     @ObservedObject private var profileStore = ProfileStore.shared
     @State private var lastCreatedProfileId: UUID?
+    @State private var dragOverProfileId: UUID? = nil
+    @State private var dragItem: Profile? = nil
+    @State private var isDragging: Bool = false
 
     var body: some View {
-        VStack {
-            if profileStore.profiles.isEmpty {
-                EmptyStateView()
-            } else {
-                // Sort profiles: fully connected profiles first, then those with a disconnected monitor.
-                let sortedProfiles = profileStore.profiles.sorted { lhs, rhs in
-                    let aSelectable = lhs.monitors.allSatisfy { $0.isConnected }
-                    let bSelectable = rhs.monitors.allSatisfy { $0.isConnected }
-                    return (aSelectable == bSelectable) ? lhs.name < rhs.name : (aSelectable && !bSelectable)
-                }
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(spacing: 0) {
+                    if profileStore.profiles.isEmpty {
+                        EmptyStateView()
+                    } else {
+                        // Use persisted ordering (already sorted by controller/store)
+                        let orderedProfiles = profileStore.profiles.sorted { $0.order < $1.order }
 
-                ForEach(Array(sortedProfiles.enumerated()), id: \.element.id) { index, profile in
-                    VStack(spacing: 0) {
-                        ProfileRowView(
-                            profile: profile,
-                            onEdit: { _ in },
-                            onDelete: profileController.deleteProfile,
-                            controller: profileController,
-                            autoEdit: profile.id == profileController.newProfileId
-                        )
-                        if index < sortedProfiles.count - 1 {
-                            Divider()
-                                .padding(.top, -4)
-                                .padding(.bottom, 4)
+                        ForEach(Array(orderedProfiles.enumerated()), id: \.element.id) { index, profile in
+                            VStack(spacing: 0) {
+                                // Animated placeholder gap BEFORE the target row when hovering a drop position
+                                if dragOverProfileId == profile.id && dragItem != nil && dragItem?.id != profile.id {
+                                    DragPlaceholder()
+                                        .transition(.asymmetric(insertion: .opacity.combined(with: .scale), removal: .opacity))
+                                }
+
+                                ProfileRowView(
+                                    profile: profile,
+                                    onEdit: { _ in },
+                                    onDelete: profileController.deleteProfile,
+                                    controller: profileController,
+                                    autoEdit: profile.id == profileController.newProfileId,
+                                    dragItem: $dragItem,
+                                    isDragging: $isDragging
+                                )
+                                .id(profile.id)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 2)
+                                        .stroke(Color.accentColor.opacity(dragOverProfileId == profile.id ? 0.6 : 0), lineWidth: 1)
+                                )
+                                .opacity(dragItem?.id == profile.id && isDragging ? 0.55 : 1)
+                                .scaleEffect(dragItem?.id == profile.id && isDragging ? 0.985 : 1)
+                                .animation(.spring(response: 0.28, dampingFraction: 0.85), value: dragItem?.id == profile.id && isDragging)
+                                .onDrop(of: [UTType.text], delegate: ProfileDropDelegate(
+                                    target: profile,
+                                    current: $dragItem,
+                                    profiles: orderedProfiles,
+                                    controller: profileController,
+                                    dragOverProfileId: $dragOverProfileId,
+                                    autoScroll: { targetId in
+                                        guard let idx = orderedProfiles.firstIndex(where: { $0.id == targetId }) else { return }
+                                        // Basic auto-scroll heuristic near top/bottom of list
+                                        if idx < 2 {
+                                            withAnimation { proxy.scrollTo(targetId, anchor: .top) }
+                                        } else if idx > orderedProfiles.count - 3 {
+                                            withAnimation { proxy.scrollTo(targetId, anchor: .bottom) }
+                                        }
+                                    }
+                                ))
+
+                                if index < orderedProfiles.count - 1 {
+                                    Divider()
+                                        .padding(.top, -4)
+                                        .padding(.bottom, 4)
+                                }
+                            }
                         }
+                    }
+                }
+                .animation(.spring(response: 0.32, dampingFraction: 0.86), value: dragOverProfileId)
+                .padding(.vertical, 4)
+            }
+            .onChange(of: dragOverProfileId) { _, newValue in
+                // Additional reactive auto-scroll if the placeholder appears close to boundaries
+                guard let newValue = newValue else { return }
+                let orderedProfiles = profileStore.profiles.sorted { $0.order < $1.order }
+                if let idx = orderedProfiles.firstIndex(where: { $0.id == newValue }) {
+                    if idx < 1 {
+                        withAnimation { proxy.scrollTo(newValue, anchor: .top) }
+                    } else if idx > orderedProfiles.count - 2 {
+                        withAnimation { proxy.scrollTo(newValue, anchor: .bottom) }
                     }
                 }
             }
@@ -49,6 +100,8 @@ struct ProfileRowView: View {
     let onDelete: (Profile) -> Void
 
     @ObservedObject var controller: ProfileListViewController
+    @Binding var dragItem: Profile?
+    @Binding var isDragging: Bool
     @Environment(\.colorScheme) private var colorScheme
     @State private var isDeletionActive = false
     @State private var fillProgress: CGFloat = 0
@@ -58,7 +111,7 @@ struct ProfileRowView: View {
     @State private var editingName: String
     let autoEdit: Bool
 
-    init(profile: Profile, onEdit: @escaping (Profile) -> Void, onDelete: @escaping (Profile) -> Void, controller: ProfileListViewController, autoEdit: Bool = false) {
+    init(profile: Profile, onEdit: @escaping (Profile) -> Void, onDelete: @escaping (Profile) -> Void, controller: ProfileListViewController, autoEdit: Bool = false, dragItem: Binding<Profile?>, isDragging: Binding<Bool>) {
         self.profile = profile
         self.onEdit = onEdit
         self.onDelete = onDelete
@@ -66,6 +119,8 @@ struct ProfileRowView: View {
         self.autoEdit = autoEdit
         self._editingName = State(initialValue: profile.name)
         self._isEditing = State(initialValue: autoEdit)
+        self._dragItem = dragItem
+        self._isDragging = isDragging
     }
 
     var body: some View {
@@ -73,9 +128,13 @@ struct ProfileRowView: View {
         VStack(alignment: .leading, spacing: 4) {
             // Main row with aligned elements
             HStack(spacing: Theme.Padding.horizontal) {
+                // Reorder handle (burger menu icon)
+                // Drag handle with explicit gesture handling - ONLY this should allow dragging
+                DragHandle(profile: profile, dragItem: $dragItem, isDragging: $isDragging)
+
                 Image(systemName: profile.isActive ? "circle.fill" : "circle")
                     .foregroundColor(Theme.textColor(for: colorScheme))
-                    .frame(width: 24, height: 24)
+                    .frame(width: 18, height: 18)
 
                 if isEditing {
                     EditableProfileNameView(text: $editingName) {
@@ -124,9 +183,8 @@ struct ProfileRowView: View {
         .padding(.top, -2)
         .padding(.bottom, 12)
         .contentShape(Rectangle())
-        // Update tap gesture: only select if all monitors are connected.
         .onTapGesture {
-            if isSelectable {
+            if isSelectable && !isDragging {
                 controller.setActiveProfile(profile)
             }
         }
@@ -151,6 +209,9 @@ struct ProfileRowView: View {
             if shouldFinalize && isEditing {
                 submitProfileName()
             }
+        }
+        .onChange(of: dragItem?.id) { _, newValue in
+            if newValue == nil { isDragging = false }
         }
     }
 
@@ -239,6 +300,42 @@ struct ProfileRowView: View {
         updatedProfile.name = editingName
         controller.updateProfile(updatedProfile)
         isEditing = false
+    }
+}
+
+// MARK: - Drop Delegate for profile reordering
+
+private struct ProfileDropDelegate: DropDelegate {
+    let target: Profile
+    @Binding var current: Profile?
+    let profiles: [Profile]
+    let controller: ProfileListViewController
+    @Binding var dragOverProfileId: UUID?
+    var autoScroll: (UUID) -> Void = { _ in }
+
+    func dropEntered(info: DropInfo) {
+        guard let current = current, current.id != target.id else { return }
+        if let fromIndex = profiles.firstIndex(where: { $0.id == current.id }),
+           let toIndex = profiles.firstIndex(where: { $0.id == target.id }) {
+            if profiles[toIndex].id != current.id {
+                controller.moveProfile(fromOffsets: IndexSet(integer: fromIndex), toOffset: toIndex > fromIndex ? toIndex + 1 : toIndex)
+            }
+        }
+        dragOverProfileId = target.id
+        autoScroll(target.id)
+    }
+
+    func validateDrop(info: DropInfo) -> Bool { true }
+
+    func performDrop(info: DropInfo) -> Bool {
+        dragOverProfileId = nil
+        current = nil
+        autoScroll(target.id) // ensure final visibility
+        return true
+    }
+
+    func dropExited(info: DropInfo) {
+        dragOverProfileId = nil
     }
 }
 
@@ -336,5 +433,55 @@ struct EmptyStateView: View {
         .font(.system(size: 13))
         .frame(maxWidth: .infinity, alignment: .leading)
         .menuRowStyle()
+    }
+}
+
+// MARK: - Drag Placeholder Visual
+private struct DragPlaceholder: View {
+    var body: some View {
+        RoundedRectangle(cornerRadius: 4)
+            .strokeBorder(Color.accentColor.opacity(0.45), style: StrokeStyle(lineWidth: 1, dash: [5,4]))
+            .background(
+                Color.accentColor.opacity(0.12)
+                    .cornerRadius(4)
+            )
+            .frame(height: 14)
+            .padding(.horizontal, 4)
+            .padding(.vertical, 4)
+            .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Dedicated Drag Handle
+private struct DragHandle: View {
+    let profile: Profile
+    @Binding var dragItem: Profile?
+    @Binding var isDragging: Bool
+    @State private var isPressed: Bool = false
+
+    var body: some View {
+        Image(systemName: "line.3.horizontal")
+            .foregroundColor(isPressed ? .primary : .secondary)
+            .frame(width: 24, height: 24, alignment: .center)
+            .contentShape(Rectangle())
+            .padding(.leading, 2)
+            .help("Drag to reorder profiles")
+            .scaleEffect(isPressed ? 0.9 : 1.0)
+            .animation(.easeInOut(duration: 0.1), value: isPressed)
+            .highPriorityGesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { _ in
+                        isPressed = true
+                    }
+                    .onEnded { _ in
+                        isPressed = false
+                    }
+            )
+            .onDrag {
+                dragItem = profile
+                isDragging = true
+                isPressed = true
+                return NSItemProvider(object: profile.name as NSString)
+            }
     }
 }
