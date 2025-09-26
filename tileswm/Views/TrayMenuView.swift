@@ -111,7 +111,7 @@ struct ProfileRow: View {
     var body: some View {
         let textColor = colorScheme == .dark ? Color.white : Color.black
         HStack {
-            Text("Profile Name")
+            Text("🟢Profile Name")
                 .frame(maxWidth: .infinity, alignment: .leading)
             HoverableIcon(
                 systemName: "slider.horizontal.3",

@@ -65,8 +65,8 @@ private extension SettingsProfileManagerShortcutSection {
         HStack(spacing: 6) {
             if isRecording {
                 if liveTokens().isEmpty {
-                    Text("Listening…")
-                        .foregroundColor(.orange)
+                    Text("🟢Listening…")
+                        .foregroundColor(colorStore.accentColor)
                         .font(.system(size: 13, weight: .semibold))
                 } else {
                     tokenRow(tokens: liveTokens())
@@ -89,7 +89,7 @@ private extension SettingsProfileManagerShortcutSection {
             }) {
                 Image(systemName: isRecording ? "xmark.circle.fill" : "pencil")
                     .symbolRenderingMode(.hierarchical)
-                    .foregroundColor(isRecording ? .red : .primary.opacity(0.75))
+                    .foregroundColor(isRecording ? .red : colorStore.accentColor)
                     .frame(width: 18, height: 18)
                     .padding(.leading, 2)
                     .padding(.trailing, 2)
@@ -227,7 +227,7 @@ private extension SettingsProfileManagerShortcutSection {
                             RoundedRectangle(cornerRadius: 5)
                                 .stroke(isPlaceholder ? Color.primary.opacity(0.15) : Color.primary.opacity(0.18), lineWidth: 1)
                         )
-                        .foregroundColor(isPlaceholder ? Color.primary.opacity(0.35) : (isRecording ? .orange : .primary))
+                        .foregroundColor(isPlaceholder ? Color.primary.opacity(0.35) : (isRecording ? colorStore.accentColor : .primary))
                 }
             }
         }

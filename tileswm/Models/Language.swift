@@ -9,9 +9,9 @@ enum Language: String, CaseIterable, Identifiable, CustomStringConvertible, Coda
 
     var displayName: String {
         switch self {
-        case .english: return "English"
-        case .german: return "Deutsch"
-        case .spanish: return "Español"
+        case .english: return "🟢English"
+        case .german: return "🟢Deutsch"
+        case .spanish: return "🟢Español"
         }
     }
 

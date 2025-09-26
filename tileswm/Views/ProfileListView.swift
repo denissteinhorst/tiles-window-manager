@@ -326,11 +326,11 @@ struct EmptyStateView: View {
 
     var body: some View {
         HStack {
-            Text("Click the ")
+            Text("🟢Click the ")
                 .foregroundColor(.secondary)
             Image(systemName: "plus")
                 .foregroundColor(.secondary)
-            Text("icon to add a Profile")
+            Text("🟢icon to add a Profile")
                 .foregroundColor(.secondary)
         }
         .font(.system(size: 13))

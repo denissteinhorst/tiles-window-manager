@@ -109,7 +109,7 @@ struct SettingsColorPreferenceSection: View {
                                 leadingIcon: "circle.dotted",
                                 trailingIcon: "circle.inset.filled",
                                 format: "%.2f",
-                                unit: "percent"
+                                unit: "🟢percent"
                             )
                             .frame(width: 250)
                         }
@@ -141,7 +141,7 @@ struct SettingsColorPreferenceSection: View {
                                 leadingIcon: "circle.dotted",
                                 trailingIcon: "circle.inset.filled",
                                 format: "%.2f",
-                                unit: "percent"
+                                unit: "🟢percent"
                             )
                             .frame(width: 250)
                         }
