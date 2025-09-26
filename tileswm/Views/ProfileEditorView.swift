@@ -59,15 +59,16 @@ struct ProfileEditorView: View {
             ZStack {
                 // Background and other elements (move them to the back)
                 ZStack {
-                    if !isOverlayMode {
-                        Color(NSColor.windowBackgroundColor)
-                            .opacity(0.75)
-                            .ignoresSafeArea()
-                    } else {
-                        Color(NSColor.windowBackgroundColor)
-                            .opacity(0.25)
-                            .ignoresSafeArea()
-                    }
+                    // Determine overlay opacity from profile (default 0.25)
+                    let currentOverlayOpacity: Double = {
+                        if isOverlayMode, let profile = windowController.updatedProfile {
+                            return min(max(profile.overlayOpacity, 0.0), 1.0)
+                        }
+                        return isOverlayMode ? 0.25 : 0.75
+                    }()
+                    Color(NSColor.windowBackgroundColor)
+                        .opacity(currentOverlayOpacity)
+                        .ignoresSafeArea()
 
                     Color.clear
                         .contentShape(Rectangle())

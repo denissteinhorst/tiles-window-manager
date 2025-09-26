@@ -486,6 +486,14 @@ class WindowManager {
                 self.overlayWindow = self.createOverlayWindow(rect: overlayRect)
             } else {
                 self.overlayWindow?.setFrame(overlayRect, display: true)
+                // Update opacity mapping on every refresh to avoid stale visual state
+                if let highlightView = self.overlayWindow?.contentView, let layer = highlightView.layer, let profile = self.activeProfile {
+                    let slider = min(max(profile.tileOverlayOpacity, 0.0), 1.0)
+                    let backgroundAlpha = 0.075 + (1.0 - 0.075) * slider
+                    let strokeAlphaHighlighted = 0.10 + (1.0 - 0.10) * slider
+                    layer.backgroundColor = NSColor.controlAccentColor.withAlphaComponent(backgroundAlpha).cgColor
+                    layer.borderColor = NSColor.controlAccentColor.withAlphaComponent(strokeAlphaHighlighted).cgColor
+                }
             }
 
             self.overlayWindow?.orderFront(nil)
@@ -1021,12 +1029,18 @@ class WindowManager {
         window.backgroundColor = .clear
         window.collectionBehavior = [.stationary, .canJoinAllSpaces]
 
-        // Create a simple view with accent color background
+        // Create highlight view whose opacity comes from active profile's highlight slider mapping.
         let highlightView = NSView(frame: NSRect(origin: .zero, size: rect.size))
         highlightView.wantsLayer = true
-        highlightView.layer?.backgroundColor = NSColor.controlAccentColor.withAlphaComponent(0.33).cgColor
+        let profile = self.activeProfile
+        let slider = min(max(profile?.tileOverlayOpacity ?? 1.0, 0.0), 1.0) // 0..1
+        // Mapping (same as TilePreviewView overlay mode):
+        // background base 7.5% -> 100%
+        let backgroundAlpha = 0.075 + (1.0 - 0.075) * slider
+        let strokeAlphaHighlighted = 0.10 + (1.0 - 0.10) * slider
+        highlightView.layer?.backgroundColor = NSColor.controlAccentColor.withAlphaComponent(backgroundAlpha).cgColor
         highlightView.layer?.borderWidth = 2
-        highlightView.layer?.borderColor = NSColor.controlAccentColor.cgColor
+        highlightView.layer?.borderColor = NSColor.controlAccentColor.withAlphaComponent(strokeAlphaHighlighted).cgColor
         highlightView.autoresizingMask = [.width, .height]
 
         window.contentView = highlightView

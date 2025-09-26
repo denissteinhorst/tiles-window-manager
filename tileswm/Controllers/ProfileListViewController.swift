@@ -118,6 +118,9 @@ final class ProfileListViewController: ObservableObject {
             self.activeProfileId = profile.id
             UserDefaults.standard.set(profile.id.uuidString, forKey: "activeProfileId")
             GlobalStore.shared.updateActiveProfile(profile.id.uuidString)
+
+            // Update accent color environment when active profile changes
+            ColorStore.shared.applyActiveProfile(updatedActiveProfile)
         }
     }
 

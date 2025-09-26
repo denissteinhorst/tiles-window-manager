@@ -12,6 +12,7 @@ struct SettingsView: View {
     @ObservedObject var profileController: ProfileListViewController
     @ObservedObject private var globalStore = GlobalStore.shared
     @ObservedObject private var debugStore = DebugStore.shared
+    @ObservedObject private var colorStore = ColorStore.shared
     @State private var showAlert = false
     @State private var alertMessage = ""
     @State private var alertTitle = ""
@@ -125,6 +126,7 @@ struct SettingsView: View {
                     SettingsInputSection(globalStore: globalStore)
                     SettingsProfileManagerShortcutSection(globalStore: globalStore)
                     SettingsLanguageSection()
+                    SettingsColorPreferenceSection(profileController: profileController)
                     SettingsDebugSection(globalStore: globalStore)
 
                     HStack {
@@ -174,7 +176,8 @@ struct SettingsView: View {
 
                 tabContent
             }
-            .frame(minWidth: 800, minHeight: 700)
+            .frame(minWidth: 800, minHeight: 950)
+            .accentColor(colorStore.accentColor)
             .alert(alertTitle, isPresented: $showAlert) {
                 Button("OK", role: .cancel) { }
             } message: {

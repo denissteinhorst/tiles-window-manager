@@ -3,6 +3,9 @@ import SwiftUI
 class ColorStore: ObservableObject {
     static let shared = ColorStore()
 
+    // Published accent color derived from active profile preference
+    @Published var accentColor: Color = Color.accentColor
+
     private var sourceColors: [String: Color] = [:]
     private var groupColors: [String: Color] = [:]
 
@@ -46,4 +49,25 @@ class ColorStore: ObservableObject {
         groupColors[group] = newColor
         return newColor
     }
+
+    // MARK: - Accent Color Management
+    func updateAccentColor(for preference: AccentColorPreference) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+            switch preference {
+            case .system:
+                self.accentColor = NSColor.controlAccentColor.toColor()
+            default:
+                self.accentColor = preference.color
+            }
+        }
+    }
+
+    func applyActiveProfile(_ profile: Profile?) {
+        updateAccentColor(for: profile?.accentColorPreference ?? .system)
+    }
+}
+
+private extension NSColor {
+    func toColor() -> Color { Color(self) }
 }

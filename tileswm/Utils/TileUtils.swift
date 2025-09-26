@@ -298,7 +298,7 @@ class TileUtils {
         return success ? updatedProfile : nil
     }
 
-    static func generateTileView(tile: Tile, monitor: Monitor, menuBarHeight: CGFloat, isOverlayMode: Bool = false, highlightedTileId: UUID? = nil, onPositionChanged: @escaping (CGPoint, CGPoint) -> Void, onDelete: @escaping () -> Void) -> TilePreviewView {
+    static func generateTileView(tile: Tile, monitor: Monitor, menuBarHeight: CGFloat, isOverlayMode: Bool = false, tileOverlayOpacity: Double? = nil, highlightedTileId: UUID? = nil, onPositionChanged: @escaping (CGPoint, CGPoint) -> Void, onDelete: @escaping () -> Void) -> TilePreviewView {
         let viewStart = absoluteToViewCoordinates(
             absolutePoint: CGPoint(x: tile.startX, y: tile.startY),
             monitor: monitor,
@@ -322,7 +322,8 @@ class TileUtils {
             menuBarHeight: menuBarHeight,
             allTiles: monitor.tiles,
             onPositionChanged: onPositionChanged,
-            onDelete: onDelete
+            onDelete: onDelete,
+            tileFillOpacity: tileOverlayOpacity
         )
     }
 
@@ -337,6 +338,7 @@ class TileUtils {
                         monitor: monitor,
                         menuBarHeight: menuBarHeight,
                         isOverlayMode: isOverlayMode,
+                        tileOverlayOpacity: profile.tileOverlayOpacity,
                         highlightedTileId: highlightedTileId,
                         onPositionChanged: { newStart, newEnd in
                             onTileUpdate(tile, newStart, newEnd)

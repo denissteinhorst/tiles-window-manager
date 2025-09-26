@@ -33,6 +33,9 @@ struct TilePreviewView: View {
     @State private var isPerformingGesture: Bool = false
     @State private var isInDrawingOperation: Bool = false
 
+    // External (injected) fill opacity for overlay mode tile highlight
+    private let tileFillOpacity: Double?
+
     private var rect: CGRect {
         TileUtils.calculateTileRect(start: startPoint, end: currentPoint)
     }
@@ -50,7 +53,8 @@ struct TilePreviewView: View {
         menuBarHeight: CGFloat = 0,
         allTiles: [Tile] = [],
         onPositionChanged: ((CGPoint, CGPoint) -> Void)? = nil,
-        onDelete: (() -> Void)? = nil
+        onDelete: (() -> Void)? = nil,
+        tileFillOpacity: Double? = nil
     ) {
         self.startPoint = startPoint
         self.currentPoint = currentPoint
@@ -64,7 +68,8 @@ struct TilePreviewView: View {
     self.menuBarHeight = menuBarHeight
     self.allTiles = allTiles
         self.onPositionChanged = onPositionChanged
-        self.onDelete = onDelete
+    self.onDelete = onDelete
+    self.tileFillOpacity = tileFillOpacity
 
         // Remove the drawing mode setup from initializer to avoid view update errors
     }
@@ -300,11 +305,12 @@ struct TilePreviewView: View {
         GeometryReader { geometry in
             ZStack(alignment: .topLeading) {
                 // Background highlight (editor view only) – controlled by parent matching logic
-                if !isPreview && !isOverlayMode {
-                    // Subtle highlight using accent color tint, locked while resizing/dragging
+                if !isPreview {
+                    // Highlight background opacity mapping:
+                    // slider=0.00 => 7.5% visibility, slider=1.00 => 100% visibility
                     Rectangle()
                         .fill(Color.accentColor)
-                        .opacity(isHighlighted ? 0.18 : 0)
+                        .opacity(isHighlighted ? highlightBackgroundOpacity() : 0)
                         .animation(.easeInOut(duration: 0.12), value: isHighlighted)
                         .frame(width: rect.width, height: rect.height)
                         .position(
@@ -317,7 +323,10 @@ struct TilePreviewView: View {
                 Path { path in
                     path.addRect(rect.offsetBy(dx: dragOffset.width, dy: dragOffset.height))
                 }
-                .stroke(strokeColor.opacity(opacity), lineWidth: 4)
+                // Stroke opacity mapping:
+                //  - Non-highlighted strokes: slider 0 => 5%, slider 1 => 100%
+                //  - Highlighted stroke: slider 0 => 10%, slider 1 => 100%
+                .stroke(strokeColor.opacity(strokeOpacity(isHighlighted: isHighlighted)), lineWidth: 4)
 
                 // Add Z-Index display
                 Text("\(zIndex)")
@@ -586,6 +595,31 @@ struct TilePreviewView: View {
             return isUndersized ? Theme.dangerColor : .accentColor
         }
         return .accentColor
+    }
+
+    // MARK: - Opacity Mapping (Highlight Slider)
+    // The highlight slider value (0..1) is provided as tileFillOpacity.
+    // At 0.00 we want slight visibility: strokes 5%, highlighted stroke 10%, highlight background 7.5%.
+    // At 1.00 everything should be 100% visible.
+    private func sliderValue() -> Double { min(max(tileFillOpacity ?? 1.0, 0.0), 1.0) }
+
+    private func strokeOpacity(isHighlighted: Bool) -> Double {
+        // In editor (non-overlay) mode keep strokes fully visible (unless deleting)
+        guard isOverlayMode else { return 1.0 * opacity }
+        let s = sliderValue()
+        let base: Double = isHighlighted ? 0.10 : 0.05
+        // Linear interpolation from base -> 1.0
+        let value = base + (1.0 - base) * s
+        return value * opacity // adjust for deletion animation state
+    }
+
+    private func highlightBackgroundOpacity() -> Double {
+        // Editor mode retains previous ~50% fill when highlighted
+        guard isOverlayMode else { return 0.505 * opacity }
+        let s = sliderValue()
+        let base: Double = 0.075
+        let value = base + (1.0 - base) * s
+        return value * opacity
     }
 
     private var textColor: Color {
