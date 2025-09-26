@@ -69,6 +69,11 @@ struct ProfilesView: View {
                         LazyVStack(alignment: .leading, spacing: 10) {
                             let ordered = profileStore.profiles.sorted { $0.order < $1.order }
                             ForEach(ordered) { profile in
+                                if dragOverId == profile.id && dragItem?.id != profile.id {
+                                    ProfileDragPlaceholder()
+                                        .transition(.opacity.combined(with: .scale))
+                                }
+
                                 ProfileManagerRow(
                                     profile: profile,
                                     controller: controller,
@@ -91,6 +96,7 @@ struct ProfilesView: View {
                             }
                         }
                         .padding(.vertical, 4)
+                        .animation(.spring(response: 0.3, dampingFraction: 0.82), value: dragOverId)
                     }
                     .onChange(of: controller.newProfileId) { _, newValue in
                         guard let newId = newValue else { return }
@@ -229,24 +235,18 @@ private struct ProfileManagerRow: View {
                     isHandleHover = inside
                     updateCursor()
                 }
-                .gesture(DragGesture(minimumDistance: 0)
-                    .onChanged { _ in
-                        if !isHandleDragging {
-                            isHandleDragging = true
-                            updateCursor()
-                        }
-                    }
-                    .onEnded { _ in
-                        isHandleDragging = false
-                        updateCursor()
-                    }
-                )
                 .onDrag {
                     // Start SwiftUI drag & drop (used by DropDelegate for reordering)
                     dragItem = profile
                     isHandleDragging = true
                     updateCursor()
                     return NSItemProvider(object: profile.name as NSString)
+                }
+                .onChange(of: dragItem?.id) { _, newValue in
+                    if (newValue != profile.id || newValue == nil) && isHandleDragging {
+                        isHandleDragging = false
+                        updateCursor()
+                    }
                 }
                 .onDisappear { resetCursor() }
 
@@ -322,12 +322,9 @@ private struct ProfileManagerRow: View {
                         .stroke(profile.isActive ? ColorStore.shared.accentColor : Color.gray.opacity(0.2), lineWidth: profile.isActive ? 1.2 : 1)
                 )
         )
-        .opacity(isSelectable ? 1 : 0.45)
-        .onDrag {
-            // Fallback drag start if user grabs elsewhere in the row while intending to reorder
-            dragItem = profile
-            return NSItemProvider(object: profile.name as NSString)
-        }
+        .opacity(dragItem?.id == profile.id ? 0.35 : (isSelectable ? 1 : 0.45))
+        .scaleEffect(dragItem?.id == profile.id ? 0.97 : 1)
+        .animation(.spring(response: 0.28, dampingFraction: 0.83), value: dragItem?.id == profile.id)
         .onTapGesture { if isSelectable { controller.setActiveProfile(profile) } }
         .onAppear {
             addFlagMonitor()
@@ -456,6 +453,20 @@ private struct ProfileManagerRow: View {
         isHandleHover = false
         isHandleDragging = false
         NSCursor.arrow.set()
+    }
+}
+
+private struct ProfileDragPlaceholder: View {
+    var body: some View {
+        RoundedRectangle(cornerRadius: 8)
+            .strokeBorder(ColorStore.shared.accentColor.opacity(0.4), style: StrokeStyle(lineWidth: 1, dash: [6, 4]))
+            .background(
+                RoundedRectangle(cornerRadius: 8)
+                    .fill(ColorStore.shared.accentColor.opacity(0.12))
+            )
+            .frame(height: 78)
+            .padding(.horizontal, 10)
+            .accessibilityHidden(true)
     }
 }
 
