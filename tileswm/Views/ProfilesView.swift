@@ -4,6 +4,7 @@ struct ProfilesView: View {
     @ObservedObject var controller: ProfileListViewController
     @ObservedObject private var profileStore = ProfileStore.shared
     @Environment(\.colorScheme) private var colorScheme
+    @State private var keyMonitor: Any?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -12,6 +13,8 @@ struct ProfilesView: View {
             Spacer(minLength: 0)
         }
         .padding(16)
+        .onAppear { installKeyMonitor() }
+        .onDisappear { removeKeyMonitor() }
     }
 
     private var header: some View {
@@ -57,6 +60,29 @@ struct ProfilesView: View {
     }
 
     private func addProfile() { controller.createProfile() }
+
+    // MARK: - Key Handling
+    private func installKeyMonitor() {
+        // Avoid duplicates
+        if keyMonitor != nil { return }
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            // Only react to Tab (keyCode 48) when no modifiers except maybe shift (ignore for forward cycling)
+            if event.keyCode == 48 { // Tab
+                // Ignore if command/option/control pressed (let system shortcuts pass through)
+                let disallowed: NSEvent.ModifierFlags = [.command, .option, .control]
+                if event.modifierFlags.intersection(disallowed).isEmpty {
+                    // Cycle forward regardless of shift; could add reverse on shift if desired
+                    controller.advanceActiveProfile()
+                    return nil // consume
+                }
+            }
+            return event
+        }
+    }
+
+    private func removeKeyMonitor() {
+        if let monitor = keyMonitor { NSEvent.removeMonitor(monitor); keyMonitor = nil }
+    }
 }
 
 private struct ProfileManagerRow: View {

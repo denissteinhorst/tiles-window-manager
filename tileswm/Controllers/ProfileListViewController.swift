@@ -134,6 +134,17 @@ final class ProfileListViewController: ObservableObject {
         }
     }
 
+    // MARK: - Profile Cycling
+    func advanceActiveProfile() {
+        let currentProfiles = profiles
+        guard !currentProfiles.isEmpty else { return }
+        // Find active index
+        let activeIndex = currentProfiles.firstIndex { $0.id == activeProfileId } ?? 0
+        let nextIndex = (activeIndex + 1) % currentProfiles.count
+        let nextProfile = currentProfiles[nextIndex]
+        setActiveProfile(nextProfile)
+    }
+
     // MARK: - Monitor Management
     func updateMonitorStatus() {
         // Always update monitor connection states even when tray menu is opened.
