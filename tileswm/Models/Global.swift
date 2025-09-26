@@ -21,8 +21,8 @@ struct Global: Codable, Equatable {
     var isUtilityKeyPressed: Bool
     var hasAccessibilityPerm: Bool
     var debounceDelay: Double
-    // Optional keyboard shortcut to open the current profile editor window
-    var profileEditorShortcut: ProfileEditorShortcut?
+    // Optional keyboard shortcut to open the profile manager/editor window
+    var profileManagerShortcut: ProfileManagerShortcut?
     // User selected language (UI preference)
     var language: Language? // Optional for backward compatibility with older saved globals
 
@@ -51,7 +51,7 @@ struct Global: Codable, Equatable {
         self.isUtilityKeyPressed = isUtilityKeyPressed
         self.hasAccessibilityPerm = hasAccessibilityPerm
         self.debounceDelay = min(max(debounceDelay, 0.0), 1.00)
-        self.profileEditorShortcut = nil
+        self.profileManagerShortcut = nil
         self.language = language
     }
 }

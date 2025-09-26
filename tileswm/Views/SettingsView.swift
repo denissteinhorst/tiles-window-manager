@@ -3,6 +3,11 @@ import AppKit
 import UniformTypeIdentifiers
 import Combine
 
+// Notification to allow external components to switch the settings tab even when the window is already open
+extension Notification.Name {
+    static let switchSettingsTab = Notification.Name("SwitchSettingsTab")
+}
+
 struct SettingsView: View {
     @ObservedObject var profileController: ProfileListViewController
     @ObservedObject private var globalStore = GlobalStore.shared
@@ -10,17 +15,20 @@ struct SettingsView: View {
     @State private var showAlert = false
     @State private var alertMessage = ""
     @State private var alertTitle = ""
-    @State private var selectedTab = SettingsTab.general
+    @State private var selectedTab = SettingsTab.profiles
     @State private var showRestartModal = false
     @State private var previousDebugState: Bool = false
     @State private var showWipeProfilesModal = false
 
+    private let forcedInitialTab: SettingsTab?
+
     init(profileController: ProfileListViewController, initialTab: SettingsTab? = nil) {
         self.profileController = profileController
+        self.forcedInitialTab = initialTab
         if let initial = initialTab {
             _selectedTab = State(initialValue: initial)
         } else {
-            _selectedTab = State(initialValue: GlobalStore.shared.global.isDebug ? .debug : .general)
+            _selectedTab = State(initialValue: GlobalStore.shared.global.isDebug ? .debug : .profiles)
         }
     }
 
@@ -58,32 +66,32 @@ struct SettingsView: View {
 
     private func handleReset() {
         // Ensure any ongoing shortcut capture is terminated so global shortcut becomes active immediately
-        EventTapManager.shared.endProfileEditorShortcutCapture()
+    EventTapManager.shared.endProfileManagerShortcutCapture()
 
         // Reset core settings
         globalStore.updateUtilityKey(.leftShift)
         globalStore.updateDebounceDelay(0.25)
         globalStore.updateDebugState(false)
 
-        // Force re-assignment of the Profile Editor shortcut even if it was already set to same combo
+    // Force re-assignment of the Profile Manager shortcut even if it was already set to same combo
         // by clearing first (avoids potential stale state in observers)
-        globalStore.updateProfileEditorShortcut(nil)
+    globalStore.updateProfileManagerShortcut(nil)
 
         // Dynamically resolve key code for "ö" on current keyboard layout to avoid hard-coded (layout dependent) codes.
         let desiredChar: Character = "ö"
         if let dynamicKeyCode = KeyCodeLookup.keyCode(for: desiredChar) {
-            let defaultShortcut = ProfileEditorShortcut(keyCode: dynamicKeyCode, modifiers: [.command, .shift], character: String(desiredChar))
-            globalStore.updateProfileEditorShortcut(defaultShortcut)
+            let defaultShortcut = ProfileManagerShortcut(keyCode: dynamicKeyCode, modifiers: [.command, .shift], character: String(desiredChar))
+            globalStore.updateProfileManagerShortcut(defaultShortcut)
             DebugStore.shared.addMessage(
                 source: "SettingsView",
-                message: "Settings reset to defaults (utility key, debounce, debug mode, profile editor shortcut CMD+SHIFT+Ö using keyCode \(dynamicKeyCode))",
+                message: "Settings reset to defaults (utility key, debounce, debug mode, profile manager shortcut CMD+SHIFT+Ö using keyCode \(dynamicKeyCode))",
                 group: "Informal"
             )
         } else {
             // If we cannot resolve the key (layout might not have it), leave shortcut unset so user can choose.
             DebugStore.shared.addMessage(
                 source: "SettingsView",
-                message: "Settings reset to defaults (utility key, debounce, debug mode). Default Ö shortcut not set because key not found in current layout.",
+                message: "Settings reset to defaults (utility key, debounce, debug mode). Default Ö profile manager shortcut not set because key not found in current layout.",
                 group: "Informal"
             )
         }
@@ -114,7 +122,7 @@ struct SettingsView: View {
             ScrollView {
                 VStack(spacing: 16) {
                     SettingsInputSection(globalStore: globalStore)
-                    SettingsProfileEditorShortcutSection(globalStore: globalStore)
+                    SettingsProfileManagerShortcutSection(globalStore: globalStore)
                     SettingsLanguageSection()
                     SettingsDebugSection(globalStore: globalStore)
 
@@ -173,20 +181,11 @@ struct SettingsView: View {
             }
             .onAppear {
                 previousDebugState = globalStore.global.isDebug
-                if globalStore.global.isDebug {
+                // Only auto-switch to debug tab if no forced initial tab was provided
+                if forcedInitialTab == nil, globalStore.global.isDebug, selectedTab != .debug {
                     selectedTab = .debug
-                    DispatchQueue.main.async {
-                        NSApp.activate(ignoringOtherApps: true)
-                        DispatchQueue.main.async {
-                            if NSApp.activationPolicy() != .accessory {
-                                NSApp.setActivationPolicy(.accessory)
-                            }
-                        }
-                        if let window = NSApp.windows.first(where: { $0.title == "🟢Settings" }) {
-                            window.makeKeyAndOrderFront(nil)
-                        }
-                    }
                 }
+                SettingsViewController.currentSelectedTab = selectedTab
             }
             .onChange(of: globalStore.global.isDebug) { oldValue, newValue in
                 if !previousDebugState && newValue {
@@ -198,6 +197,15 @@ struct SettingsView: View {
                     showRestartModal = true
                 }
                 previousDebugState = newValue
+            }
+            // Listen for external tab switch requests
+            .onReceive(NotificationCenter.default.publisher(for: .switchSettingsTab)) { notification in
+                if let raw = notification.userInfo?["tab"] as? String, let tab = SettingsTab(rawValue: raw) {
+                    if selectedTab != tab { selectedTab = tab }
+                }
+            }
+            .onChange(of: selectedTab) { _, newValue in
+                SettingsViewController.currentSelectedTab = newValue
             }
             // No need for onChange; content is recomputed dynamically
 

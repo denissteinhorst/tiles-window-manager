@@ -3,7 +3,7 @@ import AppKit
 
 // Represents a user-defined keyboard shortcut (e.g. CMD+SHIFT+D)
 // Currently limited to modifier combination plus a single key.
-struct ProfileEditorShortcut: Codable, Equatable {
+struct ProfileManagerShortcut: Codable, Equatable {
     var keyCode: UInt16            // Hardware key code
     // Store the raw value so we can encode/decode safely (NSEvent.ModifierFlags isn't Codable)
     private var modifiersRaw: UInt
@@ -60,10 +60,10 @@ struct ProfileEditorShortcut: Codable, Equatable {
         if let c = character, !c.isEmpty {
             return c.uppercased(with: Locale.current)
         }
-        return ProfileEditorShortcut.keyCodeToString(keyCode)?.uppercased()
+        return ProfileManagerShortcut.keyCodeToString(keyCode)?.uppercased()
     }
 
-    static func == (lhs: ProfileEditorShortcut, rhs: ProfileEditorShortcut) -> Bool {
+    static func == (lhs: ProfileManagerShortcut, rhs: ProfileManagerShortcut) -> Bool {
         lhs.keyCode == rhs.keyCode && lhs.modifiers == rhs.modifiers
     }
 

@@ -4,6 +4,8 @@ import UniformTypeIdentifiers
 
 final class SettingsViewController: BaseWindowController {
     static let shared = SettingsViewController()
+    // Tracks the live selected tab inside SettingsView (updated via state changes)
+    static var currentSelectedTab: SettingsTab? = nil
     private var didAutoExpand = false
 
     private init() {

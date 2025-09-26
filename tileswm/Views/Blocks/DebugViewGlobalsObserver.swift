@@ -99,10 +99,10 @@ struct DebugViewGlobalsObserver: View {
 
     private func formatPropertyValue(_ value: Any) -> String {
         // Custom handling for the Profile Editor Shortcut so it appears as symbols separated by plus signs
-        if let shortcut = value as? ProfileEditorShortcut {
+    if let shortcut = value as? ProfileManagerShortcut {
             return formatShortcutDisplay(shortcut)
         }
-        if let optionalShortcut = value as? ProfileEditorShortcut? { // Handle optional specifically
+    if let optionalShortcut = value as? ProfileManagerShortcut? { // Handle optional specifically
             if let s = optionalShortcut { return formatShortcutDisplay(s) }
             return "none"
         }
@@ -118,7 +118,7 @@ struct DebugViewGlobalsObserver: View {
         }
     }
 
-    private func formatShortcutDisplay(_ shortcut: ProfileEditorShortcut) -> String {
+    private func formatShortcutDisplay(_ shortcut: ProfileManagerShortcut) -> String {
         var parts: [String] = []
         let mods = shortcut.modifiers
         if mods.contains(.command) { parts.append("⌘") }

@@ -1,5 +1,7 @@
 import SwiftUI
 import AppKit
+// Debug logging helper
+private let _debugStore_baseWindow = DebugStore.shared
 
 enum WindowType: String {
     case about
@@ -63,16 +65,31 @@ class BaseWindowController: NSObject, NSWindowDelegate {
     func showWindow(width: CGFloat, height: CGFloat, title: String, view: NSView) throws {
         // Check if window of this type already exists
         if let existingController = BaseWindowController.activeWindows[windowType] {
-            existingController.window?.makeKeyAndOrderFront(nil)
-            dismissMenuBarAndFocus()
-            return
+            let usable: Bool = {
+                guard let w = existingController.window else { return false }
+                return w.isVisible && !w.isMiniaturized
+            }()
+            if usable {
+                if GlobalStore.shared.global.isDebug {
+                    _debugStore_baseWindow.addMessage(source: "BaseWindowController", message: "Reusing existing window for type: \(windowType)", group: "Window")
+                }
+                existingController.window?.makeKeyAndOrderFront(nil)
+                dismissMenuBarAndFocus()
+                return
+            }
+            if GlobalStore.shared.global.isDebug {
+                _debugStore_baseWindow.addMessage(source: "BaseWindowController", message: "Detected stale window controller for type: \(windowType) – recreating", group: "Window")
+            }
+            // Stale: remove so we recreate below
+            BaseWindowController.activeWindows.removeValue(forKey: windowType)
         }
 
-        // If window controller exists but wasn't in activeWindows (shouldn't happen)
-        if let windowController = self.windowController {
-            windowController.window?.makeKeyAndOrderFront(nil)
-            dismissMenuBarAndFocus()
-            return
+        // Clear any stale direct reference (should normally be cleared in windowWillClose)
+        if let wc = self.windowController, (wc.window == nil || wc.window?.isVisible == false) {
+            if GlobalStore.shared.global.isDebug {
+                _debugStore_baseWindow.addMessage(source: "BaseWindowController", message: "Clearing stale direct windowController reference for type: \(windowType)", group: "Window")
+            }
+            self.windowController = nil
         }
 
         let window = WindowFactory.createWindow(
@@ -80,6 +97,10 @@ class BaseWindowController: NSObject, NSWindowDelegate {
             height: height,
             view: view
         )
+
+        if GlobalStore.shared.global.isDebug {
+            _debugStore_baseWindow.addMessage(source: "BaseWindowController", message: "Creating new window for type: \(windowType)", group: "Window")
+        }
 
         // Enable height-only resizing for the Settings window by making it resizable
         // and constraining the width to a fixed value while allowing flexible height.

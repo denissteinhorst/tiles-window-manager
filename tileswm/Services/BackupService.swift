@@ -15,7 +15,7 @@ class BackupService {
         struct Settings: Codable {
             var utilityKey: UtilityKey
             var debounceDelay: Double
-            var profileEditorShortcut: ProfileEditorShortcut?
+            var profileManagerShortcut: ProfileManagerShortcut?
             var language: Language?
             var isDebug: Bool
         }
@@ -102,7 +102,7 @@ class BackupService {
         let globalStore = GlobalStore.shared
         globalStore.updateUtilityKey(settings.utilityKey)
         globalStore.updateDebounceDelay(settings.debounceDelay)
-        globalStore.updateProfileEditorShortcut(settings.profileEditorShortcut)
+    globalStore.updateProfileManagerShortcut(settings.profileManagerShortcut)
         if let lang = settings.language { globalStore.updateLanguage(lang) }
         globalStore.updateDebugState(settings.isDebug)
     }
@@ -119,7 +119,7 @@ class BackupService {
         let settings = BackupPayload.Settings(
             utilityKey: g.utilityKey,
             debounceDelay: g.debounceDelay,
-            profileEditorShortcut: g.profileEditorShortcut,
+            profileManagerShortcut: g.profileManagerShortcut,
             language: g.language,
             isDebug: g.isDebug
         )
