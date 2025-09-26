@@ -53,8 +53,8 @@ class AppWindowManager {
                     window.makeKeyAndOrderFront(nil)
                     NSApp.activate(ignoringOtherApps: true)
                     DispatchQueue.main.async {
-                        if NSApp.activationPolicy() != .accessory {
-                            NSApp.setActivationPolicy(.accessory)
+                        if NSApp.activationPolicy() != .regular {
+                            NSApp.setActivationPolicy(.regular)
                         }
                     }
                     return

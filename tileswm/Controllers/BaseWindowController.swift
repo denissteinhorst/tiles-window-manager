@@ -140,12 +140,20 @@ class BaseWindowController: NSObject, NSWindowDelegate {
         }
 
         // Activate app and set focus. Activation may temporarily switch the
-        // activationPolicy to .regular. Force it back to accessory right after
-        // the runloop cycle so the Dock icon does not reappear.
+        // activationPolicy. For all windows EXCEPT the Settings window we keep the
+        // accessory (no Dock icon) mode. When showing Settings we intentionally
+        // switch to .regular so a Dock icon appears while it is open.
         NSApp.activate(ignoringOtherApps: true)
-        DispatchQueue.main.async {
-            if NSApp.activationPolicy() != .accessory {
-                NSApp.setActivationPolicy(.accessory)
+        DispatchQueue.main.async { [windowType] in
+            switch windowType {
+            case .settings:
+                if NSApp.activationPolicy() != .regular {
+                    NSApp.setActivationPolicy(.regular)
+                }
+            default:
+                if NSApp.activationPolicy() != .accessory {
+                    NSApp.setActivationPolicy(.accessory)
+                }
             }
         }
 
@@ -158,6 +166,16 @@ class BaseWindowController: NSObject, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         cleanupResources()
+        // If the Settings window is closing, revert to accessory (no Dock icon)
+        // after the close completes. (If in future multiple windows require a
+        // Dock icon, this logic could be expanded to check remaining visibles.)
+        if windowType == .settings {
+            DispatchQueue.main.async {
+                if NSApp.activationPolicy() != .accessory {
+                    NSApp.setActivationPolicy(.accessory)
+                }
+            }
+        }
     }
 
     func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {

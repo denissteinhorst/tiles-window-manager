@@ -17,7 +17,9 @@ func showOpenFileDialog(
 
     NSApp.activate(ignoringOtherApps: true)
     DispatchQueue.main.async {
-        if NSApp.activationPolicy() != .accessory {
+        // Do not force accessory if Settings window is visible (user expects Dock icon)
+        let hasVisibleSettings = NSApp.windows.contains { $0.title == Theme.Window.settings.title && $0.isVisible }
+        if !hasVisibleSettings && NSApp.activationPolicy() != .accessory {
             NSApp.setActivationPolicy(.accessory)
         }
     }

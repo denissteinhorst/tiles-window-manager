@@ -376,7 +376,8 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
         window.orderFrontRegardless()
         NSApp.activate(ignoringOtherApps: true)
         DispatchQueue.main.async {
-            if NSApp.activationPolicy() != .accessory {
+            let hasVisibleSettings = NSApp.windows.contains { $0.title == Theme.Window.settings.title && $0.isVisible }
+            if !hasVisibleSettings && NSApp.activationPolicy() != .accessory {
                 NSApp.setActivationPolicy(.accessory)
             }
         }
@@ -550,7 +551,8 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
             window.orderFrontRegardless()
             if let content = window.contentView { window.makeFirstResponder(content) }
             DispatchQueue.main.async {
-                if NSApp.activationPolicy() != .accessory {
+                let hasVisibleSettings = NSApp.windows.contains { $0.title == Theme.Window.settings.title && $0.isVisible }
+                if !hasVisibleSettings && NSApp.activationPolicy() != .accessory {
                     NSApp.setActivationPolicy(.accessory)
                 }
             }

@@ -11,8 +11,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldRestoreApplicationState(_ app: NSApplication) -> Bool { false }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // As a safety net, ensure we're in accessory mode only once.
-        ensureAccessoryMode()
+        // Ensure accessory mode on launch (no Dock icon) – will be overridden
+        // temporarily when Settings window is shown.
+        ensureAccessoryModeIfNoSettingsWindow()
         // Initialize status bar UI
         _ = StatusBarController.shared
     }
@@ -21,9 +22,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // Place any explicit teardown here if needed later (timers, observers, etc.)
     }
 
-    private func ensureAccessoryMode() {
-        // With LSUIElement this should already be true, but guard just in case.
-        if NSApp.activationPolicy() != .accessory {
+    private func ensureAccessoryModeIfNoSettingsWindow() {
+        let hasVisibleSettings = NSApp.windows.contains { $0.title == Theme.Window.settings.title && $0.isVisible }
+        if !hasVisibleSettings && NSApp.activationPolicy() != .accessory {
             NSApp.setActivationPolicy(.accessory)
         }
     }
@@ -34,7 +35,9 @@ extension NSApplication {
     func activatePreservingAccessory() {
         activate(ignoringOtherApps: true)
         // No policy flipping back & forth; only correct if it somehow changed.
-        if activationPolicy() != .accessory {
+        // Only force accessory if Settings window not visible
+        let hasVisibleSettings = windows.contains { $0.title == Theme.Window.settings.title && $0.isVisible }
+        if !hasVisibleSettings && activationPolicy() != .accessory {
             setActivationPolicy(.accessory)
         }
     }
