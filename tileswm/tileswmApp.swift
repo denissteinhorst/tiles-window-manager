@@ -13,7 +13,6 @@ import AppKit
 struct tileswmApp: App {
     // Disable AppKit state restoration via delegate
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
-    @StateObject private var menuState = MenuBarState()
     @StateObject private var globalStore = GlobalStore.shared
     @StateObject private var profileListController = ProfileListViewController.shared
     @State private var showSettings = false
@@ -33,26 +32,9 @@ struct tileswmApp: App {
     }
 
     var body: some Scene {
-        // Menu Bar Scene
-        MenuBarExtra {
-            TrayMenuView()
-                .environmentObject(globalStore) // Pass the initialized store
-                .onAppear { [menuState] in
-                    menuState.isMenuVisible = true
-                }
-                .onDisappear { [menuState] in
-                    menuState.isMenuVisible = false
-                }
-        } label: {
-            Image(systemName: menuState.isMenuVisible ? "rectangle.grid.2x2.fill" : "rectangle.grid.2x2")
-        }
-        .menuBarExtraStyle(.window)
+        // Provide an empty settings scene to satisfy App protocol requirements.
+        Settings { EmptyView() }
     }
-}
-
-// Add this class to manage menu state
-class MenuBarState: ObservableObject {
-    @Published var isMenuVisible: Bool = false
 }
 
 // Window manager class to handle window operations

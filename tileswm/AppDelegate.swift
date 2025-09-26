@@ -13,6 +13,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // As a safety net, ensure we're in accessory mode only once.
         ensureAccessoryMode()
+        // Initialize status bar UI
+        _ = StatusBarController.shared
     }
 
     func applicationWillTerminate(_ notification: Notification) {
