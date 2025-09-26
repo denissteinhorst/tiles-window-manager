@@ -316,6 +316,11 @@ class EventTapManager {
         isCapturingProfileManagerShortcut = false
     }
 
+    // Accessor used by UI/window close logic to know if we should suppress ESC-closing
+    func isProfileManagerShortcutCaptureActive() -> Bool {
+        return isCapturingProfileManagerShortcut
+    }
+
     func stopEventTap() {
         guard isRunning else { return }
 

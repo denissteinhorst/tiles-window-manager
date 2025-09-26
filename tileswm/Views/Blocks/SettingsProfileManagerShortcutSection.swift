@@ -9,6 +9,7 @@ struct SettingsProfileManagerShortcutSection: View {
 
     @State private var isRecording = false
     @State private var recordedShortcut: ProfileManagerShortcut?
+    @State private var originalShortcut: ProfileManagerShortcut? = nil
     @State private var liveModifiers: NSEvent.ModifierFlags = []
     @State private var liveKeyCode: UInt16? = nil
     @State private var isCancelled = false
@@ -47,6 +48,7 @@ struct SettingsProfileManagerShortcutSection: View {
         .hairlineBorder()
         .padding(.horizontal, 16)
         .onChange(of: isRecording) { _, newValue in
+            // Fallback safety: beginRecording/startMonitoring is usually called directly.
             if newValue { startMonitoring() } else { stopMonitoring() }
         }
         .onChange(of: globalStore.global.profileManagerShortcut) { _, newValue in
@@ -82,6 +84,10 @@ private extension SettingsProfileManagerShortcutSection {
                 if isRecording {
                     isRecording = false
                     validationMessage = nil
+                    // Revert to original if user cancels via button
+                    if let original = originalShortcut {
+                        recordedShortcut = original
+                    }
                     stopMonitoring()
                 } else {
                     beginRecording()
@@ -117,10 +123,12 @@ private extension SettingsProfileManagerShortcutSection {
         guard !isRecording else { return }
         isRecording = true
         isCancelled = false
+        originalShortcut = recordedShortcut // keep original so ESC or cancel reverts
         liveModifiers = []
         liveKeyCode = nil
         validationMessage = nil
         EventTapManager.shared.beginProfileManagerShortcutCapture()
+        startMonitoring() // ensure monitors active immediately
     }
 
     func handleShortcutCaptured(_ shortcut: ProfileManagerShortcut) {
@@ -143,7 +151,17 @@ private extension SettingsProfileManagerShortcutSection {
             let keyCode = event.keyCode
             if keyCode == 53 { // ESC
                 isCancelled = true
+                // Restore original shortcut (abort changes)
+                if let original = originalShortcut {
+                    recordedShortcut = original
+                } else {
+                    recordedShortcut = nil
+                }
+                // End recording cleanly and swallow event so window ESC handler doesn't close window.
                 isRecording = false
+                validationMessage = nil
+                EventTapManager.shared.endProfileManagerShortcutCapture()
+                stopMonitoring()
                 return nil
             }
             if keyCode == 36 { return nil } // Return ignored
