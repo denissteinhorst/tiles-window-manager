@@ -149,7 +149,9 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     }
 
     @objc private func openSettings() {
-        do { try SettingsViewController.shared.showWindow() } catch { print("Settings error: \(error)") }
+        do {
+            try SettingsViewController.shared.showWindow(initialTab: .general)
+        } catch { print("Settings error: \(error)") }
     }
 
     @objc private func restartApp() { restartApplication() }

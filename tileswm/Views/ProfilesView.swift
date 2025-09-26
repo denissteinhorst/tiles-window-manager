@@ -42,18 +42,38 @@ struct ProfilesView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
             } else {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 10) {
-                        ForEach(profileStore.profiles) { profile in
-                            ProfileManagerRow(
-                                profile: profile,
-                                controller: controller,
-                                autoEdit: profile.id == controller.newProfileId
-                            )
-                            .id(profile.id)
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 10) {
+                            ForEach(profileStore.profiles) { profile in
+                                ProfileManagerRow(
+                                    profile: profile,
+                                    controller: controller,
+                                    autoEdit: profile.id == controller.newProfileId
+                                )
+                                .id(profile.id)
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    }
+                    .onChange(of: controller.newProfileId) { _, newValue in
+                        guard let newId = newValue else { return }
+                        // Delay slightly to ensure the row is in layout and animation looks smooth
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                            withAnimation(.easeInOut(duration: 0.25)) {
+                                proxy.scrollTo(newId, anchor: .center)
+                            }
                         }
                     }
-                    .padding(.vertical, 4)
+                    .onChange(of: controller.activeProfileId) { _, newActive in
+                        guard let activeId = newActive else { return }
+                        // Small delay to allow isActive styling update before scrolling
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.04) {
+                            withAnimation(.easeInOut(duration: 0.22)) {
+                                proxy.scrollTo(activeId, anchor: .center)
+                            }
+                        }
+                    }
                 }
             }
         }

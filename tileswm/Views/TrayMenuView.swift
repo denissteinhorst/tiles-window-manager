@@ -84,8 +84,9 @@ struct MenuSection: View {
     }
 
     private func showSettingsWindow() {
-         do {
-            try SettingsViewController.shared.showWindow()
+        do {
+            try SettingsViewController.shared.showWindow(initialTab: .general)
+            SettingsViewController.shared.ensureTab(.general)
         } catch {
             print("Error: \(error)")
         }

@@ -15,7 +15,7 @@ struct SettingsView: View {
     @State private var showAlert = false
     @State private var alertMessage = ""
     @State private var alertTitle = ""
-    @State private var selectedTab = SettingsTab.profiles
+    @State private var selectedTab = SettingsTab.general
     @State private var showRestartModal = false
     @State private var previousDebugState: Bool = false
     @State private var showWipeProfilesModal = false
@@ -28,7 +28,8 @@ struct SettingsView: View {
         if let initial = initialTab {
             _selectedTab = State(initialValue: initial)
         } else {
-            _selectedTab = State(initialValue: GlobalStore.shared.global.isDebug ? .debug : .profiles)
+            // Default logic: Debug tab if debug mode, else General (NOT Profiles)
+            _selectedTab = State(initialValue: GlobalStore.shared.global.isDebug ? .debug : .general)
         }
     }
 
@@ -77,21 +78,21 @@ struct SettingsView: View {
         // by clearing first (avoids potential stale state in observers)
     globalStore.updateProfileManagerShortcut(nil)
 
-        // Dynamically resolve key code for "ö" on current keyboard layout to avoid hard-coded (layout dependent) codes.
-        let desiredChar: Character = "ö"
-        if let dynamicKeyCode = KeyCodeLookup.keyCode(for: desiredChar) {
-            let defaultShortcut = ProfileManagerShortcut(keyCode: dynamicKeyCode, modifiers: [.command, .shift], character: String(desiredChar))
+        // Set default Profile Manager shortcut to CMD+SHIFT+D
+        let desiredChar: Character = "d"
+        if let dynamicKeyCode = KeyCodeLookup.keyCode(for: desiredChar) ?? ProfileManagerShortcut.keyCodeToString(2).flatMap({ _ in 2 }) { // fallback to known 'd' keyCode = 2
+            let defaultShortcut = ProfileManagerShortcut(keyCode: UInt16(2), modifiers: [.command, .shift], character: String(desiredChar))
             globalStore.updateProfileManagerShortcut(defaultShortcut)
             DebugStore.shared.addMessage(
                 source: "SettingsView",
-                message: "Settings reset to defaults (utility key, debounce, debug mode, profile manager shortcut CMD+SHIFT+Ö using keyCode \(dynamicKeyCode))",
+                message: "Settings reset to defaults (utility key, debounce, debug mode, profile manager shortcut CMD+SHIFT+D using keyCode 2)",
                 group: "Informal"
             )
         } else {
             // If we cannot resolve the key (layout might not have it), leave shortcut unset so user can choose.
             DebugStore.shared.addMessage(
                 source: "SettingsView",
-                message: "Settings reset to defaults (utility key, debounce, debug mode). Default Ö profile manager shortcut not set because key not found in current layout.",
+                message: "Settings reset to defaults (utility key, debounce, debug mode). Default D profile manager shortcut not set because key not found in current layout.",
                 group: "Informal"
             )
         }
@@ -173,7 +174,7 @@ struct SettingsView: View {
 
                 tabContent
             }
-            .frame(minWidth: 800, minHeight: 600)
+            .frame(minWidth: 800, minHeight: 700)
             .alert(alertTitle, isPresented: $showAlert) {
                 Button("OK", role: .cancel) { }
             } message: {

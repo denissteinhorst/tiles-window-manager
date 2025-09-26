@@ -42,7 +42,7 @@ struct Theme {
     struct Window {
         static let settings = WindowConfig(
             width: 800,
-            height: 600,
+            height: 800,
             title: "Settings"
         )
 

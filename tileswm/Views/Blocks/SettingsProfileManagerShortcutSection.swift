@@ -233,11 +233,11 @@ private extension SettingsProfileManagerShortcutSection {
     }
 
     func placeholderTokens() -> [ShortcutToken] {
-        [ShortcutToken(value: "⌘", isPlus: false),
-         ShortcutToken(value: "+", isPlus: true),
-         ShortcutToken(value: "⇧", isPlus: false),
-         ShortcutToken(value: "+", isPlus: true),
-         ShortcutToken(value: "Ö", isPlus: false)]
+    [ShortcutToken(value: "⌘", isPlus: false),
+     ShortcutToken(value: "+", isPlus: true),
+     ShortcutToken(value: "⇧", isPlus: false),
+     ShortcutToken(value: "+", isPlus: true),
+     ShortcutToken(value: "D", isPlus: false)]
     }
 
     func savedTokens() -> [ShortcutToken] {
