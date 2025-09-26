@@ -1,84 +1,179 @@
 import AppKit
-import SwiftUI
 
-/// Manages the status bar item & popover; supports left and right click to toggle.
-final class StatusBarController: NSObject {
+/// Native status bar controller using a classic NSMenu (system decides placement & style).
+final class StatusBarController: NSObject, NSMenuDelegate {
     static let shared = StatusBarController()
 
     private let statusItem: NSStatusItem
-    private let popover: NSPopover
-    private var globalEventMonitor: Any?
-    private var localEventMonitor: Any?
+    private let profileController = ProfileListViewController.shared
+    private let profileStore = ProfileStore.shared
+    private let globalStore = GlobalStore.shared
 
     private override init() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        popover = NSPopover()
         super.init()
         configureStatusItem()
-        configurePopover()
+        rebuildMenu()
     }
 
     private func configureStatusItem() {
         guard let button = statusItem.button else { return }
         button.image = NSImage(systemSymbolName: "rectangle.grid.2x2", accessibilityDescription: "TilesWM")
-        button.target = self
-        button.action = #selector(togglePopover(_:))
-        // Allow both left & right mouse up to trigger action
-        button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        button.image?.isTemplate = true
         button.toolTip = "TilesWM"
     }
 
-    private func configurePopover() {
-    popover.behavior = .transient
-    // Disable animation so the menu appears instantly
-    popover.animates = false
-        let view = TrayMenuView()
-            .environmentObject(GlobalStore.shared)
-        popover.contentViewController = NSHostingController(rootView: view)
-    }
+    private func rebuildMenu() {
+        let menu = NSMenu()
+        menu.delegate = self
 
-    @objc private func togglePopover(_ sender: Any?) {
-        if popover.isShown { closePopover(sender) } else { showPopover(sender) }
-    }
+        // Title / Header (attributed, no icon column impact)
+        let header = NSMenuItem()
+        let headerAttr = NSAttributedString(
+            string: "Tiles Window Manager",
+            attributes: [
+                .font: NSFont.systemFont(ofSize: 12, weight: .semibold)
+            ]
+        )
+        header.attributedTitle = headerAttr
+        header.isEnabled = false
+        menu.addItem(header)
+        menu.addItem(.separator())
 
-    private func showPopover(_ sender: Any?) {
-        guard let button = statusItem.button, !popover.isShown else { return }
-    // Use .minY (bottom edge) – .bottom does not exist on NSRectEdge
-    popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-        updateIcon(active: true)
-        startEventMonitors()
-    }
-
-    private func closePopover(_ sender: Any?) {
-        guard popover.isShown else { return }
-        popover.performClose(sender)
-        updateIcon(active: false)
-        stopEventMonitors()
-    }
-
-    private func updateIcon(active: Bool) {
-        let name = active ? "rectangle.grid.2x2.fill" : "rectangle.grid.2x2"
-        statusItem.button?.image = NSImage(systemSymbolName: name, accessibilityDescription: "TilesWM")
-    }
-
-    private func startEventMonitors() {
-        stopEventMonitors()
-        globalEventMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
-            self?.closePopover(nil)
+        // Accessibility state section
+        if !globalStore.global.hasAccessibilityPerm {
+            let noPerm = NSMenuItem(title: "No Authorization to move Windows", action: nil, keyEquivalent: "")
+            noPerm.isEnabled = false
+            menu.addItem(noPerm)
+            let authorize = NSMenuItem(title: "Authorize", action: #selector(requestAccessibility), keyEquivalent: "")
+            authorize.target = self
+            authorize.image = symbol("lock.open")
+            menu.addItem(authorize)
+            menu.addItem(.separator())
+        } else {
+            // Profiles section
+            addProfilesSection(to: menu)
+            menu.addItem(.separator())
         }
-        localEventMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { [weak self] event in
-            if event.keyCode == 53 { // ESC
-                self?.closePopover(nil)
-                return nil
+
+        // Standard actions
+        addAction(title: "About", iconSystemName: "info.circle", selector: #selector(openAbout), to: menu)
+        addAction(title: "Settings", iconSystemName: "gearshape", selector: #selector(openSettings), to: menu)
+        addAction(title: "Restart TilesWM", iconSystemName: "arrow.clockwise", selector: #selector(restartApp), to: menu)
+        menu.addItem(.separator())
+        addAction(title: "Test Alert", iconSystemName: "exclamationmark.triangle", selector: #selector(testAlert), to: menu)
+        menu.addItem(.separator())
+        addAction(title: "Quit TilesWM", iconSystemName: "xmark", selector: #selector(quitApp), to: menu)
+
+        statusItem.menu = menu
+    }
+
+    private func addProfilesSection(to menu: NSMenu) {
+        // Add a creation row if below max
+        if profileStore.profiles.count < 8 {
+            let add = NSMenuItem(title: "Add Profile…", action: #selector(addProfile), keyEquivalent: "")
+            add.target = self
+            add.image = symbol("plus")
+            menu.addItem(add)
+            menu.addItem(.separator())
+        }
+
+        // Profile list items (custom attributed title; no checkmark alignment shift)
+        for profile in profileStore.profiles.sorted(by: { $0.name.lowercased() < $1.name.lowercased() }) {
+            let item = NSMenuItem()
+            item.action = #selector(selectProfile(_:))
+            item.target = self
+            item.representedObject = profile.id
+            item.toolTip = profile.monitors.isEmpty ? "No monitors configured" : nil
+
+            // Build attributed title with a right-aligned "Active" label when selected
+            let paragraph = NSMutableParagraphStyle()
+            // Define a tab stop near the right edge; AppKit calculates per menu width so pick a large location.
+            paragraph.tabStops = [NSTextTab(textAlignment: .right, location: 260)]
+            paragraph.defaultTabInterval = 260
+
+            let title = NSMutableAttributedString(string: profile.name, attributes: [
+                .font: NSFont.systemFont(ofSize: 13),
+                .paragraphStyle: paragraph
+            ])
+            if profile.isActive {
+                let spacer = NSAttributedString(string: "\tActive", attributes: [
+                    .font: NSFont.systemFont(ofSize: 11, weight: .medium),
+                    .foregroundColor: NSColor.secondaryLabelColor,
+                    .paragraphStyle: paragraph
+                ])
+                title.append(spacer)
             }
-            return event
+            item.attributedTitle = title
+            // Ensure state = off so no checkmark column is reserved
+            item.state = .off
+            menu.addItem(item)
         }
     }
 
-    private func stopEventMonitors() {
-        if let gm = globalEventMonitor { NSEvent.removeMonitor(gm) }
-        if let lm = localEventMonitor { NSEvent.removeMonitor(lm) }
-        globalEventMonitor = nil
-        localEventMonitor = nil
+    private func addAction(title: String, iconSystemName: String, selector: Selector, to menu: NSMenu) {
+        let item = NSMenuItem(title: title, action: selector, keyEquivalent: "")
+        item.target = self
+        if !iconSystemName.isEmpty {
+            item.image = symbol(iconSystemName)
+        }
+        menu.addItem(item)
+    }
+
+    private func symbol(_ name: String) -> NSImage? {
+        guard var img = NSImage(systemSymbolName: name, accessibilityDescription: nil) else { return nil }
+        let config = NSImage.SymbolConfiguration(pointSize: 14, weight: .regular)
+        if let configured = img.withSymbolConfiguration(config) { img = configured }
+        img.isTemplate = true
+        img.size = NSSize(width: 14, height: 14)
+        return img
+    }
+
+    // MARK: - Actions
+    @objc private func selectProfile(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? UUID,
+              let profile = profileStore.profiles.first(where: { $0.id == id }) else { return }
+        ProfileListViewController.shared.setActiveProfile(profile)
+        // Refresh menu to reflect checkmark immediately
+        rebuildMenu()
+    }
+
+    @objc private func addProfile() {
+        profileController.createProfile()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+            self?.rebuildMenu()
+        }
+    }
+
+    @objc private func openAbout() {
+        do { try AboutWindowController.shared.showWindow() } catch { print("About error: \(error)") }
+    }
+
+    @objc private func openSettings() {
+        do { try SettingsViewController.shared.showWindow() } catch { print("Settings error: \(error)") }
+    }
+
+    @objc private func restartApp() { restartApplication() }
+
+    @objc private func testAlert() {
+        ErrorAlertViewController.shared.showError(
+            error: NSError(domain: "TestError", code: 42, userInfo: [NSLocalizedDescriptionKey: "This is a test error"]),
+            title: "Test Error Alert",
+            additionalInfo: "This is additional information about the test error"
+        )
+    }
+
+    @objc private func quitApp() { closeApplication() }
+
+    @objc private func requestAccessibility() {
+        AccessibilityHelper.shared.requestAccessibilityPermissionAndOpenSettings()
+    }
+
+    // MARK: - NSMenuDelegate
+    func menuWillOpen(_ menu: NSMenu) {
+        profileController.updateMonitorStatus()
+    }
+    func menuDidClose(_ menu: NSMenu) {
+        profileController.finalizeEdits()
     }
 }
