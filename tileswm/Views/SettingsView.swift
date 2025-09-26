@@ -101,7 +101,7 @@ struct SettingsView: View {
             group: "Informal"
         )
 
-        // Reset per-profile visual sliders (overlay + tile highlight) to 0.25
+        // Reset per-profile visual sliders (overlay + tile highlight) to default values
         if var active = profileController.profiles.first(where: { $0.isActive }) ?? profileController.profiles.first {
             var mutated = active
             mutated.overlayOpacity = DefaultConfiguration.overlayOpacity

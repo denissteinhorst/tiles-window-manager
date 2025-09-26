@@ -22,5 +22,5 @@ struct DefaultConfiguration {
     // Per Profile visual preferences
     static let accentColorPreference: AccentColorPreference = .system
     static let overlayOpacity: Double = 0.33        // Overlay brightness
-    static let tileOverlayOpacity: Double = 0.25    // Highlight opacity
+    static let tileOverlayOpacity: Double = 0.15    // Highlight opacity
 }
