@@ -200,7 +200,8 @@ struct SettingsView: View {
                 tabContent
             }
             .frame(minWidth: 800, minHeight: 950)
-            .accentColor(colorStore.accentColor)
+            .accentColor(colorStore.accentColor) // Legacy modifier for older APIs still in use
+            .tint(colorStore.accentColor) // Ensure pickers, sliders etc. adopt custom accent
             .alert(alertTitle, isPresented: $showAlert) {
                 Button("OK", role: .cancel) { }
             } message: {

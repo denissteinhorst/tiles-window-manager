@@ -22,6 +22,8 @@ struct AboutView: View {
             CopyrightInfo()
         }
         .standardWindowStyle(width: 320, height: 320)
+        .accentColor(ColorStore.shared.accentColor)
+        .tint(ColorStore.shared.accentColor)
     }
 }
 

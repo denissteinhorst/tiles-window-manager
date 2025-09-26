@@ -30,18 +30,26 @@ enum AccentColorPreference: String, Codable, CaseIterable, Identifiable, CustomS
         }
     }
 
-    /// Map to SwiftUI Color (system accent fallback when `.system`).
-    var color: Color {
+    /// Raw hex code (without #) for each custom color option.
+    /// Values provided by user request. We intentionally keep case names stable (e.g. `.purple`) for backward compatibility
+    /// while mapping to the requested violet hex.
+    var hex: String? { // nil for system (use macOS accent)
         switch self {
-        case .system: return Color.accentColor // Will be replaced at runtime by environment if overridden
-        case .blue: return .blue
-        case .purple: return .purple
-        case .pink: return .pink
-        case .red: return .red
-        case .orange: return .orange
-        case .yellow: return .yellow
-        case .green: return .green
-        case .graphite: return .gray
+        case .system: return nil
+        case .blue: return "037aff"
+        case .purple: return "a550a7" // user provided violet
+        case .pink: return "f84f9e"
+        case .red: return "ff5257"
+        case .orange: return "f6831b"
+        case .yellow: return "ffc600"
+        case .green: return "62ba46"
+        case .graphite: return "8b8b8c"
         }
+    }
+
+    /// Concrete SwiftUI Color for the preference (system uses current controlAccentColor at runtime via ColorStore).
+    var color: Color {
+        if let hex = hex { return Color(hex: hex) }
+        return Color.accentColor
     }
 }

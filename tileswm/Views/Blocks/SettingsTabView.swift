@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SettingsTabView: View {
     @Binding var selectedTab: SettingsTab
+    @ObservedObject private var colorStore = ColorStore.shared
 
     var body: some View {
         HStack(spacing: 0) {
@@ -17,6 +18,7 @@ struct SettingsTabView: View {
 private struct TabButton: View {
     let tab: SettingsTab
     @Binding var selectedTab: SettingsTab
+    @ObservedObject private var colorStore = ColorStore.shared
 
     var body: some View {
         Text(tab.title)
@@ -29,7 +31,7 @@ private struct TabButton: View {
                 ZStack {
                     if selectedTab == tab {
                         RoundedRectangle(cornerRadius: 0)
-                            .fill(Color.accentColor.opacity(0.2))
+                            .fill(colorStore.accentColor.opacity(0.2))
                     } else {
                         RoundedRectangle(cornerRadius: 0)
                             .fill(Color.gray.opacity(0.05))
@@ -41,7 +43,7 @@ private struct TabButton: View {
                     Spacer()
                     if selectedTab == tab {
                         Rectangle()
-                            .fill(Color.accentColor)
+                            .fill(colorStore.accentColor)
                             .frame(height: 2)
                     }
                 }, alignment: .bottom

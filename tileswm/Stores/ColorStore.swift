@@ -1,10 +1,13 @@
 import SwiftUI
+import AppKit
 
 class ColorStore: ObservableObject {
     static let shared = ColorStore()
 
     // Published accent color derived from active profile preference
     @Published var accentColor: Color = Color.accentColor
+    // NSColor counterpart for AppKit drawing contexts (sliders, custom cells)
+    @Published var accentNSColor: NSColor = NSColor.controlAccentColor
 
     private var sourceColors: [String: Color] = [:]
     private var groupColors: [String: Color] = [:]
@@ -52,15 +55,19 @@ class ColorStore: ObservableObject {
 
     // MARK: - Accent Color Management
     func updateAccentColor(for preference: AccentColorPreference) {
-        DispatchQueue.main.async { [weak self] in
+        let apply = { [weak self] in
             guard let self = self else { return }
-            switch preference {
-            case .system:
-                self.accentColor = NSColor.controlAccentColor.toColor()
-            default:
+            if preference == .system {
+                let sys = NSColor.controlAccentColor
+                self.accentNSColor = sys
+                self.accentColor = sys.toColor()
+            } else {
+                if let hex = preference.hex { self.accentNSColor = NSColor(hexString: hex) }
+                else { self.accentNSColor = NSColor.controlAccentColor }
                 self.accentColor = preference.color
             }
         }
+        if Thread.isMainThread { apply() } else { DispatchQueue.main.async(execute: apply) }
     }
 
     func applyActiveProfile(_ profile: Profile?) {

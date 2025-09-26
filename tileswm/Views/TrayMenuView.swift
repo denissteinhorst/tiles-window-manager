@@ -162,7 +162,7 @@ struct MenuItem: View {
         .padding(.horizontal, 6)
         .background(
             RoundedRectangle(cornerRadius: 6)
-                .fill(Color.accentColor)
+                .fill(ColorStore.shared.accentColor)
                 .opacity((isHovered && !isDisabled) ? 1 : 0)
                 .padding(.vertical, 3)
         )
@@ -187,7 +187,7 @@ struct HoverableIcon: View {
             .foregroundColor(isHovered ? .white : color)
             .background(
                 RoundedRectangle(cornerRadius: 4)
-                    .fill(isHovered ? Color.accentColor : Color.clear)
+                    .fill(isHovered ? ColorStore.shared.accentColor : Color.clear)
                     .padding(-4)
             )
             .padding(4)
@@ -223,7 +223,7 @@ struct AddProfileRow: View {
 
                     Circle()
                         .trim(from: 0, to: fillProgress)
-                        .stroke(Color.accentColor, lineWidth: 1.5)
+                        .stroke(ColorStore.shared.accentColor, lineWidth: 1.5)
                         .frame(width: 12, height: 12)
                         .rotationEffect(.degrees(-90))
                         .padding(.trailing, 6)

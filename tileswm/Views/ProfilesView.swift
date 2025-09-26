@@ -139,7 +139,7 @@ struct ProfilesView: View {
                     .stroke(Color.secondary.opacity(0.25), lineWidth: 2)
                 Circle()
                     .trim(from: 0, to: min(max(progress, 0), 1))
-                    .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                    .stroke(ColorStore.shared.accentColor, style: StrokeStyle(lineWidth: 2, lineCap: .round))
                     .rotationEffect(.degrees(-90))
             }
             .frame(width: 14, height: 14)
@@ -209,7 +209,7 @@ private struct ProfileManagerRow: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
                     Image(systemName: profile.isActive ? "circle.fill" : "circle")
-                        .foregroundColor(profile.isActive ? .accentColor : Theme.textColor(for: colorScheme))
+                        .foregroundColor(profile.isActive ? ColorStore.shared.accentColor : Theme.textColor(for: colorScheme))
                         .frame(width: 20)
                         .onTapGesture { if isSelectable { controller.setActiveProfile(profile) } }
 
@@ -262,7 +262,7 @@ private struct ProfileManagerRow: View {
                 .fill(Color(nsColor: .windowBackgroundColor))
                 .overlay(
                     RoundedRectangle(cornerRadius: 8)
-                        .stroke(profile.isActive ? Color.accentColor : Color.gray.opacity(0.2), lineWidth: profile.isActive ? 1.2 : 1)
+                        .stroke(profile.isActive ? ColorStore.shared.accentColor : Color.gray.opacity(0.2), lineWidth: profile.isActive ? 1.2 : 1)
                 )
         )
         .opacity(isSelectable ? 1 : 0.45)

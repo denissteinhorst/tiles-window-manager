@@ -36,6 +36,9 @@ struct TilePreviewView: View {
     // External (injected) fill opacity for overlay mode tile highlight
     private let tileFillOpacity: Double?
 
+    // Observe accent color changes so highlight/strokes update immediately
+    @ObservedObject private var colorStore = ColorStore.shared
+
     private var rect: CGRect {
         TileUtils.calculateTileRect(start: startPoint, end: currentPoint)
     }
@@ -309,7 +312,7 @@ struct TilePreviewView: View {
                     // Highlight background opacity mapping:
                     // slider=0.00 => 7.5% visibility, slider=1.00 => 100% visibility
                     Rectangle()
-                        .fill(Color.accentColor)
+                        .fill(colorStore.accentColor)
                         .opacity(isHighlighted ? highlightBackgroundOpacity() : 0)
                         .animation(.easeInOut(duration: 0.12), value: isHighlighted)
                         .frame(width: rect.width, height: rect.height)
@@ -592,9 +595,9 @@ struct TilePreviewView: View {
             return Theme.dangerColor
         }
         if isPreview {
-            return isUndersized ? Theme.dangerColor : .accentColor
+            return isUndersized ? Theme.dangerColor : colorStore.accentColor
         }
-        return .accentColor
+        return colorStore.accentColor
     }
 
     // MARK: - Opacity Mapping (Highlight Slider)
@@ -632,9 +635,9 @@ struct TilePreviewView: View {
             return Theme.dangerColor
         }
         if isPreview {
-            return isUndersized ? Theme.dangerColor : .accentColor
+            return isUndersized ? Theme.dangerColor : colorStore.accentColor
         }
-        return .accentColor
+        return colorStore.accentColor
     }
 
     // Live resize snapping helper
@@ -680,7 +683,7 @@ struct TilePreviewView: View {
 
         // Build guidelines for any snapped edges
         var guides: [SnapGuide] = []
-        let accent = Color.accentColor
+    let accent = colorStore.accentColor
         let epsilon: CGFloat = 0.5
         if resizingLeft && abs(snapped.minX - proposed.minX) > epsilon { guides.append(SnapGuide(position: snapped.minX, isVertical: true, color: accent)) }
         if resizingRight && abs(snapped.maxX - proposed.maxX) > epsilon { guides.append(SnapGuide(position: snapped.maxX, isVertical: true, color: accent)) }
@@ -723,7 +726,7 @@ private extension TilePreviewView {
     func updateGuidelines(snapped: CGRect, original: CGRect, otherRects: [CGRect], monitor: Monitor) {
         // Build guidelines only for edges that actually snapped (difference beyond epsilon)
         var newGuides: [SnapGuide] = []
-        let accent = Color.accentColor
+    let accent = colorStore.accentColor
         let epsilon: CGFloat = 0.5
         if abs(snapped.minX - original.minX) > epsilon { newGuides.append(SnapGuide(position: snapped.minX, isVertical: true, color: accent)) }
         if abs(snapped.maxX - original.maxX) > epsilon { newGuides.append(SnapGuide(position: snapped.maxX, isVertical: true, color: accent)) }

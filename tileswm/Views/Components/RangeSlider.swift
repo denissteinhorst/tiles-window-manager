@@ -20,7 +20,8 @@ class CustomSliderCell: NSSliderCell {
         var filledRect = barRect
         filledRect.size.width = knobRect.midX - barRect.origin.x
 
-        NSColor.controlAccentColor.setFill()
+        // Dynamic accent (avoids stale SwiftUI Color bridging caching)
+        ColorStore.shared.accentNSColor.setFill()
         let filledPath = NSBezierPath(roundedRect: filledRect, xRadius: radius, yRadius: radius)
         filledPath.fill()
     }
@@ -187,6 +188,8 @@ struct SystemSlider: NSViewRepresentable {
         if !nsView.isCurrentlyEditing && abs(nsView.doubleValue - value) > 0.0001 {
             nsView.doubleValue = value
         }
+        // Redraw bar to reflect accent color changes immediately
+        nsView.setNeedsDisplay(nsView.bounds)
     }
 
     static func dismantleNSView(_ nsView: SliderView, coordinator: Coordinator) {
@@ -207,6 +210,8 @@ struct rangeSlider: View {
 
     // Track editing state only
     @State private var isEditing = false
+    @ObservedObject private var colorStore = ColorStore.shared
+    @State private var accentVersion: Int = 0
 
     init(
         debugStore: DebugStore,
@@ -262,6 +267,7 @@ struct rangeSlider: View {
                     }
                 )
                 .frame(height: 20)
+                .id(accentVersion) // force recreate when accent changes
 
                 if let trailingIcon = trailingIcon {
                     Image(systemName: trailingIcon)
@@ -277,6 +283,10 @@ struct rangeSlider: View {
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
+        }
+        .onReceive(colorStore.$accentColor) { _ in
+            // Increment to rebuild underlying NSView for immediate color update
+            accentVersion &+= 1
         }
     }
 }

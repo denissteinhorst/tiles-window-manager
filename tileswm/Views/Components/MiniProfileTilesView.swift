@@ -94,9 +94,9 @@ struct MiniProfileTilesView: View {
                             )
                             // Fill + semi-transparent stroke (50% opacity)
                             Path { $0.addRect(tileRect) }
-                                .fill(Color.accentColor.opacity(0.18))
+                                .fill(ColorStore.shared.accentColor.opacity(0.18))
                             Path { $0.addRect(tileRect) }
-                                .stroke(Color.accentColor.opacity(0.5), lineWidth: 0.8)
+                                .stroke(ColorStore.shared.accentColor.opacity(0.5), lineWidth: 0.8)
                         }
                     }
                 }

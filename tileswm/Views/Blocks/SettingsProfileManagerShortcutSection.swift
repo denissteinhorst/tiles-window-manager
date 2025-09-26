@@ -5,6 +5,7 @@ struct SettingsProfileManagerShortcutSection: View {
     @ObservedObject private var globalStore: GlobalStore
     @ObservedObject private var profileController = ProfileListViewController.shared
     @ObservedObject private var debugStore = DebugStore.shared
+    @ObservedObject private var colorStore = ColorStore.shared
 
     @State private var isRecording = false
     @State private var recordedShortcut: ProfileManagerShortcut?
@@ -102,7 +103,7 @@ private extension SettingsProfileManagerShortcutSection {
         .padding(.vertical, 8)
         .overlay(
             RoundedRectangle(cornerRadius: 10)
-                .stroke(isRecording ? Color.accentColor : Color.gray.opacity(0.3), lineWidth: isRecording ? 2 : 1)
+                .stroke(isRecording ? colorStore.accentColor : Color.gray.opacity(0.3), lineWidth: isRecording ? 2 : 1)
         )
         .background(Color.clear)
         .clipShape(RoundedRectangle(cornerRadius: 10))
@@ -220,7 +221,7 @@ private extension SettingsProfileManagerShortcutSection {
                         .padding(.vertical, 4)
                         .background(
                             RoundedRectangle(cornerRadius: 5)
-                                .fill(isPlaceholder ? Color.primary.opacity(0.05) : (isRecording ? Color.accentColor.opacity(0.18) : Color.primary.opacity(0.08)))
+                                .fill(isPlaceholder ? Color.primary.opacity(0.05) : (isRecording ? colorStore.accentColor.opacity(0.18) : Color.primary.opacity(0.08)))
                         )
                         .overlay(
                             RoundedRectangle(cornerRadius: 5)

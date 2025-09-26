@@ -68,7 +68,7 @@ struct SettingsColorPreferenceSection: View {
                         ForEach(AccentColorPreference.allCases) { pref in
                             HStack(spacing: 6) {
                                 Circle()
-                                    .fill(pref == .system ? ColorStore.shared.accentColor : pref.color)
+                                    .fill(pref == .system ? Color(NSColor.controlAccentColor) : pref.color)
                                     .frame(width: 10, height: 10)
                                 Text(pref.description)
                             }
