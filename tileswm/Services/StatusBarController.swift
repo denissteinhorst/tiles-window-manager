@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 
 /// Native status bar controller using a classic NSMenu (system decides placement & style).
 final class StatusBarController: NSObject, NSMenuDelegate {
@@ -8,12 +9,14 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private let profileController = ProfileListViewController.shared
     private let profileStore = ProfileStore.shared
     private let globalStore = GlobalStore.shared
+    private var cancellables = Set<AnyCancellable>()
 
     private override init() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         super.init()
         configureStatusItem()
         rebuildMenu()
+        observeProfileChanges()
     }
 
     private func configureStatusItem() {
@@ -42,6 +45,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
         // Accessibility state section
         if !globalStore.global.hasAccessibilityPerm {
+            // Keep existing limited menu ordering for no-permission scenario (unchanged)
             let noPerm = NSMenuItem(title: "No Authorization to move Windows", action: nil, keyEquivalent: "")
             noPerm.isEnabled = false
             menu.addItem(noPerm)
@@ -50,36 +54,46 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             authorize.image = symbol("lock.open")
             menu.addItem(authorize)
             menu.addItem(.separator())
+            addAction(title: "Quit TilesWM", iconSystemName: "xmark", selector: #selector(quitApp), to: menu)
         } else {
-            // Profiles section
+            // 1. Profiles section (header + list)
             addProfilesSection(to: menu)
+            // 2. Divider after profiles list
             menu.addItem(.separator())
+            // 3. Profile Manager
+            addAction(title: "Profile Manager…", iconSystemName: "folder", selector: #selector(openProfileManager), to: menu)
+            // 4. Settings
+            addAction(title: "Settings", iconSystemName: "gearshape", selector: #selector(openSettings), to: menu)
+            // 5. About
+            addAction(title: "About", iconSystemName: "info.circle", selector: #selector(openAbout), to: menu)
+            // 6. Divider
+            menu.addItem(.separator())
+            // 7. Test Alert
+            addAction(title: "Test Alert", iconSystemName: "exclamationmark.triangle", selector: #selector(testAlert), to: menu)
+            // 8. Divider
+            menu.addItem(.separator())
+            // 9. Quit
+            addAction(title: "Quit TilesWM", iconSystemName: "xmark", selector: #selector(quitApp), to: menu)
         }
-
-        // Standard actions
-        addAction(title: "About", iconSystemName: "info.circle", selector: #selector(openAbout), to: menu)
-        addAction(title: "Settings", iconSystemName: "gearshape", selector: #selector(openSettings), to: menu)
-        addAction(title: "Restart TilesWM", iconSystemName: "arrow.clockwise", selector: #selector(restartApp), to: menu)
-        menu.addItem(.separator())
-        addAction(title: "Test Alert", iconSystemName: "exclamationmark.triangle", selector: #selector(testAlert), to: menu)
-        menu.addItem(.separator())
-        addAction(title: "Quit TilesWM", iconSystemName: "xmark", selector: #selector(quitApp), to: menu)
 
         statusItem.menu = menu
     }
 
     private func addProfilesSection(to menu: NSMenu) {
-        // Add a creation row if below max
-        if profileStore.profiles.count < 8 {
-            let add = NSMenuItem(title: "Profile Manager…", action: #selector(openProfileManager), keyEquivalent: "")
-            add.target = self
-            add.image = symbol("folder")
-            menu.addItem(add)
-            menu.addItem(.separator())
-        }
+        // Section header (small, disabled label similar to system category headers) – now always first
+        let headerItem = NSMenuItem()
+        headerItem.isEnabled = false
+        headerItem.attributedTitle = NSAttributedString(
+            string: "🟢Profiles",
+            attributes: [
+                .font: NSFont.systemFont(ofSize: 11, weight: .semibold),
+                .foregroundColor: NSColor.secondaryLabelColor
+            ]
+        )
+        menu.addItem(headerItem)
 
-        // Profile list items (custom attributed title; no checkmark alignment shift)
-        for profile in profileStore.profiles.sorted(by: { $0.name.lowercased() < $1.name.lowercased() }) {
+        // Use the raw stored order (insertion / persisted order) to match Profile Manager exactly
+        for profile in profileStore.profiles {
             let item = NSMenuItem()
             item.action = #selector(selectProfile(_:))
             item.target = self
@@ -154,8 +168,6 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         } catch { print("Settings error: \(error)") }
     }
 
-    @objc private func restartApp() { restartApplication() }
-
     @objc private func testAlert() {
         ErrorAlertViewController.shared.showError(
             error: NSError(domain: "TestError", code: 42, userInfo: [NSLocalizedDescriptionKey: "This is a test error"]),
@@ -172,9 +184,23 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
     // MARK: - NSMenuDelegate
     func menuWillOpen(_ menu: NSMenu) {
+        // Ensure menu is always up-to-date just before opening
+        rebuildMenu()
         profileController.updateMonitorStatus()
     }
     func menuDidClose(_ menu: NSMenu) {
         profileController.finalizeEdits()
+    }
+}
+
+// MARK: - Observers
+private extension StatusBarController {
+    func observeProfileChanges() {
+        profileStore.$profiles
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.rebuildMenu()
+            }
+            .store(in: &cancellables)
     }
 }

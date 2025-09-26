@@ -8,6 +8,7 @@ struct TrayMenuView: View {
         VStack(spacing: 0) {
             if globalStore.global.hasAccessibilityPerm {
                 TitleBar()
+                ProfilesHeader()
                 AddProfileRow()
                 ProfileListView()
                 MenuSection()
@@ -39,6 +40,23 @@ struct TrayMenuView: View {
     }
 }
 
+struct ProfilesHeader: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        // System-style section label (like Control Center / menu extra category headers)
+        Text("PROFILES")
+            .font(.system(size: 10, weight: .semibold, design: .default))
+            .foregroundColor(.secondary)
+            .tracking(0.8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 6) // align with menu item horizontal padding
+            .padding(.top, 4)
+            .padding(.bottom, 2)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
 struct TitleBar: View {
     @Environment(\.colorScheme) private var colorScheme
     @EnvironmentObject private var globalStore: GlobalStore
@@ -49,7 +67,7 @@ struct TitleBar: View {
                 .font(.system(size: Theme.Sizes.titleFontSize, weight: .bold))
                 .padding(.leading, 4)
                 .padding(.top, Theme.Padding.vertical)
-                .padding(.bottom, -4)
+                .padding(.bottom, 2) // leave a little space before section header
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .foregroundColor(Theme.textColor(for: colorScheme))
         }
