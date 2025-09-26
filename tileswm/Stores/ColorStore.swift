@@ -62,8 +62,7 @@ class ColorStore: ObservableObject {
                 self.accentNSColor = sys
                 self.accentColor = sys.toColor()
             } else {
-                if let hex = preference.hex { self.accentNSColor = NSColor(hexString: hex) }
-                else { self.accentNSColor = NSColor.controlAccentColor }
+                self.accentNSColor = preference.nsColor
                 self.accentColor = preference.color
             }
         }

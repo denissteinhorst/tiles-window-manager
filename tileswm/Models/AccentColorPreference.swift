@@ -30,26 +30,33 @@ enum AccentColorPreference: String, Codable, CaseIterable, Identifiable, CustomS
         }
     }
 
-    /// Raw hex code (without #) for each custom color option.
-    /// Values provided by user request. We intentionally keep case names stable (e.g. `.purple`) for backward compatibility
-    /// while mapping to the requested violet hex.
-    var hex: String? { // nil for system (use macOS accent)
+    /// Concrete SwiftUI Color for the preference (system defers to the current macOS accent color via Color.accentColor).
+    var color: Color {
         switch self {
-        case .system: return nil
-        case .blue: return "037aff"
-        case .purple: return "a550a7" // user provided violet
-        case .pink: return "f84f9e"
-        case .red: return "ff5257"
-        case .orange: return "f6831b"
-        case .yellow: return "ffc600"
-        case .green: return "62ba46"
-        case .graphite: return "8b8b8c"
+        case .system: return Color.accentColor
+        case .blue: return .blue
+        case .purple: return .purple
+        case .pink: return .pink
+        case .red: return .red
+        case .orange: return .orange
+        case .yellow: return .yellow
+        case .green: return .green
+        case .graphite: return .gray
         }
     }
 
-    /// Concrete SwiftUI Color for the preference (system uses current controlAccentColor at runtime via ColorStore).
-    var color: Color {
-        if let hex = hex { return Color(hex: hex) }
-        return Color.accentColor
+    /// Native NSColor counterpart (used by ColorStore for AppKit contexts)
+    var nsColor: NSColor {
+        switch self {
+        case .system: return NSColor.controlAccentColor
+        case .blue: return .systemBlue
+        case .purple: return .systemPurple
+        case .pink: return .systemPink
+        case .red: return .systemRed
+        case .orange: return .systemOrange
+        case .yellow: return .systemYellow
+        case .green: return .systemGreen
+        case .graphite: return .systemGray
+        }
     }
 }

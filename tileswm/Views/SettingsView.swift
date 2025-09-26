@@ -199,7 +199,7 @@ struct SettingsView: View {
 
                 tabContent
             }
-            .frame(minWidth: 800, minHeight: 950)
+            .frame(minWidth: 800, minHeight: 920)
             .accentColor(colorStore.accentColor) // Legacy modifier for older APIs still in use
             .tint(colorStore.accentColor) // Ensure pickers, sliders etc. adopt custom accent
             .alert(alertTitle, isPresented: $showAlert) {
