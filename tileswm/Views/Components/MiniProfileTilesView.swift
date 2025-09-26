@@ -54,6 +54,11 @@ struct MiniProfileTilesView: View {
             let bh = max(1, bounding.height)
             let scale = min(size.width / bw, size.height / bh)
             let monitorGap: CGFloat = 4 * scale // gap inside preview between monitors visually
+            // Center content vertically & horizontally inside available geometry
+            let contentWidth = bw * scale
+            let contentHeight = bh * scale
+            let horizontalOffset = max(0, (size.width - contentWidth) / 2)
+            let verticalOffset = max(0, (size.height - contentHeight) / 2)
 
             ZStack {
                 if visuals.isEmpty || visuals.allSatisfy({ $0.tiles.isEmpty }) {
@@ -66,27 +71,18 @@ struct MiniProfileTilesView: View {
                         )
                 } else {
                     ForEach(visuals) { mv in
-                        // Monitor rect (no vertical flip now)
-                        let monitorRect = CGRect(x: mv.frame.minX * scale,
-                                                 y: mv.frame.minY * scale,
+                        // Monitor rect (centered using offsets)
+                        let monitorRect = CGRect(x: mv.frame.minX * scale + horizontalOffset,
+                                                 y: mv.frame.minY * scale + verticalOffset,
                                                  width: mv.frame.width * scale,
                                                  height: mv.frame.height * scale)
 
-                        // Monitor background & border
+                        // Monitor background & border (no index badge anymore)
                         let insetRect = monitorRect.insetBy(dx: monitorGap/4, dy: monitorGap/4)
                         Path { $0.addRect(insetRect) }
                             .fill(Color.secondary.opacity(0.08))
                         Path { $0.addRect(insetRect) }
                             .stroke(Color.secondary.opacity(0.45), lineWidth: 1)
-                            .overlay(
-                                Text("\(mv.monitorIndex + 1)")
-                                    .font(.system(size: 7, weight: .bold, design: .monospaced))
-                                    .foregroundColor(.secondary.opacity(0.75))
-                                    .padding(2)
-                                    .background(Color.secondary.opacity(0.15))
-                                    .clipShape(RoundedRectangle(cornerRadius: 2))
-                                    .position(x: insetRect.minX + 10, y: insetRect.minY + 8)
-                            )
 
                         // Tiles (no numbering)
                         ForEach(Array(mv.tiles.enumerated()), id: \.offset) { _, tile in
@@ -96,10 +92,11 @@ struct MiniProfileTilesView: View {
                                 width: max(1, tile.width * scale - monitorGap/4),
                                 height: max(1, tile.height * scale - monitorGap/4)
                             )
+                            // Fill + semi-transparent stroke (50% opacity)
                             Path { $0.addRect(tileRect) }
-                                .fill(Color.accentColor.opacity(0.12))
+                                .fill(Color.accentColor.opacity(0.18))
                             Path { $0.addRect(tileRect) }
-                                .stroke(Color.accentColor.opacity(0.85), lineWidth: 0.8)
+                                .stroke(Color.accentColor.opacity(0.5), lineWidth: 0.8)
                         }
                     }
                 }
