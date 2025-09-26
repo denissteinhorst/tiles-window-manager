@@ -160,6 +160,21 @@ class WindowManager {
                 }
             }
             .store(in: &cancellables)
+
+        // ALSO observe full profiles array so property edits (like tileOverlayOpacity) on the active profile
+        // are reflected in real-time. Previously, only changing the active profile triggered an update, so
+        // adjustments to the highlight opacity slider did not propagate to the cached activeProfile here.
+        profileStore.$profiles
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] profiles in
+                guard let self = self, let currentId = self.currentProfileId else { return }
+                if let updated = profiles.first(where: { $0.id == currentId }), updated != self.activeProfile {
+                    self.activeProfile = updated
+                    // If an overlay highlight window is currently visible, refresh its appearance immediately.
+                    self.updateOverlayWindowAppearance()
+                }
+            }
+            .store(in: &cancellables)
     }
 
     deinit {
@@ -1033,11 +1048,12 @@ class WindowManager {
         let highlightView = NSView(frame: NSRect(origin: .zero, size: rect.size))
         highlightView.wantsLayer = true
         let profile = self.activeProfile
-        let slider = min(max(profile?.tileOverlayOpacity ?? 1.0, 0.0), 1.0) // 0..1
-        // Mapping (same as TilePreviewView overlay mode):
-        // background base 7.5% -> 100%
-        let backgroundAlpha = 0.075 + (1.0 - 0.075) * slider
-        let strokeAlphaHighlighted = 0.10 + (1.0 - 0.10) * slider
+        // Slider user-facing range is 0.05 ... 1.00. Normalize to 0..1 before interpolation so that
+        // 0.05 corresponds exactly to the defined minimal visibility (7.5% / 5% / 10%).
+        let raw = min(max(profile?.tileOverlayOpacity ?? 1.0, 0.05), 1.0)
+        let normalized = (raw - 0.05) / (1.0 - 0.05)
+        let backgroundAlpha = 0.075 + (1.0 - 0.075) * normalized
+        let strokeAlphaHighlighted = 0.10 + (1.0 - 0.10) * normalized
         highlightView.layer?.backgroundColor = NSColor.controlAccentColor.withAlphaComponent(backgroundAlpha).cgColor
         highlightView.layer?.borderWidth = 2
         highlightView.layer?.borderColor = NSColor.controlAccentColor.withAlphaComponent(strokeAlphaHighlighted).cgColor
@@ -1045,6 +1061,17 @@ class WindowManager {
 
         window.contentView = highlightView
         return window
+    }
+
+    // Refresh the overlay window's layer colors based on the current active profile's highlight slider value
+    private func updateOverlayWindowAppearance() {
+        guard let highlightView = overlayWindow?.contentView, let layer = highlightView.layer, let profile = activeProfile else { return }
+        let raw = min(max(profile.tileOverlayOpacity, 0.05), 1.0)
+        let normalized = (raw - 0.05) / (1.0 - 0.05)
+        let backgroundAlpha = 0.075 + (1.0 - 0.075) * normalized
+        let strokeAlphaHighlighted = 0.10 + (1.0 - 0.10) * normalized
+        layer.backgroundColor = NSColor.controlAccentColor.withAlphaComponent(backgroundAlpha).cgColor
+        layer.borderColor = NSColor.controlAccentColor.withAlphaComponent(strokeAlphaHighlighted).cgColor
     }
 
     // Showing the available tiles from the ProfileEditorView as a transparent overlay
