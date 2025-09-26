@@ -601,7 +601,12 @@ struct TilePreviewView: View {
     // The highlight slider value (0..1) is provided as tileFillOpacity.
     // At 0.00 we want slight visibility: strokes 5%, highlighted stroke 10%, highlight background 7.5%.
     // At 1.00 everything should be 100% visible.
-    private func sliderValue() -> Double { min(max(tileFillOpacity ?? 1.0, 0.0), 1.0) }
+    private func sliderValue() -> Double {
+        // Slider now ranges 0.05 ... 1.0 visually. Normalize to 0..1 for interpolation.
+        let raw = min(max(tileFillOpacity ?? 1.0, 0.05), 1.0)
+        let normalized = (raw - 0.05) / (1.0 - 0.05)
+        return normalized
+    }
 
     private func strokeOpacity(isHighlighted: Bool) -> Double {
         // In editor (non-overlay) mode keep strokes fully visible (unless deleting)

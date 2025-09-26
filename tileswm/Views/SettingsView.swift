@@ -6,6 +6,10 @@ import Combine
 // Notification to allow external components to switch the settings tab even when the window is already open
 extension Notification.Name {
     static let switchSettingsTab = Notification.Name("SwitchSettingsTab")
+    // Fired when the user presses the Reset Settings button so dependent
+    // UI components (like color preference sliders) can immediately update
+    // their local @State values without waiting for store propagation.
+    static let resetColorPreferences = Notification.Name("ResetColorPreferences")
 }
 
 struct SettingsView: View {
@@ -71,18 +75,18 @@ struct SettingsView: View {
     EventTapManager.shared.endProfileManagerShortcutCapture()
 
         // Reset core settings
-        globalStore.updateUtilityKey(.leftShift)
-        globalStore.updateDebounceDelay(0.25)
-        globalStore.updateDebugState(false)
+        globalStore.updateUtilityKey(DefaultConfiguration.utilityKey)
+        globalStore.updateDebounceDelay(DefaultConfiguration.debounceDelay)
+        globalStore.updateDebugState(DefaultConfiguration.debugMode)
+        globalStore.updateLanguage(DefaultConfiguration.language)
 
     // Force re-assignment of the Profile Manager shortcut even if it was already set to same combo
         // by clearing first (avoids potential stale state in observers)
     globalStore.updateProfileManagerShortcut(nil)
 
         // Set default Profile Manager shortcut to CMD+SHIFT+D (keyCode 2 on macOS ANSI/ISO)
-        let desiredChar: Character = "d"
-        let dKeyCode: UInt16 = 2 // known hardware code for 'D'
-        // Even if dynamic lookup fails, we still apply the fallback 2 to ensure a default exists.
+    // Use explicit desired character to avoid accessing private properties of the shortcut type
+    let desiredChar: Character = "d"
         if KeyCodeLookup.keyCode(for: desiredChar) == nil {
             DebugStore.shared.addMessage(
                 source: "SettingsView",
@@ -90,13 +94,32 @@ struct SettingsView: View {
                 group: "Informal"
             )
         }
-        let defaultShortcut = ProfileManagerShortcut(keyCode: dKeyCode, modifiers: [.command, .shift], character: String(desiredChar))
-        globalStore.updateProfileManagerShortcut(defaultShortcut)
+        globalStore.updateProfileManagerShortcut(DefaultConfiguration.profileManagerShortcut)
         DebugStore.shared.addMessage(
             source: "SettingsView",
-            message: "Settings reset to defaults (utility key, debounce, debug mode, profile manager shortcut CMD+SHIFT+D using keyCode 2)",
+            message: "Settings reset to defaults (utility key: Left Shift, release delay: \(String(format: "%.2f", DefaultConfiguration.debounceDelay)), debug mode: OFF, language: English, profile manager shortcut CMD+SHIFT+D, overlay opacity: \(String(format: "%.2f", DefaultConfiguration.overlayOpacity)), highlight opacity: \(String(format: "%.2f", DefaultConfiguration.tileOverlayOpacity)))",
             group: "Informal"
         )
+
+        // Reset per-profile visual sliders (overlay + tile highlight) to 0.25
+        if var active = profileController.profiles.first(where: { $0.isActive }) ?? profileController.profiles.first {
+            var mutated = active
+            mutated.overlayOpacity = DefaultConfiguration.overlayOpacity
+            mutated.tileOverlayOpacity = DefaultConfiguration.tileOverlayOpacity
+            mutated.accentColorPreference = DefaultConfiguration.accentColorPreference
+            profileController.updateProfile(mutated)
+            // Also force accent color store back to system so UI reflects default immediately
+            ColorStore.shared.updateAccentColor(for: DefaultConfiguration.accentColorPreference)
+            DebugStore.shared.addMessage(
+                source: "SettingsView",
+                message: "Overlay opacity reset to \(String(format: "%.2f", DefaultConfiguration.overlayOpacity)); tile highlight opacity reset to \(String(format: "%.2f", DefaultConfiguration.tileOverlayOpacity)); accent color preference set to system",
+                group: "Informal"
+            )
+            // Proactively broadcast on next run loop tick so dependent views see updated profile first
+            DispatchQueue.main.async {
+                NotificationCenter.default.post(name: .resetColorPreferences, object: nil)
+            }
+        }
     }
 
     private func handleWipeProfiles() {

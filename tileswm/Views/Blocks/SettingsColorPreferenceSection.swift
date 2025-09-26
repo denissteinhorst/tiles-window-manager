@@ -4,7 +4,7 @@ struct SettingsColorPreferenceSection: View {
     @ObservedObject var profileController: ProfileListViewController
     @State private var selectedPreference: AccentColorPreference = .system
     @State private var overlayOpacity: Double = 0.25
-    @State private var tileOverlayOpacity: Double = 0.18
+    @State private var tileOverlayOpacity: Double = 0.25
     @ObservedObject private var colorStore = ColorStore.shared
     @ObservedObject private var debugStore = DebugStore.shared
 
@@ -117,7 +117,7 @@ struct SettingsColorPreferenceSection: View {
                                 leadingIcon: "circle.dotted",
                                 trailingIcon: "circle.inset.filled",
                                 format: "%.2f",
-                                unit: nil
+                                unit: "percent"
                             )
                             .frame(width: 250)
                         }
@@ -128,7 +128,7 @@ struct SettingsColorPreferenceSection: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("🟢Tile Highlight Opacity")
                                 .font(.headline)
-                            Text("🟢Controls the fill opacity of individual tiles in overlay mode. Border remains brighter maintaining visual gap.")
+                            Text("🟢Range 0.05–1.00. At 0.05: strokes 5%, highlighted strokes 10%, fill 7.5%. At 1.00 everything 100%.")
                                 .font(.footnote)
                                 .foregroundColor(.gray)
                                 .frame(maxWidth: 500, alignment: .leading)
@@ -144,12 +144,12 @@ struct SettingsColorPreferenceSection: View {
                                         commitTileOverlayOpacity(val)
                                     }
                                 ),
-                                range: 0...1.0,
+                                range: 0.05...1.0,
                                 step: 0.01,
                                 leadingIcon: "circle.dotted",
                                 trailingIcon: "circle.inset.filled",
                                 format: "%.2f",
-                                unit: nil
+                                unit: "percent"
                             )
                             .frame(width: 250)
                         }
@@ -180,6 +180,41 @@ struct SettingsColorPreferenceSection: View {
                     tileOverlayOpacity = profile.tileOverlayOpacity
                 }
             }
+        }
+        // Respond instantly to global reset triggered in SettingsView
+        .onReceive(NotificationCenter.default.publisher(for: .resetColorPreferences)) { _ in
+            // Disable implicit animations to avoid flicker
+            withAnimation(.none) {
+                selectedPreference = .system
+                overlayOpacity = 0.25
+                tileOverlayOpacity = 0.25
+            }
+            // Forcefully persist even if values appear unchanged due to threshold logic
+            forcePersistReset()
+        }
+    }
+}
+
+// MARK: - Forced Reset Persistence Helpers
+private extension SettingsColorPreferenceSection {
+    func forcePersistReset() {
+        // We bypass the diff threshold by writing directly when needed.
+        if var profile = activeProfile {
+            var modified = profile
+            var changed = false
+            if modified.accentColorPreference != .system { modified.accentColorPreference = .system; changed = true }
+            if abs(modified.overlayOpacity - 0.25) > 0.000001 { modified.overlayOpacity = 0.25; changed = true }
+            if abs(modified.tileOverlayOpacity - 0.25) > 0.000001 { modified.tileOverlayOpacity = 0.25; changed = true }
+            if changed {
+                profileController.updateProfile(modified)
+                debugStore.addMessage(
+                    source: "SettingsColorPreferenceSection",
+                    message: "Forced reset persisted: accentColorPreference=system overlayOpacity=0.25 tileOverlayOpacity=0.25",
+                    group: "Settings"
+                )
+            }
+            // Update accent color store explicitly (in case profile was already system to avoid stale UI)
+            ColorStore.shared.updateAccentColor(for: .system)
         }
     }
 }
