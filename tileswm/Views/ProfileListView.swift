@@ -5,85 +5,59 @@ struct ProfileListView: View {
     @StateObject private var profileController = ProfileListViewController.shared
     @ObservedObject private var profileStore = ProfileStore.shared
     @State private var lastCreatedProfileId: UUID?
-    @State private var dragOverProfileId: UUID? = nil
     @State private var dragItem: Profile? = nil
     @State private var isDragging: Bool = false
+    @State private var dragOverSlotIndex: Int? = nil
+    @State private var pendingReorderWorkItem: DispatchWorkItem?
+    @State private var pendingReorderSlotIndex: Int?
+    private let reorderDebounceInterval: TimeInterval = 0.12
 
     var body: some View {
-        ScrollViewReader { proxy in
+        let orderedProfiles = profileStore.profiles.sorted { $0.order < $1.order }
+
+        return ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: 0) {
                     if profileStore.profiles.isEmpty {
                         EmptyStateView()
                     } else {
-                        // Use persisted ordering (already sorted by controller/store)
-                        let orderedProfiles = profileStore.profiles.sorted { $0.order < $1.order }
+                        ForEach(orderedProfiles.indices, id: \.self) { index in
+                            let profile = orderedProfiles[index]
 
-                        ForEach(Array(orderedProfiles.enumerated()), id: \.element.id) { index, profile in
-                            VStack(spacing: 0) {
-                                // Animated placeholder gap BEFORE the target row when hovering a drop position
-                                if dragOverProfileId == profile.id && dragItem != nil && dragItem?.id != profile.id {
-                                    DragPlaceholder()
-                                        .transition(.asymmetric(insertion: .opacity.combined(with: .scale), removal: .opacity))
-                                }
+                            dropSlotView(for: index, orderedProfiles: orderedProfiles, proxy: proxy)
 
-                                ProfileRowView(
-                                    profile: profile,
-                                    onEdit: { _ in },
-                                    onDelete: profileController.deleteProfile,
-                                    controller: profileController,
-                                    autoEdit: profile.id == profileController.newProfileId,
-                                    dragItem: $dragItem,
-                                    isDragging: $isDragging
-                                )
-                                .id(profile.id)
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 2)
-                                        .stroke(Color.accentColor.opacity(dragOverProfileId == profile.id ? 0.6 : 0), lineWidth: 1)
-                                )
-                                .opacity(dragItem?.id == profile.id && isDragging ? 0.55 : 1)
-                                .scaleEffect(dragItem?.id == profile.id && isDragging ? 0.985 : 1)
-                                .animation(.spring(response: 0.28, dampingFraction: 0.85), value: dragItem?.id == profile.id && isDragging)
-                                .onDrop(of: [UTType.text], delegate: ProfileDropDelegate(
-                                    target: profile,
-                                    current: $dragItem,
-                                    profiles: orderedProfiles,
-                                    controller: profileController,
-                                    dragOverProfileId: $dragOverProfileId,
-                                    autoScroll: { targetId in
-                                        guard let idx = orderedProfiles.firstIndex(where: { $0.id == targetId }) else { return }
-                                        // Basic auto-scroll heuristic near top/bottom of list
-                                        if idx < 2 {
-                                            withAnimation { proxy.scrollTo(targetId, anchor: .top) }
-                                        } else if idx > orderedProfiles.count - 3 {
-                                            withAnimation { proxy.scrollTo(targetId, anchor: .bottom) }
-                                        }
-                                    }
-                                ))
+                            ProfileRowView(
+                                profile: profile,
+                                onEdit: { _ in },
+                                onDelete: profileController.deleteProfile,
+                                controller: profileController,
+                                autoEdit: profile.id == profileController.newProfileId,
+                                dragItem: $dragItem,
+                                isDragging: $isDragging
+                            )
+                            .id(profile.id)
+                            .opacity(dragItem?.id == profile.id && isDragging ? 0.55 : 1)
+                            .scaleEffect(dragItem?.id == profile.id && isDragging ? 0.985 : 1)
+                            .animation(.spring(response: 0.28, dampingFraction: 0.85), value: dragItem?.id == profile.id && isDragging)
 
-                                if index < orderedProfiles.count - 1 {
-                                    Divider()
-                                        .padding(.top, -4)
-                                        .padding(.bottom, 4)
-                                }
+                            if index < orderedProfiles.count - 1 {
+                                Divider()
+                                    .padding(.top, -4)
+                                    .padding(.bottom, 4)
                             }
+                        }
+
+                        if !orderedProfiles.isEmpty {
+                            dropSlotView(for: orderedProfiles.count, orderedProfiles: orderedProfiles, proxy: proxy)
                         }
                     }
                 }
-                .animation(.spring(response: 0.32, dampingFraction: 0.86), value: dragOverProfileId)
+                .animation(.spring(response: 0.32, dampingFraction: 0.86), value: dragOverSlotIndex)
                 .padding(.vertical, 4)
             }
-            .onChange(of: dragOverProfileId) { _, newValue in
-                // Additional reactive auto-scroll if the placeholder appears close to boundaries
+            .onChange(of: dragOverSlotIndex) { _, newValue in
                 guard let newValue = newValue else { return }
-                let orderedProfiles = profileStore.profiles.sorted { $0.order < $1.order }
-                if let idx = orderedProfiles.firstIndex(where: { $0.id == newValue }) {
-                    if idx < 1 {
-                        withAnimation { proxy.scrollTo(newValue, anchor: .top) }
-                    } else if idx > orderedProfiles.count - 2 {
-                        withAnimation { proxy.scrollTo(newValue, anchor: .bottom) }
-                    }
-                }
+                autoScroll(to: newValue, in: proxy)
             }
         }
         .onReceive(profileController.$newProfileId) { newId in
@@ -91,6 +65,157 @@ struct ProfileListView: View {
                 lastCreatedProfileId = newId
             }
         }
+        .onChange(of: dragItem?.id) { _, newValue in
+            if newValue == nil {
+                cancelPendingReorder()
+                dragOverSlotIndex = nil
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func dropSlotView(for slotIndex: Int, orderedProfiles: [Profile], proxy: ScrollViewProxy) -> some View {
+        DropSlotArea(
+            isActive: dragOverSlotIndex == slotIndex,
+            isEdgeSlot: slotIndex == 0 || slotIndex == orderedProfiles.count,
+            isDragging: isDragging
+        )
+        .onDrop(of: [UTType.text], delegate: ProfileSlotDropDelegate(
+            slotIndex: slotIndex,
+            current: $dragItem,
+            dragOverSlotIndex: $dragOverSlotIndex,
+            autoScroll: { slot in
+                autoScroll(to: slot, in: proxy)
+            },
+            scheduleReorder: { dragged, slot in
+                scheduleReorder(for: dragged, targetSlot: slot)
+            },
+            commitReorder: { dragged, slot in
+                commitReorder(for: dragged, targetSlot: slot)
+            },
+            cancelPendingReorder: { slot in
+                cancelPendingReorder(matchingSlot: slot)
+            }
+        ))
+    }
+
+    private func autoScroll(to slot: Int, in proxy: ScrollViewProxy) {
+        let orderedProfiles = profileStore.profiles.sorted { $0.order < $1.order }
+        guard !orderedProfiles.isEmpty else { return }
+
+        let clampedSlot = max(0, min(slot, orderedProfiles.count))
+
+        if clampedSlot == 0 {
+            if let firstId = orderedProfiles.first?.id {
+                withAnimation { proxy.scrollTo(firstId, anchor: .top) }
+            }
+            return
+        }
+
+        if clampedSlot == orderedProfiles.count {
+            if let lastId = orderedProfiles.last?.id {
+                withAnimation { proxy.scrollTo(lastId, anchor: .bottom) }
+            }
+            return
+        }
+
+        let anchorId = orderedProfiles[clampedSlot].id
+        if clampedSlot <= 1 {
+            withAnimation { proxy.scrollTo(anchorId, anchor: .top) }
+        } else if clampedSlot >= orderedProfiles.count - 1 {
+            withAnimation { proxy.scrollTo(anchorId, anchor: .bottom) }
+        } else {
+            withAnimation { proxy.scrollTo(anchorId, anchor: .center) }
+        }
+    }
+
+    private func scheduleReorder(for dragged: Profile, targetSlot: Int) {
+        pendingReorderWorkItem?.cancel()
+        pendingReorderSlotIndex = targetSlot
+
+        let workItem = DispatchWorkItem { [draggedId = dragged.id, targetSlot] in
+            performReorder(draggedId: draggedId, targetSlot: targetSlot)
+        }
+
+        pendingReorderWorkItem = workItem
+        DispatchQueue.main.asyncAfter(deadline: .now() + reorderDebounceInterval, execute: workItem)
+    }
+
+    private func commitReorder(for dragged: Profile, targetSlot: Int) {
+        cancelPendingReorder()
+        performReorder(draggedId: dragged.id, targetSlot: targetSlot)
+    }
+
+    private func cancelPendingReorder(matchingSlot targetSlot: Int? = nil) {
+        if let targetSlot,
+           let pendingTargetSlot = pendingReorderSlotIndex,
+           targetSlot != pendingTargetSlot {
+            return
+        }
+        pendingReorderWorkItem?.cancel()
+        pendingReorderWorkItem = nil
+        pendingReorderSlotIndex = nil
+    }
+
+    @MainActor
+    private func performReorder(draggedId: UUID, targetSlot: Int) {
+        let orderedProfiles = profileStore.profiles.sorted { $0.order < $1.order }
+        guard let fromIndex = orderedProfiles.firstIndex(where: { $0.id == draggedId }) else { return }
+
+        let clampedSlot = max(0, min(targetSlot, orderedProfiles.count))
+        if clampedSlot == fromIndex || clampedSlot == fromIndex + 1 {
+            pendingReorderSlotIndex = nil
+            pendingReorderWorkItem = nil
+            return
+        }
+
+        profileController.moveProfile(fromOffsets: IndexSet(integer: fromIndex), toOffset: clampedSlot)
+        pendingReorderSlotIndex = nil
+        pendingReorderWorkItem = nil
+    }
+}
+
+// MARK: - Drop Delegate for slot-based reordering
+private struct ProfileSlotDropDelegate: DropDelegate {
+    let slotIndex: Int
+    @Binding var current: Profile?
+    @Binding var dragOverSlotIndex: Int?
+    var autoScroll: (Int) -> Void = { _ in }
+    var scheduleReorder: (Profile, Int) -> Void
+    var commitReorder: (Profile, Int) -> Void
+    var cancelPendingReorder: (Int?) -> Void
+
+    func dropEntered(info: DropInfo) {
+        guard let current = current else { return }
+        if dragOverSlotIndex != slotIndex {
+            dragOverSlotIndex = slotIndex
+        }
+        scheduleReorder(current, slotIndex)
+        autoScroll(slotIndex)
+    }
+
+    func validateDrop(info: DropInfo) -> Bool { true }
+
+    func performDrop(info: DropInfo) -> Bool {
+        guard let current = current else {
+            cancelPendingReorder(nil)
+            dragOverSlotIndex = nil
+            return false
+        }
+
+        cancelPendingReorder(nil)
+        commitReorder(current, slotIndex)
+        dragOverSlotIndex = nil
+        self.current = nil
+        autoScroll(slotIndex)
+        return true
+    }
+
+    func dropExited(info: DropInfo) {
+        if dragOverSlotIndex == slotIndex {
+            dragOverSlotIndex = nil
+        }
+        cancelPendingReorder(slotIndex)
     }
 }
 
@@ -306,37 +431,47 @@ struct ProfileRowView: View {
 // MARK: - Drop Delegate for profile reordering
 
 private struct ProfileDropDelegate: DropDelegate {
-    let target: Profile
+    let slotIndex: Int
     @Binding var current: Profile?
-    let profiles: [Profile]
-    let controller: ProfileListViewController
-    @Binding var dragOverProfileId: UUID?
-    var autoScroll: (UUID) -> Void = { _ in }
+    @Binding var dragOverSlotIndex: Int?
+    var autoScroll: (Int) -> Void = { _ in }
+    var scheduleReorder: (Profile, Int) -> Void
+    var commitReorder: (Profile, Int) -> Void
+    var cancelPendingReorder: (Int?) -> Void
 
     func dropEntered(info: DropInfo) {
-        guard let current = current, current.id != target.id else { return }
-        if let fromIndex = profiles.firstIndex(where: { $0.id == current.id }),
-           let toIndex = profiles.firstIndex(where: { $0.id == target.id }) {
-            if profiles[toIndex].id != current.id {
-                controller.moveProfile(fromOffsets: IndexSet(integer: fromIndex), toOffset: toIndex > fromIndex ? toIndex + 1 : toIndex)
-            }
+        guard let current = current else { return }
+        if dragOverSlotIndex != slotIndex {
+            dragOverSlotIndex = slotIndex
+            scheduleReorder(current, slotIndex)
+            autoScroll(slotIndex)
         }
-        dragOverProfileId = target.id
-        autoScroll(target.id)
     }
 
     func validateDrop(info: DropInfo) -> Bool { true }
 
     func performDrop(info: DropInfo) -> Bool {
-        dragOverProfileId = nil
-        current = nil
-        autoScroll(target.id) // ensure final visibility
+        guard let current = current else {
+            cancelPendingReorder(nil)
+            dragOverSlotIndex = nil
+            return false
+        }
+
+        cancelPendingReorder(nil)
+        commitReorder(current, slotIndex)
+        dragOverSlotIndex = nil
+        self.current = nil
+        autoScroll(slotIndex)
         return true
     }
 
     func dropExited(info: DropInfo) {
-        dragOverProfileId = nil
+        if dragOverSlotIndex == slotIndex {
+            dragOverSlotIndex = nil
+        }
+        cancelPendingReorder(slotIndex)
     }
+
 }
 
 struct EditableProfileNameView: View {
@@ -436,7 +571,29 @@ struct EmptyStateView: View {
     }
 }
 
-// MARK: - Drag Placeholder Visual
+// MARK: - Drop Slot Visuals
+private struct DropSlotArea: View {
+    let isActive: Bool
+    let isEdgeSlot: Bool
+    let isDragging: Bool
+
+    var body: some View {
+        ZStack {
+            Color.clear
+                .frame(height: isDragging ? (isEdgeSlot ? 20 : 14) : 0)
+                .frame(maxWidth: .infinity)
+                .contentShape(Rectangle())
+
+            if isActive {
+                DragPlaceholder()
+                    .transition(.asymmetric(insertion: .opacity.combined(with: .scale), removal: .opacity))
+            }
+        }
+        .padding(.horizontal, 2)
+        .accessibilityHidden(true)
+    }
+}
+
 private struct DragPlaceholder: View {
     var body: some View {
         RoundedRectangle(cornerRadius: 4)
