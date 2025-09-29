@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 
 struct SelectBoxStyle: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
@@ -32,7 +33,9 @@ struct SelectBoxStyle: ViewModifier {
                     borderWidth: 0.5
                 )
             )
-            .foregroundColor(.primary)
+            // Don't apply a global primary color here; the picker label and
+            // the menu items need explicit colors so they render correctly
+            // in both light and dark mode.
             .buttonStyle(.borderless)
             .padding(.vertical, 4)
             .padding(.leading, 6)
@@ -67,10 +70,21 @@ struct BorderlessButtonMenuStyle: MenuStyle {
 }
 
 struct selectBox<T: Identifiable & CustomStringConvertible & Hashable>: View {
+    @Environment(\.colorScheme) private var colorScheme
     let title: String
     let items: [T]
     let selectedItem: T
     let onSelect: (T) -> Void
+
+    // Use explicit static colors to avoid being affected by accent/tint.
+    // Light mode: off-black. Dark mode: off-white.
+    private var staticLabelColor: Color {
+        if colorScheme == .dark {
+            return Color(red: 245/255, green: 245/255, blue: 247/255) // off-white
+        } else {
+            return Color(red: 20/255, green: 20/255, blue: 20/255) // off-black
+        }
+    }
 
     var body: some View {
         Picker(title, selection: Binding(
@@ -80,12 +94,16 @@ struct selectBox<T: Identifiable & CustomStringConvertible & Hashable>: View {
             ForEach(items) { item in
                 // Force primary text color so global accent/tint changes do not recolor menu labels
                 Text(item.description)
-                    .foregroundStyle(.primary)
+                    // Use a static label color (not semantic) so accent/tint
+                    // (like .red) won't recolor the menu items.
+                    .foregroundColor(staticLabelColor)
                     .tag(item)
             }
         }
         .labelsHidden()
         .modifier(SelectBoxStyle())
+        // Use the same static label color for the closed label.
+        .foregroundColor(staticLabelColor)
         .frame(maxWidth: .infinity, alignment: .trailing)
     }
 }
