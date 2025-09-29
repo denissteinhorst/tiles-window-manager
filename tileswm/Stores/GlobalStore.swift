@@ -41,7 +41,7 @@ class GlobalStore: ObservableObject {
         }
 
         // Sync debug state after initialization
-        debugStore.isDebugEnabled = global.isDebug
+    debugStore.isDebugEnabled = global.isAdvancedDebugEnabled
     }
 
     // MARK: - Basic CRUD Operations
@@ -108,13 +108,13 @@ class GlobalStore: ObservableObject {
 
     // MARK: - Individual Property Updates
 
-    func updateDebugState(_ isDebug: Bool) {
-        global.isDebug = isDebug
+    func updateDebugState(_ isAdvanced: Bool) {
+        global.isAdvancedDebugEnabled = isAdvanced
         // Update the debug store flag when the debug state changes
-        debugStore.isDebugEnabled = isDebug
+        debugStore.isDebugEnabled = isAdvanced
 
         // Only log if debugging is being enabled, not disabled
-        if isDebug {
+        if isAdvanced {
             self.debugStore.addMessage(
                 source: "GlobalStore",
                 message: "Debug mode enabled",
@@ -129,6 +129,26 @@ class GlobalStore: ObservableObject {
 
         // Save after state update
         try? saveGlobal()
+    }
+
+    // Controls visibility of Debug tab. When disabled, also ensure advanced debug gets turned off.
+    func updateBasicDebugEnabled(_ enabled: Bool) {
+        if global.isBasicDebugEnabled == enabled { return }
+        updateGlobal { g in
+            g.isBasicDebugEnabled = enabled
+            if !enabled && g.isAdvancedDebugEnabled {
+                g.isAdvancedDebugEnabled = false
+                self.debugStore.isDebugEnabled = false
+                self.debugStore.clearAllMessages()
+            }
+        }
+        if enabled {
+            self.debugStore.addMessage(
+                source: "GlobalStore",
+                message: "Basic debugging mode enabled",
+                group: "Informal"
+            )
+        }
     }
 
     func updateCurrentMonitor() {

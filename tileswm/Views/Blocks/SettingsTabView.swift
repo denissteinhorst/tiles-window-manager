@@ -3,13 +3,16 @@ import SwiftUI
 struct SettingsTabView: View {
     @Binding var selectedTab: SettingsTab
     @ObservedObject private var colorStore = ColorStore.shared
+    @ObservedObject private var globalStore = GlobalStore.shared
 
     var body: some View {
         HStack(spacing: 0) {
             TabButton(tab: .general, selectedTab: $selectedTab)
             TabButton(tab: .profiles, selectedTab: $selectedTab)
             TabButton(tab: .backup, selectedTab: $selectedTab)
-            TabButton(tab: .debug, selectedTab: $selectedTab)
+            if globalStore.global.isBasicDebugEnabled ?? false {
+                TabButton(tab: .debug, selectedTab: $selectedTab)
+            }
         }
         .cornerRadius(4)
     }

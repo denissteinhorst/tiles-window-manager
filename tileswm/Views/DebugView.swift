@@ -101,7 +101,7 @@ struct DebugView: View {
             )
         }
         .onAppear {
-            if debugStore.messages.isEmpty && globalStore.global.isDebug {
+            if debugStore.messages.isEmpty && globalStore.global.isAdvancedDebugEnabled {
                 debugStore.addMessage(
                     source: "DebugView",
                     message: "Debug console initialized",
@@ -127,7 +127,7 @@ struct DebugView: View {
 
     private func consoleTextToCopy() -> String {
         // If debugging is disabled, reflect that in the copied text
-        guard globalStore.global.isDebug else {
+        guard globalStore.global.isAdvancedDebugEnabled else {
             return "Debugging is disabled. Enable it in settings to capture messages."
         }
 

@@ -452,7 +452,7 @@ final class WindowObserver {
 
                 // Throttled logging - only log if debug mode is enabled and sufficient time has passed
                 let now = Date()
-                if globalStore.global.isDebug && now.timeIntervalSince(lastDebugMessageTime) >= debugMessageMinInterval {
+                if globalStore.global.isAdvancedDebugEnabled && now.timeIntervalSince(lastDebugMessageTime) >= debugMessageMinInterval {
                     // Log on main thread to prevent UI thread issues
                     DispatchQueue.main.async {
                         self.debugStore.addMessage(

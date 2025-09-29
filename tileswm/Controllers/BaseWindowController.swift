@@ -72,7 +72,7 @@ class BaseWindowController: NSObject, NSWindowDelegate {
                 return w.isVisible && !w.isMiniaturized
             }()
             if usable {
-                if GlobalStore.shared.global.isDebug {
+                if GlobalStore.shared.global.isAdvancedDebugEnabled {
                     _debugStore_baseWindow.addMessage(source: "BaseWindowController", message: "Reusing existing window for type: \(windowType)", group: "Window")
                 }
                 // Capture reference so focus logic works on reuse
@@ -85,7 +85,7 @@ class BaseWindowController: NSObject, NSWindowDelegate {
                 }
                 return
             }
-            if GlobalStore.shared.global.isDebug {
+            if GlobalStore.shared.global.isAdvancedDebugEnabled {
                 _debugStore_baseWindow.addMessage(source: "BaseWindowController", message: "Detected stale window controller for type: \(windowType) – recreating", group: "Window")
             }
             // Stale: remove so we recreate below
@@ -94,7 +94,7 @@ class BaseWindowController: NSObject, NSWindowDelegate {
 
         // Clear any stale direct reference (should normally be cleared in windowWillClose)
         if let wc = self.windowController, (wc.window == nil || wc.window?.isVisible == false) {
-            if GlobalStore.shared.global.isDebug {
+            if GlobalStore.shared.global.isAdvancedDebugEnabled {
                 _debugStore_baseWindow.addMessage(source: "BaseWindowController", message: "Clearing stale direct windowController reference for type: \(windowType)", group: "Window")
             }
             self.windowController = nil
@@ -119,7 +119,7 @@ class BaseWindowController: NSObject, NSWindowDelegate {
             window.maxSize = NSSize(width: fixedWidth, height: maxHeight)
         }
 
-        if GlobalStore.shared.global.isDebug {
+    if GlobalStore.shared.global.isAdvancedDebugEnabled {
             _debugStore_baseWindow.addMessage(source: "BaseWindowController", message: "Creating new window for type: \(windowType)", group: "Window")
         }
 

@@ -35,10 +35,20 @@ struct SettingsView: View {
         self.profileController = profileController
         self.forcedInitialTab = initialTab
         if let initial = initialTab {
-            _selectedTab = State(initialValue: initial)
+            // If caller asked for debug but basic debug is disabled, fall back to general
+            if initial == .debug && !(GlobalStore.shared.global.isBasicDebugEnabled ?? false) {
+                _selectedTab = State(initialValue: .general)
+            } else {
+                _selectedTab = State(initialValue: initial)
+            }
         } else {
-            // Default logic: Debug tab if debug mode, else General (NOT Profiles)
-            _selectedTab = State(initialValue: GlobalStore.shared.global.isDebug ? .debug : .general)
+            // Default logic: go to debug tab only if basic debug AND advanced debug are enabled
+            let g = GlobalStore.shared.global
+            if (g.isBasicDebugEnabled ?? false) && g.isAdvancedDebugEnabled {
+                _selectedTab = State(initialValue: .debug)
+            } else {
+                _selectedTab = State(initialValue: .general)
+            }
         }
     }
 
@@ -81,7 +91,8 @@ struct SettingsView: View {
         // Reset core settings
         globalStore.updateUtilityKey(DefaultConfiguration.utilityKey)
         globalStore.updateDebounceDelay(DefaultConfiguration.debounceDelay)
-        globalStore.updateDebugState(DefaultConfiguration.debugMode)
+    globalStore.updateDebugState(DefaultConfiguration.debugMode)
+    globalStore.updateBasicDebugEnabled(DefaultConfiguration.basicDebugMode)
         globalStore.updateLanguage(DefaultConfiguration.language)
 
     // Force re-assignment of the Profile Manager shortcut even if it was already set to same combo
@@ -222,14 +233,17 @@ struct SettingsView: View {
                 Text(alertMessage)
             }
             .onAppear {
-                previousDebugState = globalStore.global.isDebug
+                previousDebugState = globalStore.global.isAdvancedDebugEnabled
                 // Only auto-switch to debug tab if no forced initial tab was provided
-                if forcedInitialTab == nil, globalStore.global.isDebug, selectedTab != .debug {
+                if forcedInitialTab == nil,
+                   (globalStore.global.isBasicDebugEnabled ?? false),
+                   globalStore.global.isAdvancedDebugEnabled,
+                   selectedTab != .debug {
                     selectedTab = .debug
                 }
                 SettingsViewController.currentSelectedTab = selectedTab
             }
-            .onChange(of: globalStore.global.isDebug) { oldValue, newValue in
+            .onChange(of: globalStore.global.isAdvancedDebugEnabled) { oldValue, newValue in
                 if !previousDebugState && newValue {
                     debugStore.addMessage(
                         source: "SettingsView",

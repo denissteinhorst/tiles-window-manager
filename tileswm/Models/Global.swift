@@ -10,7 +10,10 @@ struct Global: Codable, Equatable {
         #endif
     }
 
-    var isDebug: Bool
+    // Advanced debug mode (verbose logging)
+    var isAdvancedDebugEnabled: Bool
+    // Basic debugging mode (controls visibility of Debug tab). Optional for backward compatibility; treat nil as false.
+    var isBasicDebugEnabled: Bool?
     var currentMonitorName: String
     var currentActiveProfile: String?
     var activeWindowPid: String?
@@ -27,7 +30,8 @@ struct Global: Codable, Equatable {
     var language: Language? // Optional for backward compatibility with older saved globals
 
     init(
-        isDebug: Bool? = nil,
+    isAdvancedDebugEnabled: Bool? = nil,
+    isBasicDebugEnabled: Bool? = false,
         currentMonitorName: String = "",
         currentActiveProfile: String? = "",
         activeWindowPid: String? = "",
@@ -40,7 +44,8 @@ struct Global: Codable, Equatable {
         debounceDelay: Double = 0.50,
         language: Language? = .english
     ) {
-        self.isDebug = isDebug ?? Self.isDebugMode()
+    self.isAdvancedDebugEnabled = isAdvancedDebugEnabled ?? Self.isDebugMode()
+    self.isBasicDebugEnabled = isBasicDebugEnabled ?? false
         self.currentMonitorName = currentMonitorName
         self.currentActiveProfile = currentActiveProfile
         self.activeWindowPid = activeWindowPid
@@ -53,5 +58,69 @@ struct Global: Codable, Equatable {
         self.debounceDelay = min(max(debounceDelay, 0.0), 1.00)
         self.profileManagerShortcut = nil
         self.language = language
+    }
+    // Custom CodingKeys to allow backward compatibility (legacy key: isDebug)
+    enum CodingKeys: String, CodingKey {
+        case isAdvancedDebugEnabled
+        case isBasicDebugEnabled
+        case currentMonitorName
+        case currentActiveProfile
+        case activeWindowPid
+        case activeWindowTitle
+        case isMouseDown
+        case isDragging
+        case utilityKey
+        case isUtilityKeyPressed
+        case hasAccessibilityPerm
+        case debounceDelay
+        case profileManagerShortcut
+        case language
+        // Legacy
+        case isDebug
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        // Try new key first, else fallback to legacy
+        if let advanced = try container.decodeIfPresent(Bool.self, forKey: .isAdvancedDebugEnabled) {
+            self.isAdvancedDebugEnabled = advanced
+        } else if let legacy = try container.decodeIfPresent(Bool.self, forKey: .isDebug) {
+            self.isAdvancedDebugEnabled = legacy
+        } else {
+            self.isAdvancedDebugEnabled = Self.isDebugMode()
+        }
+        self.isBasicDebugEnabled = try container.decodeIfPresent(Bool.self, forKey: .isBasicDebugEnabled) ?? false
+        self.currentMonitorName = try container.decodeIfPresent(String.self, forKey: .currentMonitorName) ?? ""
+        self.currentActiveProfile = try container.decodeIfPresent(String.self, forKey: .currentActiveProfile) ?? ""
+        self.activeWindowPid = try container.decodeIfPresent(String.self, forKey: .activeWindowPid) ?? ""
+        self.activeWindowTitle = try container.decodeIfPresent(String.self, forKey: .activeWindowTitle) ?? ""
+        self.isMouseDown = try container.decodeIfPresent(Bool.self, forKey: .isMouseDown) ?? false
+        self.isDragging = try container.decodeIfPresent(Bool.self, forKey: .isDragging) ?? false
+        self.utilityKey = try container.decodeIfPresent(UtilityKey.self, forKey: .utilityKey) ?? .leftShift
+        self.isUtilityKeyPressed = try container.decodeIfPresent(Bool.self, forKey: .isUtilityKeyPressed) ?? false
+        self.hasAccessibilityPerm = try container.decodeIfPresent(Bool.self, forKey: .hasAccessibilityPerm) ?? false
+        let delay = try container.decodeIfPresent(Double.self, forKey: .debounceDelay) ?? 0.50
+        self.debounceDelay = min(max(delay, 0.0), 1.00)
+        self.profileManagerShortcut = try container.decodeIfPresent(ProfileManagerShortcut.self, forKey: .profileManagerShortcut)
+        self.language = try container.decodeIfPresent(Language.self, forKey: .language) ?? .english
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(isAdvancedDebugEnabled, forKey: .isAdvancedDebugEnabled)
+        try container.encode(isBasicDebugEnabled, forKey: .isBasicDebugEnabled)
+        try container.encode(currentMonitorName, forKey: .currentMonitorName)
+        try container.encode(currentActiveProfile, forKey: .currentActiveProfile)
+        try container.encode(activeWindowPid, forKey: .activeWindowPid)
+        try container.encode(activeWindowTitle, forKey: .activeWindowTitle)
+        try container.encode(isMouseDown, forKey: .isMouseDown)
+        try container.encode(isDragging, forKey: .isDragging)
+        try container.encode(utilityKey, forKey: .utilityKey)
+        try container.encode(isUtilityKeyPressed, forKey: .isUtilityKeyPressed)
+        try container.encode(hasAccessibilityPerm, forKey: .hasAccessibilityPerm)
+        try container.encode(debounceDelay, forKey: .debounceDelay)
+        try container.encode(profileManagerShortcut, forKey: .profileManagerShortcut)
+        try container.encode(language, forKey: .language)
+        // Intentionally do not encode legacy key
     }
 }

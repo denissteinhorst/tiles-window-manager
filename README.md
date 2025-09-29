@@ -18,12 +18,12 @@ Backups are JSON files containing profiles plus user settings. To allow safe evo
 		"debounceDelay": 0.25,
 		"profileEditorShortcut": { "keyCode": 39, "modifiersRaw": 1179914, "character": "Ö" },
 		"language": "en",
-		"isDebug": false
+		"isAdvancedDebugEnabled": false
 	}
 }
 ```
 
-Older (pre v1) backups were plain arrays of `Profile` objects (no wrapper object). The restore process auto-detects which format was provided:
+Older (pre v1) backups were plain arrays of `Profile` objects (no wrapper object). Additionally, builds prior to the rename used the key `isDebug` which now maps to `isAdvancedDebugEnabled` for backward compatibility. The restore process auto-detects which format was provided:
 
 1. Try decode `BackupPayload` (object with `version`).
 2. If that fails, try decode `[Profile]` (legacy). No settings are restored in that case.

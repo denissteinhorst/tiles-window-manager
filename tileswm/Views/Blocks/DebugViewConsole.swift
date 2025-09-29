@@ -9,7 +9,7 @@ struct DebugViewConsole: View {
 
     private var filteredMessages: [DebugMessage] {
         // Don't show live messages when debugging is disabled
-        guard globalStore.global.isDebug else { return [] }
+    guard globalStore.global.isAdvancedDebugEnabled else { return [] }
 
         if selectedSource == "All Messages" {
             return debugStore.messages
@@ -21,7 +21,7 @@ struct DebugViewConsole: View {
         ScrollView {
             ScrollViewReader { proxy in
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    if !globalStore.global.isDebug {
+                    if !globalStore.global.isAdvancedDebugEnabled {
                         DisabledDebugMessage()
                     } else {
                         // Only render and observe message changes when debugging is enabled
@@ -39,7 +39,7 @@ struct DebugViewConsole: View {
                 .padding(.vertical, 6)
                 .padding(.horizontal, 10)
                 .onChange(of: autoScroll) { _, isEnabled in
-                    if isEnabled && globalStore.global.isDebug, let lastId = debugStore.messages.last?.id {
+                    if isEnabled && globalStore.global.isAdvancedDebugEnabled, let lastId = debugStore.messages.last?.id {
                         withAnimation {
                             proxy.scrollTo(lastId, anchor: .bottom)
                         }
@@ -47,14 +47,14 @@ struct DebugViewConsole: View {
                 }
                 .onChange(of: debugStore.messages) { _, messages in
                     // Only react to message changes when debugging is enabled
-                    if autoScroll && globalStore.global.isDebug, let lastId = messages.last?.id {
+                    if autoScroll && globalStore.global.isAdvancedDebugEnabled, let lastId = messages.last?.id {
                         withAnimation {
                             proxy.scrollTo(lastId, anchor: .bottom)
                         }
                     }
                 }
                 .onAppear {
-                    if globalStore.global.isDebug, let lastId = debugStore.messages.last?.id {
+                    if globalStore.global.isAdvancedDebugEnabled, let lastId = debugStore.messages.last?.id {
                         proxy.scrollTo(lastId, anchor: .bottom)
                     }
                 }

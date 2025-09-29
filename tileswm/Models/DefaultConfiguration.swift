@@ -8,6 +8,7 @@ struct DefaultConfiguration {
     static let utilityKey: UtilityKey = .leftShift
     static let debounceDelay: Double = 0.33
     static let debugMode: Bool = false
+    static let basicDebugMode: Bool = false
 
     // Language
     static let language: Language = .english

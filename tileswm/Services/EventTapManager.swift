@@ -49,7 +49,7 @@ class EventTapManager {
                     self.globalStore.updateUtilityKeyPressed(false)
                     self.utilityKeyDebounceTimer = nil
 
-                    if self.globalStore.global.isDebug {
+                    if self.globalStore.global.isAdvancedDebugEnabled {
                         self.debugStore.addMessage(
                             source: "EventTapManager",
                             message: "Utility key released after \(debounceTime)s debounce",
@@ -158,7 +158,7 @@ class EventTapManager {
                 self.globalStore.updateAccessibilityPermission(false)
                 self.stopEventTap()
                 // Only log if debug mode is enabled to prevent spam
-                if self.globalStore.global.isDebug {
+                if self.globalStore.global.isAdvancedDebugEnabled {
                     self.debugStore.addMessage(
                         source: "EventTapManager",
                         message: "Lost accessibility permission - stopping event tap",
@@ -380,7 +380,7 @@ class EventTapManager {
             utilityKeyDebounceTimer?.invalidate()
             utilityKeyDebounceTimer = nil
 
-            if globalStore.global.isDebug {
+            if globalStore.global.isAdvancedDebugEnabled {
                 debugStore.addMessage(
                     source: "EventTapManager",
                     message: "Utility key pressed",
@@ -401,7 +401,7 @@ class EventTapManager {
                     self.globalStore.updateUtilityKeyPressed(false)
                     self.utilityKeyDebounceTimer = nil
 
-                    if self.globalStore.global.isDebug {
+                    if self.globalStore.global.isAdvancedDebugEnabled {
                         self.debugStore.addMessage(
                             source: "EventTapManager",
                             message: "Utility key released after \(debounceTime)s debounce",
@@ -410,7 +410,7 @@ class EventTapManager {
                     }
                 }
 
-                if globalStore.global.isDebug {
+                if globalStore.global.isAdvancedDebugEnabled {
                     debugStore.addMessage(
                         source: "EventTapManager",
                         message: "Utility key release debounced for \(debounceTime)s",
@@ -421,7 +421,7 @@ class EventTapManager {
                 // No debounce, update immediately
                 globalStore.updateUtilityKeyPressed(false)
 
-                if globalStore.global.isDebug {
+                if globalStore.global.isAdvancedDebugEnabled {
                     debugStore.addMessage(
                         source: "EventTapManager",
                         message: "Utility key released immediately (no debounce)",
@@ -438,7 +438,7 @@ class EventTapManager {
         utilityKeyDebounceTimer = nil
         globalStore.updateUtilityKeyPressed(false)
 
-        if globalStore.global.isDebug {
+    if globalStore.global.isAdvancedDebugEnabled {
             debugStore.addMessage(
                 source: "EventTapManager",
                 message: "Utility key debounce cancelled due to successful window resize",
