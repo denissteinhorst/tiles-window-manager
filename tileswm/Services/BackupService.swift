@@ -10,101 +10,91 @@ class BackupService {
         self.debugStore = DebugStore.shared
     }
 
-    // MARK: - Payload Versions
-    // V1 (legacy/current before removal of per-profile accentColorPreference duplication)
+    // Unified single schema (version 1) – alphabetically sorted keys by encoder
     struct BackupPayload: Codable {
+        struct BackupProfile: Codable {
+            var id: UUID
+            var isActive: Bool
+            var monitors: [Monitor]
+            var name: String
+            var order: Int
+        }
         struct Settings: Codable {
-            var utilityKey: UtilityKey
+            var accentColorPreference: AccentColorPreference?
             var debounceDelay: Double
-            var profileManagerShortcut: ProfileManagerShortcut?
-            var language: Language?
             var isAdvancedDebugEnabled: Bool
             var isBasicDebugEnabled: Bool?
-            var accentColorPreference: AccentColorPreference?
+            var language: Language?
             var overlayOpacity: Double?
+            var profileManagerShortcut: ProfileManagerShortcut?
             var tileOverlayOpacity: Double?
-            // Backward compatibility for legacy key
-            enum CodingKeys: String, CodingKey { case utilityKey, debounceDelay, profileManagerShortcut, language, isAdvancedDebugEnabled, isBasicDebugEnabled, accentColorPreference, overlayOpacity, tileOverlayOpacity, isDebug }
-            init(utilityKey: UtilityKey, debounceDelay: Double, profileManagerShortcut: ProfileManagerShortcut?, language: Language?, isAdvancedDebugEnabled: Bool, isBasicDebugEnabled: Bool?, accentColorPreference: AccentColorPreference?, overlayOpacity: Double? = nil, tileOverlayOpacity: Double? = nil) {
-                self.utilityKey = utilityKey
+            var utilityKey: UtilityKey
+
+            enum CodingKeys: String, CodingKey {
+                case accentColorPreference
+                case debounceDelay
+                case isAdvancedDebugEnabled
+                case isBasicDebugEnabled
+                case language
+                case overlayOpacity
+                case profileManagerShortcut
+                case tileOverlayOpacity
+                case utilityKey
+                // legacy key still recognized on decode for advanced debug
+                case isDebug
+            }
+
+            init(accentColorPreference: AccentColorPreference?, debounceDelay: Double, isAdvancedDebugEnabled: Bool, isBasicDebugEnabled: Bool?, language: Language?, overlayOpacity: Double?, profileManagerShortcut: ProfileManagerShortcut?, tileOverlayOpacity: Double?, utilityKey: UtilityKey) {
+                self.accentColorPreference = accentColorPreference
                 self.debounceDelay = debounceDelay
-                self.profileManagerShortcut = profileManagerShortcut
-                self.language = language
                 self.isAdvancedDebugEnabled = isAdvancedDebugEnabled
                 self.isBasicDebugEnabled = isBasicDebugEnabled
-                self.accentColorPreference = accentColorPreference
+                self.language = language
                 self.overlayOpacity = overlayOpacity
+                self.profileManagerShortcut = profileManagerShortcut
                 self.tileOverlayOpacity = tileOverlayOpacity
+                self.utilityKey = utilityKey
             }
+
             init(from decoder: Decoder) throws {
                 let c = try decoder.container(keyedBy: CodingKeys.self)
-                self.utilityKey = try c.decode(UtilityKey.self, forKey: .utilityKey)
-                self.debounceDelay = try c.decode(Double.self, forKey: .debounceDelay)
-                self.profileManagerShortcut = try c.decodeIfPresent(ProfileManagerShortcut.self, forKey: .profileManagerShortcut)
-                self.language = try c.decodeIfPresent(Language.self, forKey: .language)
+                accentColorPreference = try c.decodeIfPresent(AccentColorPreference.self, forKey: .accentColorPreference)
+                debounceDelay = try c.decode(Double.self, forKey: .debounceDelay)
                 if let adv = try c.decodeIfPresent(Bool.self, forKey: .isAdvancedDebugEnabled) {
-                    self.isAdvancedDebugEnabled = adv
+                    isAdvancedDebugEnabled = adv
                 } else {
-                    self.isAdvancedDebugEnabled = try c.decodeIfPresent(Bool.self, forKey: .isDebug) ?? false
+                    isAdvancedDebugEnabled = try c.decodeIfPresent(Bool.self, forKey: .isDebug) ?? false
                 }
-                self.isBasicDebugEnabled = try c.decodeIfPresent(Bool.self, forKey: .isBasicDebugEnabled)
-                self.accentColorPreference = try c.decodeIfPresent(AccentColorPreference.self, forKey: .accentColorPreference)
-                self.overlayOpacity = try c.decodeIfPresent(Double.self, forKey: .overlayOpacity)
-                self.tileOverlayOpacity = try c.decodeIfPresent(Double.self, forKey: .tileOverlayOpacity)
+                isBasicDebugEnabled = try c.decodeIfPresent(Bool.self, forKey: .isBasicDebugEnabled)
+                language = try c.decodeIfPresent(Language.self, forKey: .language)
+                overlayOpacity = try c.decodeIfPresent(Double.self, forKey: .overlayOpacity)
+                profileManagerShortcut = try c.decodeIfPresent(ProfileManagerShortcut.self, forKey: .profileManagerShortcut)
+                tileOverlayOpacity = try c.decodeIfPresent(Double.self, forKey: .tileOverlayOpacity)
+                utilityKey = try c.decode(UtilityKey.self, forKey: .utilityKey)
             }
+
             func encode(to encoder: Encoder) throws {
                 var c = encoder.container(keyedBy: CodingKeys.self)
-                try c.encode(utilityKey, forKey: .utilityKey)
+                try c.encodeIfPresent(accentColorPreference, forKey: .accentColorPreference)
                 try c.encode(debounceDelay, forKey: .debounceDelay)
-                try c.encode(profileManagerShortcut, forKey: .profileManagerShortcut)
-                try c.encode(language, forKey: .language)
                 try c.encode(isAdvancedDebugEnabled, forKey: .isAdvancedDebugEnabled)
-                try c.encode(isBasicDebugEnabled, forKey: .isBasicDebugEnabled)
-                try c.encode(accentColorPreference, forKey: .accentColorPreference)
-                try c.encode(overlayOpacity, forKey: .overlayOpacity)
-                try c.encode(tileOverlayOpacity, forKey: .tileOverlayOpacity)
+                try c.encodeIfPresent(isBasicDebugEnabled, forKey: .isBasicDebugEnabled)
+                try c.encodeIfPresent(language, forKey: .language)
+                try c.encodeIfPresent(overlayOpacity, forKey: .overlayOpacity)
+                try c.encodeIfPresent(profileManagerShortcut, forKey: .profileManagerShortcut)
+                try c.encodeIfPresent(tileOverlayOpacity, forKey: .tileOverlayOpacity)
+                try c.encode(utilityKey, forKey: .utilityKey)
+                // Intentionally do not encode legacy isDebug key
             }
         }
-        var version: Int
         var createdAt: Date
-        var profiles: [Profile]
+        var profiles: [BackupProfile]
         var settings: Settings
-    }
-
-    // V2 – profiles no longer include accentColorPreference (now only in settings)
-    struct BackupPayloadV2: Codable {
-        struct BackupProfile: Codable {
-            var id: UUID
-            var name: String
-            var monitors: [Monitor]
-            var isActive: Bool
-            var order: Int
-            var overlayOpacity: Double
-            var tileOverlayOpacity: Double
-        }
         var version: Int
-        var createdAt: Date
-        var profiles: [BackupProfile]
-        var settings: BackupPayload.Settings
-    }
-
-    // V3 – overlayOpacity & tileOverlayOpacity moved to settings (removed from each profile)
-    struct BackupPayloadV3: Codable {
-        struct BackupProfile: Codable {
-            var id: UUID
-            var name: String
-            var monitors: [Monitor]
-            var isActive: Bool
-            var order: Int
-        }
-        var version: Int
-        var createdAt: Date
-        var profiles: [BackupProfile]
-        var settings: BackupPayload.Settings
     }
 
     func backup(profiles: [Profile], completion: @escaping (Bool, String) -> Void) {
-    let payload = makePayloadV3(profiles: profiles)
+        let payload = makeUnifiedPayload(profiles: profiles)
         guard let jsonData = try? encoder().encode(payload),
               let jsonString = String(data: jsonData, encoding: .utf8) else {
             completion(false, "Backup Failed! Could not encode backup payload")
@@ -147,11 +137,11 @@ class BackupService {
                 let data = try Data(contentsOf: url)
                 let decoder = JSONDecoder()
                 // Try new payload first
-                if let payloadV3 = try? decoder.decode(BackupPayloadV3.self, from: data) {
-                    let accent = payloadV3.settings.accentColorPreference ?? .system
-                    let overlay = payloadV3.settings.overlayOpacity ?? DefaultConfiguration.overlayOpacity
-                    let tileOverlay = payloadV3.settings.tileOverlayOpacity ?? DefaultConfiguration.tileOverlayOpacity
-                    let reconstructed = payloadV3.profiles.map { bp in
+                if let unified = try? decoder.decode(BackupPayload.self, from: data) {
+                    let accent = unified.settings.accentColorPreference ?? .system
+                    let overlay = unified.settings.overlayOpacity ?? DefaultConfiguration.overlayOpacity
+                    let tileOverlay = unified.settings.tileOverlayOpacity ?? DefaultConfiguration.tileOverlayOpacity
+                    let reconstructed = unified.profiles.map { bp in
                         Profile(
                             id: bp.id,
                             name: bp.name,
@@ -163,51 +153,11 @@ class BackupService {
                             tileOverlayOpacity: tileOverlay
                         )
                     }
-                    self.applySettings(from: payloadV3.settings)
-                    // After applying settings, ensure all profiles adopt overlay values
-                    completion(.success(reconstructed.map { p in
-                        var copy = p; copy.overlayOpacity = overlay; copy.tileOverlayOpacity = tileOverlay; return copy }) )
-                    self.debugStore.addMessage(
-                        source: "BackupService",
-                        message: "Backup (v\(payloadV3.version)) restored: profiles + settings (V3)",
-                        group: "Informal"
-                    )
-                } else if let payloadV2 = try? decoder.decode(BackupPayloadV2.self, from: data) {
-                    // Map stripped profiles back to full Profile objects, injecting accent preference globally
-                    let accent = payloadV2.settings.accentColorPreference ?? .system
-                    let reconstructed = payloadV2.profiles.map { bp in
-                        Profile(
-                            id: bp.id,
-                            name: bp.name,
-                            monitors: bp.monitors,
-                            isActive: bp.isActive,
-                            order: bp.order,
-                            accentColorPreference: accent,
-                            overlayOpacity: bp.overlayOpacity,
-                            tileOverlayOpacity: bp.tileOverlayOpacity
-                        )
-                    }
-                    self.applySettings(from: payloadV2.settings)
+                    self.applySettings(from: unified.settings)
                     completion(.success(reconstructed))
                     self.debugStore.addMessage(
                         source: "BackupService",
-                        message: "Backup (v\(payloadV2.version)) restored: profiles + settings (V2)",
-                        group: "Informal"
-                    )
-                } else if var payload = try? decoder.decode(BackupPayload.self, from: data) {
-                    // Inject accentColorPreference into active profile (or first) if present
-                    if let pref = payload.settings.accentColorPreference {
-                        if let idx = payload.profiles.firstIndex(where: { $0.isActive }) {
-                            payload.profiles[idx].accentColorPreference = pref
-                        } else if !payload.profiles.isEmpty {
-                            payload.profiles[0].accentColorPreference = pref
-                        }
-                    }
-                    self.applySettings(from: payload.settings)
-                    completion(.success(payload.profiles))
-                    self.debugStore.addMessage(
-                        source: "BackupService",
-                        message: "Backup (v\(payload.version)) restored: profiles + settings",
+                        message: "Backup (v1) restored",
                         group: "Informal"
                     )
                 } else {
@@ -265,98 +215,31 @@ class BackupService {
         return "tileswm-backup-\(dateFormatter.string(from: Date())).json"
     }
 
-    // MARK: - Public Helpers (Preview / Future evolutions)
-    // V1 builder (kept for potential future tooling/tests; not used for new exports)
-    func makePayload(profiles: [Profile]) -> BackupPayload {
+    // Unified builder
+    func makeUnifiedPayload(profiles: [Profile]) -> BackupPayload {
         let g = globalStore.global
-        let activeAccent = ProfileStore.shared.activeProfile?.accentColorPreference
-        // Create shallow copies of profiles with accentColorPreference stripped (to avoid duplication)
-        let sanitizedProfiles: [Profile] = profiles.map { p in
-            var copy = p
-            // Neutral placeholder so encoding does not leak chosen color twice; choose .system
-            copy.accentColorPreference = .system
-            return copy
-        }
-        let settings = BackupPayload.Settings(
-            utilityKey: g.utilityKey,
-            debounceDelay: g.debounceDelay,
-            profileManagerShortcut: g.profileManagerShortcut,
-            language: g.language,
-            isAdvancedDebugEnabled: g.isAdvancedDebugEnabled,
-            isBasicDebugEnabled: g.isBasicDebugEnabled,
-            accentColorPreference: activeAccent
-        )
-        return BackupPayload(
-            version: 1,
-            createdAt: Date(),
-            profiles: sanitizedProfiles,
-            settings: settings
-        )
-    }
-
-    // V2 builder (current)
-    func makePayloadV2(profiles: [Profile]) -> BackupPayloadV2 {
-        let g = globalStore.global
-        let activeAccent = ProfileStore.shared.activeProfile?.accentColorPreference
-        let strippedProfiles: [BackupPayloadV2.BackupProfile] = profiles.map { p in
-            .init(
-                id: p.id,
-                name: p.name,
-                monitors: p.monitors,
-                isActive: p.isActive,
-                order: p.order,
-                overlayOpacity: p.overlayOpacity,
-                tileOverlayOpacity: p.tileOverlayOpacity
-            )
-        }
-        let settings = BackupPayload.Settings(
-            utilityKey: g.utilityKey,
-            debounceDelay: g.debounceDelay,
-            profileManagerShortcut: g.profileManagerShortcut,
-            language: g.language,
-            isAdvancedDebugEnabled: g.isAdvancedDebugEnabled,
-            isBasicDebugEnabled: g.isBasicDebugEnabled,
-            accentColorPreference: activeAccent
-        )
-        return BackupPayloadV2(
-            version: 2,
-            createdAt: Date(),
-            profiles: strippedProfiles,
-            settings: settings
-        )
-    }
-
-    // V3 builder (current)
-    func makePayloadV3(profiles: [Profile]) -> BackupPayloadV3 {
-        let g = globalStore.global
-        let activeAccent = ProfileStore.shared.activeProfile?.accentColorPreference
+        let accent = ProfileStore.shared.activeProfile?.accentColorPreference
         let overlay = ProfileStore.shared.activeProfile?.overlayOpacity ?? profiles.first?.overlayOpacity ?? DefaultConfiguration.overlayOpacity
         let tileOverlay = ProfileStore.shared.activeProfile?.tileOverlayOpacity ?? profiles.first?.tileOverlayOpacity ?? DefaultConfiguration.tileOverlayOpacity
-        let strippedProfiles: [BackupPayloadV3.BackupProfile] = profiles.map { p in
-            .init(
-                id: p.id,
-                name: p.name,
-                monitors: p.monitors,
-                isActive: p.isActive,
-                order: p.order
-            )
+        let compactProfiles: [BackupPayload.BackupProfile] = profiles.map { p in
+            .init(id: p.id, isActive: p.isActive, monitors: p.monitors, name: p.name, order: p.order)
         }
         let settings = BackupPayload.Settings(
-            utilityKey: g.utilityKey,
+            accentColorPreference: accent,
             debounceDelay: g.debounceDelay,
-            profileManagerShortcut: g.profileManagerShortcut,
-            language: g.language,
             isAdvancedDebugEnabled: g.isAdvancedDebugEnabled,
             isBasicDebugEnabled: g.isBasicDebugEnabled,
-            accentColorPreference: activeAccent,
+            language: g.language,
             overlayOpacity: overlay,
-            tileOverlayOpacity: tileOverlay
+            profileManagerShortcut: g.profileManagerShortcut,
+            tileOverlayOpacity: tileOverlay,
+            utilityKey: g.utilityKey
         )
-        return BackupPayloadV3(
-            version: 3,
+        return BackupPayload(
             createdAt: Date(),
-            profiles: strippedProfiles,
-            settings: settings
+            profiles: compactProfiles,
+            settings: settings,
+            version: 1
         )
     }
 
