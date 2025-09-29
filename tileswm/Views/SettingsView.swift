@@ -25,6 +25,10 @@ struct SettingsView: View {
     @State private var previousDebugState: Bool = false
     @State private var showWipeProfilesModal = false
 
+    // Fixed header (title + tabs + divider) height to prevent compression when user
+    // drags window aggressively toward (or momentarily below) min height.
+    private let headerFixedHeight: CGFloat = 60
+
     private let forcedInitialTab: SettingsTab?
 
     init(profileController: ProfileListViewController, initialTab: SettingsTab? = nil) {
@@ -186,22 +190,30 @@ struct SettingsView: View {
     var body: some View {
         ZStack {
             VStack {
-                // Tab Navigation
-                HStack {
-                    Text("🟢 Settings")
-                        .font(.title2)
-                        .padding(.leading)
-                    Spacer()
-                    SettingsTabView(selectedTab: $selectedTab)
-                        .padding(.trailing)
+                // Header (non-resizable vertically)
+                VStack(spacing: 0) {
+                    HStack(alignment: .center) {
+                        Text("🟢 Settings")
+                            .font(.title2)
+                            .padding(.leading)
+                        Spacer()
+                        SettingsTabView(selectedTab: $selectedTab)
+                            .padding(.trailing)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .frame(height: headerFixedHeight - 1) // leave 1pt for divider
+                    Divider()
                 }
-                .padding(.top)
+                .frame(minHeight: headerFixedHeight, maxHeight: headerFixedHeight)
+                .layoutPriority(2) // Ensure header resists vertical compression
 
-                Divider()
-
+                // Main dynamic content area – absorbs all compression first
                 tabContent
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .layoutPriority(0)
             }
-            .frame(minWidth: 800, minHeight: 935)
+            .frame(minWidth: 800, minHeight: 500, maxHeight: 935)
+            // Width is fixed via window constraints; allow height to expand within bounds
             .accentColor(colorStore.accentColor) // Legacy modifier for older APIs still in use
             .tint(colorStore.accentColor) // Ensure pickers, sliders etc. adopt custom accent
             .alert(alertTitle, isPresented: $showAlert) {

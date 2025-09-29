@@ -106,13 +106,24 @@ class BaseWindowController: NSObject, NSWindowDelegate {
             view: view
         )
 
+        // Enable height-only resizing for the Settings window by:
+        // 1. Adding the .resizable style mask
+        // 2. Locking min/max width to the initial width
+        // 3. Allowing a reasonable vertical range (500...935 to match SettingsView layout)
+        if windowType == .settings {
+            window.styleMask.insert(.resizable)
+            let fixedWidth = width
+            let minHeight: CGFloat = 550
+            let maxHeight: CGFloat = 935 // Matches SettingsView .frame maxHeight
+            window.minSize = NSSize(width: fixedWidth, height: minHeight)
+            window.maxSize = NSSize(width: fixedWidth, height: maxHeight)
+        }
+
         if GlobalStore.shared.global.isDebug {
             _debugStore_baseWindow.addMessage(source: "BaseWindowController", message: "Creating new window for type: \(windowType)", group: "Window")
         }
 
-        // Enable height-only resizing for the Settings window by making it resizable
-        // and constraining the width to a fixed value while allowing flexible height.
-        // Settings window no longer resizable; keep default style (titled, closable) without resize.
+    // Window configuration (title bar, centering, delegate, etc.)
 
         try configureWindow(window, title: title)
 
@@ -183,7 +194,9 @@ class BaseWindowController: NSObject, NSWindowDelegate {
     func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
         // Lock width for settings window while allowing height adjustments
         if let controller = windowController, let type = BaseWindowController.activeWindows.first(where: { $0.value === controller })?.key, type == .settings {
-            return NSSize(width: sender.frame.size.width, height: frameSize.height)
+            // Clamp height between min/max the window was configured with; keep existing width
+            let clampedHeight = min(max(frameSize.height, sender.minSize.height), sender.maxSize.height)
+            return NSSize(width: sender.frame.size.width, height: clampedHeight)
         }
         return frameSize
     }
