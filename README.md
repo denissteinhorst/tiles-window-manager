@@ -6,11 +6,11 @@ TilesWM is a macOS dynamic tiling window manager style menu bar app focused on s
 
 Backups are JSON files containing profiles plus user settings. To allow safe evolution of the format a `version` field is stored at the root of the backup payload.
 
-### Current Format (version: 1)
+### Current Format (version: 3)
 
 ```
 {
-	"version": 1,
+	"version": 3,
 	"createdAt": "2025-09-25T10:32:11Z",
 	"profiles": [ ... Profile objects ... ],
 	"settings": {
@@ -18,10 +18,20 @@ Backups are JSON files containing profiles plus user settings. To allow safe evo
 		"debounceDelay": 0.25,
 		"profileEditorShortcut": { "keyCode": 39, "modifiersRaw": 1179914, "character": "Ö" },
 		"language": "en",
-		"isAdvancedDebugEnabled": false
+		"isAdvancedDebugEnabled": false,
+		"accentColorPreference": "system"
 	}
 }
 ```
+
+Notes (v3):
+- `accentColorPreference`, `overlayOpacity`, and `tileOverlayOpacity` are stored only once in `settings`.
+- Profile entries no longer contain these fields (they are applied globally on restore).
+- Older v1 & v2 backups (and legacy `isDebug` key) still restore correctly via adaptive decoding.
+
+### Previous Formats
+Version 2: Removed per-profile `accentColorPreference` (still carried per-profile overlay opacities).
+Version 1: Contained duplicate `accentColorPreference` per profile (and per-profile overlay opacities).
 
 Older (pre v1) backups were plain arrays of `Profile` objects (no wrapper object). Additionally, builds prior to the rename used the key `isDebug` which now maps to `isAdvancedDebugEnabled` for backward compatibility. The restore process auto-detects which format was provided:
 

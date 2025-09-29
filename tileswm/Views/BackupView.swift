@@ -158,8 +158,8 @@ struct BackupView: View {
 
     // Build preview JSON using the actual BackupPayload encoder for exact fidelity
     private func buildBackupPreviewJSON() -> String? {
-        let payload = BackupService.shared.makePayload(profiles: profileController.profiles)
-        guard let data = try? BackupService.shared.encoder().encode(payload) else { return nil }
+        let payloadV3 = BackupService.shared.makePayloadV3(profiles: profileController.profiles)
+        guard let data = try? BackupService.shared.encoder().encode(payloadV3) else { return nil }
         return String(data: data, encoding: .utf8)
     }
 }
