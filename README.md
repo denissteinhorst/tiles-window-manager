@@ -25,11 +25,13 @@ Backups are JSON files containing profiles plus user settings. To allow safe evo
 ```
 
 Notes (v3):
+
 - `accentColorPreference`, `overlayOpacity`, and `tileOverlayOpacity` are stored only once in `settings`.
 - Profile entries no longer contain these fields (they are applied globally on restore).
 - Older v1 & v2 backups (and legacy `isDebug` key) still restore correctly via adaptive decoding.
 
 ### Previous Formats
+
 Version 2: Removed per-profile `accentColorPreference` (still carried per-profile overlay opacities).
 Version 1: Contained duplicate `accentColorPreference` per profile (and per-profile overlay opacities).
 
