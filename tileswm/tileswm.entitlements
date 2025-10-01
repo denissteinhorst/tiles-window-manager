@@ -8,9 +8,9 @@
 	<!-- RESIZING OF WINDOWS / RECOGNIZING WINDOWS AND HOTKEYS -->
 	<key>com.apple.security.accessibility</key>
 	<true/>
-	<!-- SAVE AND LOAD USER PROFILE CONFIG JSON -->
+	<!-- SAVE AND LOAD USER PROFILE CONFIG JSON
 	<key>com.apple.security.files.user-selected.read-write</key>
-	<true/>
+	<true/> -->
 	<!-- OPEN AX PERMISSION REQUEST SYSTEM PROMPT -->
 	<key>com.apple.security.temporary-exception.mach-lookup.global-name</key>
 	<array>

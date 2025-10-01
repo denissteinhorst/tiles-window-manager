@@ -18,7 +18,7 @@ struct WipeProfilesModal: View {
                     .font(.system(size: 40))
                     .foregroundColor(.red)
 
-                Text("🟢Wipe All Profile Data")
+                Text("🟢Reset All Profile Data")
                     .font(.headline)
 
                 Text("🟢This action will permanently delete all your profile data. This cannot be undone!")
@@ -30,7 +30,7 @@ struct WipeProfilesModal: View {
                     Button {
                         onConfirm()
                     } label: {
-                        Text("🟢Yes, delete everything")
+                        Text("🟢Yes, reset everything")
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)

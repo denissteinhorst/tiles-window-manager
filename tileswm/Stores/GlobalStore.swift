@@ -1,299 +1,298 @@
 import Foundation
 import SwiftUI
 
-class GlobalStore: ObservableObject {
-    @Published private(set) var global: Global
-    @Published var showError = false
-    private let fileManager = FileManager.default
-    private let globalURL: URL
-    private let debugStore: DebugStore
+final class GlobalStore: ObservableObject {
+	@Published private(set) var global: Global
+	@Published private(set) var settings: AppSettings
+	@Published var showError = false
 
-    static let shared = GlobalStore()
+	static let shared = GlobalStore()
 
-    var debounceDelay: Double {
-        get { global.debounceDelay }
-        set {
-            let boundedValue = min(max(newValue, 0.0), 1.0)
-            if global.debounceDelay != boundedValue {
-                updateGlobal { $0.debounceDelay = boundedValue }
-                // Logging is optional here
-            }
-        }
-    }
+	private let database = DatabaseService.shared
+	private let debugStore: DebugStore
+	private var cursorMonitoringTimer: Timer?
 
-    private init() {
-        let applicationSupport = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        let bundleIdentifier = Bundle.main.bundleIdentifier ?? "com.tileswm"
-        let appFolder = applicationSupport.appendingPathComponent(bundleIdentifier)
-        globalURL = appFolder.appendingPathComponent("global.json")
+	private init() {
+		self.debugStore = DebugStore.shared
 
-        // Initialize with default values first
-        let initialGlobal = Global()
-        self.global = initialGlobal
-        self.debugStore = DebugStore.shared
+		do {
+			let loadedSettings = try database.loadSettings()
+			self.settings = loadedSettings
+			self.global = Global(
+				isAdvancedDebugEnabled: loadedSettings.isAdvancedDebugEnabled,
+				isBasicDebugEnabled: loadedSettings.isBasicDebugEnabled,
+				utilityKey: loadedSettings.utilityKey,
+				debounceDelay: loadedSettings.debounceDelay,
+				profileManagerShortcut: loadedSettings.profileManagerShortcut,
+				language: loadedSettings.displayLanguage
+			)
+		} catch {
+			let defaults = AppSettings.defaults()
+			self.settings = defaults
+			self.global = Global(
+				isAdvancedDebugEnabled: defaults.isAdvancedDebugEnabled,
+				isBasicDebugEnabled: defaults.isBasicDebugEnabled,
+				utilityKey: defaults.utilityKey,
+				debounceDelay: defaults.debounceDelay,
+				profileManagerShortcut: defaults.profileManagerShortcut,
+				language: defaults.displayLanguage
+			)
+			showError = true
+		}
 
-        // Create directory if needed
-        try? fileManager.createDirectory(at: appFolder, withIntermediateDirectories: true)
+		database.registerDebugRecordingPredicate { [weak self] in
+			self?.debugStore.isDebugEnabled ?? false
+		}
+		debugStore.isDebugEnabled = global.isAdvancedDebugEnabled
 
-        // Then load saved state
-        if let loadedGlobal = loadGlobal() {
-            self.global = loadedGlobal
-        }
+		NotificationCenter.default.addObserver(
+			self,
+			selector: #selector(handleDatabaseSettingsChange),
+			name: .databaseSettingsDidChange,
+			object: nil
+		)
+		NotificationCenter.default.addObserver(
+			self,
+			selector: #selector(handleDatabaseReset),
+			name: .databaseDidReset,
+			object: nil
+		)
+	}
 
-        // Sync debug state after initialization
-    debugStore.isDebugEnabled = global.isAdvancedDebugEnabled
-    }
+	deinit {
+		NotificationCenter.default.removeObserver(self)
+	}
 
-    // MARK: - Basic CRUD Operations
+	// MARK: - Persistent Settings Updates
 
-    private func loadGlobal() -> Global? {
-        guard fileManager.fileExists(atPath: globalURL.path) else {
-            self.debugStore.addMessage(
-                source: "GlobalStore",
-                message: "No existing global state found, using defaults",
-                group: "Informal"
-            )
-            return nil
-        }
+	var debounceDelay: Double {
+		get { settings.debounceDelay }
+		set {
+			let bounded = min(max(newValue, 0.0), 1.0)
+			guard settings.debounceDelay != bounded else { return }
+			updateSettings({ $0.debounceDelay = bounded })
+			debugStore.addMessage(
+				source: "GlobalStore",
+				message: "Debounce delay updated to: \(String(format: "%.2f", bounded)) seconds",
+				group: "Settings"
+			)
+			NotificationCenter.default.post(name: NSNotification.Name("DebounceTimeChanged"), object: nil)
+		}
+	}
 
-        do {
-            let data = try Data(contentsOf: globalURL)
+	func updateDebugState(_ isAdvanced: Bool) {
+		guard settings.isAdvancedDebugEnabled != isAdvanced else { return }
+		updateSettings({ $0.isAdvancedDebugEnabled = isAdvanced })
+		debugStore.isDebugEnabled = isAdvanced
 
-            // Try to decode with the current model
-            if let decodedGlobal = try? JSONDecoder().decode(Global.self, from: data) {
-                return decodedGlobal
-            }
+		if isAdvanced {
+			debugStore.addMessage(
+				source: "GlobalStore",
+				message: "Debug mode enabled",
+				group: "Informal"
+			)
+		} else {
+			debugStore.clearAllMessages()
+		}
+	}
 
-            // If decoding fails, delete the corrupted file
-            try fileManager.removeItem(at: globalURL)
-            self.debugStore.addMessage(
-                source: "GlobalStore",
-                message: "Removed corrupted global state file",
-                group: "Cleanup"
-            )
+	func updateBasicDebugEnabled(_ enabled: Bool) {
+		guard settings.isBasicDebugEnabled != enabled else { return }
+		updateSettings({ stored in
+			stored.isBasicDebugEnabled = enabled
+			if !enabled { stored.isAdvancedDebugEnabled = false }
+		})
 
-        } catch {
-            self.debugStore.addMessage(
-                source: "GlobalStore",
-                message: "Failed to read global state: \(error)",
-                group: "Error"
-            )
-        }
-        return nil
-    }
+		if !enabled {
+			debugStore.isDebugEnabled = false
+			debugStore.clearAllMessages()
+		} else {
+			debugStore.addMessage(
+				source: "GlobalStore",
+				message: "Basic debugging mode enabled",
+				group: "Informal"
+			)
+		}
+	}
 
-    func reloadGlobal() {
-        if let loadedGlobal = loadGlobal() {
-            global = loadedGlobal
-        }
-    }
+	func updateUtilityKey(_ key: UtilityKey) {
+		guard settings.utilityKey != key else { return }
+		updateSettings { $0.utilityKey = key }
+		debugStore.addMessage(
+			source: "GlobalStore",
+			message: "Utility key updated to: \(key.displayName)",
+			group: "Informal"
+		)
+	}
 
-    func saveGlobal() throws {
-        let encodedData = try JSONEncoder().encode(global)
-        try encodedData.write(to: globalURL)
-    }
+	func updateProfileManagerShortcut(_ shortcut: ProfileManagerShortcut?) {
+		guard settings.profileManagerShortcut != shortcut else { return }
+		updateSettings { $0.profileManagerShortcut = shortcut }
+		if let shortcut {
+			debugStore.addMessage(
+				source: "GlobalStore",
+				message: "Profile manager shortcut set to: \(shortcut.displayString)",
+				group: "Settings"
+			)
+		} else {
+			debugStore.addMessage(
+				source: "GlobalStore",
+				message: "Profile manager shortcut cleared",
+				group: "Settings"
+			)
+		}
+	}
 
-    // MARK: - State Management
+	func updateLanguage(_ language: Language) {
+		guard settings.displayLanguage != language else { return }
+		updateSettings { $0.displayLanguage = language }
+		debugStore.addMessage(
+			source: "GlobalStore",
+			message: "Language updated to: \(language.displayName)",
+			group: "Settings"
+		)
+	}
 
-    func updateGlobal(_ updater: @escaping (inout Global) -> Void) {
-        DispatchQueue.main.async { [weak self] in
-            guard let self = self else { return }
-            var updated = self.global
-            updater(&updated)
-            self.global = updated
-            try? self.saveGlobal()
-            self.objectWillChange.send()
-        }
-    }
+	func resetSettingsToDefaults() {
+		let defaults = AppSettings.defaults()
+		updateSettings(andPersist: defaults)
+		debugStore.addMessage(
+			source: "GlobalStore",
+			message: "Settings reset to defaults",
+			group: "Settings"
+		)
+	}
 
-    // MARK: - Individual Property Updates
+	// MARK: - Volatile State Updates
 
-    func updateDebugState(_ isAdvanced: Bool) {
-        global.isAdvancedDebugEnabled = isAdvanced
-        // Update the debug store flag when the debug state changes
-        debugStore.isDebugEnabled = isAdvanced
+	func updateCurrentMonitor() {
+		if let currentMonitor = getCurrentMonitor() {
+			updateGlobal { state in
+				state.currentMonitorName = currentMonitor.device
+			}
+		}
+	}
 
-        // Only log if debugging is being enabled, not disabled
-        if isAdvanced {
-            self.debugStore.addMessage(
-                source: "GlobalStore",
-                message: "Debug mode enabled",
-                group: "Informal"
-            )
-        } else {
-            // Clear all debug messages when debug is disabled
-            self.debugStore.clearAllMessages()
-        }
+	func updateActiveWindowData(_ reference: String?, pid: pid_t? = nil) {
+		updateGlobal { global in
+			global.activeWindowTitle = reference
+			global.activeWindowPid = pid.map { String($0) }
+		}
+	}
 
-        objectWillChange.send()
+	func updateDraggingState(_ isDragging: Bool) {
+		guard global.isDragging != isDragging else { return }
+		updateGlobal { $0.isDragging = isDragging }
+		debugStore.addMessage(
+			source: "GlobalStore",
+			message: "Dragging state updated to: \(isDragging ? "TRUE" : "FALSE")",
+			group: "Debug"
+		)
+	}
 
-        // Save after state update
-        try? saveGlobal()
-    }
+	func updateUtilityKeyPressed(_ isPressed: Bool) {
+		updateGlobal { $0.isUtilityKeyPressed = isPressed }
+	}
 
-    // Controls visibility of Debug tab. When disabled, also ensure advanced debug gets turned off.
-    func updateBasicDebugEnabled(_ enabled: Bool) {
-        if global.isBasicDebugEnabled == enabled { return }
-        updateGlobal { g in
-            g.isBasicDebugEnabled = enabled
-            if !enabled && g.isAdvancedDebugEnabled {
-                g.isAdvancedDebugEnabled = false
-                self.debugStore.isDebugEnabled = false
-                self.debugStore.clearAllMessages()
-            }
-        }
-        if enabled {
-            self.debugStore.addMessage(
-                source: "GlobalStore",
-                message: "Basic debugging mode enabled",
-                group: "Informal"
-            )
-        }
-    }
+	func updateAccessibilityPermission(_ hasPermission: Bool) {
+		guard global.hasAccessibilityPerm != hasPermission else { return }
+		updateGlobal { $0.hasAccessibilityPerm = hasPermission }
+	}
 
-    func updateCurrentMonitor() {
-        if let currentMonitor = getCurrentMonitor() {
-            updateGlobal { global in
-                global.currentMonitorName = currentMonitor.device
-            }
-        }
-    }
+	func updateMouseDownState(_ isMouseDown: Bool) {
+		updateGlobal { $0.isMouseDown = isMouseDown }
+	}
 
-    // Start monitoring cursor position
-    private var cursorMonitoringTimer: Timer?
+	func updateDebounceDelay(_ seconds: Double) {
+		debounceDelay = seconds
+	}
 
-    func startMonitoringCursorPosition() {
-        cursorMonitoringTimer?.invalidate()
-        cursorMonitoringTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            self?.updateCurrentMonitor()
-        }
-    }
+	func updateActiveProfile(_ profileId: String?) {
+		DispatchQueue.main.async { [weak self] in
+			self?.updateGlobal { $0.currentActiveProfile = profileId }
+			self?.debugStore.addMessage(
+				source: "GlobalStore",
+				message: "Active profile updated to: \(profileId ?? "none")",
+				group: "Informal"
+			)
+		}
+	}
 
-    func stopMonitoringCursorPosition() {
-        cursorMonitoringTimer?.invalidate()
-        cursorMonitoringTimer = nil
-    }
+	// MARK: - Monitoring
 
-    func updateActiveWindowData(_ reference: String?, pid: pid_t? = nil) {
-        updateGlobal { global in
-            global.activeWindowTitle = reference
-            global.activeWindowPid = pid.map { String($0) }
-        }
-    }
+	func startMonitoringCursorPosition() {
+		cursorMonitoringTimer?.invalidate()
+		cursorMonitoringTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+			self?.updateCurrentMonitor()
+		}
+	}
 
-    func updateDraggingState(_ isDragging: Bool) {
-        // Only update if there's an actual change to avoid unnecessary updates
-        if global.isDragging != isDragging {
-            updateGlobal { global in
-                global.isDragging = isDragging
-            }
+	func stopMonitoringCursorPosition() {
+		cursorMonitoringTimer?.invalidate()
+		cursorMonitoringTimer = nil
+	}
 
-            // Log state changes for debugging
-            if isDragging {
-                debugStore.addMessage(
-                    source: "GlobalStore",
-                    message: "Dragging state updated to TRUE",
-                    group: "Debug"
-                )
-            } else {
-                debugStore.addMessage(
-                    source: "GlobalStore",
-                    message: "Dragging state updated to FALSE",
-                    group: "Debug"
-                )
-            }
-        }
-    }
+	// MARK: - Helpers
 
-    // Method to update the utility key
-    func updateUtilityKey(_ key: UtilityKey) {
-        updateGlobal { global in
-            global.utilityKey = key
-        }
+	private func updateSettings(_ mutation: (inout AppSettings) -> Void) {
+		var updated = settings
+		mutation(&updated)
+		updateSettings(andPersist: updated)
+	}
 
-        self.debugStore.addMessage(
-            source: "GlobalStore",
-            message: "Utility key updated to: \(key.displayName)",
-            group: "Informal"
-        )
-    }
+	private func updateSettings(andPersist updated: AppSettings) {
+		guard updated != settings else { return }
+		settings = updated
+		applySettingsToGlobal(updated)
+		debugStore.isDebugEnabled = updated.isAdvancedDebugEnabled
 
-    func updateUtilityKeyPressed(_ isPressed: Bool) {
-        updateGlobal { global in
-            global.isUtilityKeyPressed = isPressed
-        }
-    }
+		do {
+			try database.persist(settings: updated)
+		} catch {
+			showError = true
+		}
+	}
 
-    func updateAccessibilityPermission(_ hasPermission: Bool) {
-        if global.hasAccessibilityPerm != hasPermission {
-            updateGlobal { global in
-                global.hasAccessibilityPerm = hasPermission
-            }
-        }
-    }
+	private func applySettingsToGlobal(_ settings: AppSettings) {
+		global.debounceDelay = settings.debounceDelay
+		global.utilityKey = settings.utilityKey
+		global.isAdvancedDebugEnabled = settings.isAdvancedDebugEnabled
+		global.isBasicDebugEnabled = settings.isBasicDebugEnabled
+		global.language = settings.displayLanguage
+		global.profileManagerShortcut = settings.profileManagerShortcut
+		NotificationCenter.default.post(name: NSNotification.Name("DebounceTimeChanged"), object: nil)
+	}
 
-    func updateMouseDownState(_ isMouseDown: Bool) {
-        updateGlobal { global in
-            global.isMouseDown = isMouseDown
-        }
-    }
+	private func updateGlobal(_ updater: @escaping (inout Global) -> Void) {
+		DispatchQueue.main.async { [weak self] in
+			guard let self else { return }
+			var snapshot = self.global
+			updater(&snapshot)
+			self.global = snapshot
+		}
+	}
 
-    // Rename method to match Swift naming conventions
-    func updateDebounceDelay(_ seconds: Double) {
-            // Use the property setter to update the delay,
-            // this ensures _debounceDelay is updated as well.
-            self.debounceDelay = seconds
+	@objc private func handleDatabaseSettingsChange() {
+		reloadSettingsFromDatabase()
+	}
 
-        debugStore.addMessage(
-            source: "GlobalStore",
-            message: "Debounce delay updated to: \(String(format: "%.2f", seconds)) seconds",
-            group: "Settings"
-        )
-    }
+	@objc private func handleDatabaseReset() {
+		reloadSettingsFromDatabase()
+	}
 
-    func updateActiveProfile(_ profileId: String?) {
-        DispatchQueue.main.async { [weak self] in
-            self?.updateGlobal { global in
-                global.currentActiveProfile = profileId
-            }
+	private func reloadSettingsFromDatabase() {
+		var loaded: AppSettings?
+		do {
+			loaded = try database.loadSettings()
+		} catch {
+			showError = true
+		}
 
-            self?.debugStore.addMessage(
-                source: "GlobalStore",
-                message: "Active profile updated to: \(profileId ?? "none")",
-                group: "Informal"
-            )
-        }
-    }
-
-    // MARK: - Profile Manager Shortcut
-    func updateProfileManagerShortcut(_ shortcut: ProfileManagerShortcut?) {
-        updateGlobal { global in
-            global.profileManagerShortcut = shortcut
-        }
-        if let shortcut = shortcut {
-            debugStore.addMessage(
-                source: "GlobalStore",
-                message: "Profile manager shortcut set to: \(shortcut.displayString)",
-                group: "Settings"
-            )
-        } else {
-            debugStore.addMessage(
-                source: "GlobalStore",
-                message: "Profile manager shortcut cleared",
-                group: "Settings"
-            )
-        }
-    }
-
-    // MARK: - Language
-    func updateLanguage(_ language: Language) {
-        updateGlobal { global in
-            global.language = language
-        }
-        debugStore.addMessage(
-            source: "GlobalStore",
-            message: "Language updated to: \(language.displayName)",
-            group: "Settings"
-        )
-    }
+		guard let loaded else { return }
+		DispatchQueue.main.async {
+			self.settings = loaded
+			self.applySettingsToGlobal(loaded)
+			self.debugStore.isDebugEnabled = loaded.isAdvancedDebugEnabled
+		}
+	}
 }

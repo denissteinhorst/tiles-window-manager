@@ -1,81 +1,85 @@
 import Foundation
 import SwiftUI
 
-class DebugStore: ObservableObject {
+final class DebugStore: ObservableObject {
     @Published private(set) var messages: [DebugMessage] = []
-    private let fileManager = FileManager.default
-    private let messagesURL: URL
-    private let currentSession: String
-
-    // Add a flag that can be controlled externally
-    var isDebugEnabled: Bool = false
 
     static let shared = DebugStore()
 
-    private init() {
-        self.currentSession = UUID().uuidString
-        let applicationSupport = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        let bundleIdentifier = Bundle.main.bundleIdentifier ?? "com.tileswm"
-        let appFolder = applicationSupport.appendingPathComponent(bundleIdentifier)
-        messagesURL = appFolder.appendingPathComponent("debug_messages.json")
+    var isDebugEnabled: Bool = false
 
-        // Create directory if needed
-        try? fileManager.createDirectory(at: appFolder, withIntermediateDirectories: true)
+    private let database = DatabaseService.shared
+    private let sessionIdentifier = UUID().uuidString
+    private var liveObserver: NSObjectProtocol?
+    private let workerQueue = DispatchQueue(label: "dev.steinhorst.tileswm.debugStore", qos: .userInitiated)
+    private var isLiveReaderActive = false
 
-        // Load existing messages
-        loadMessages()
+    private init() {}
 
-        // Add session boundary
-        clearAllMessages()
-    }
-
-    private func loadMessages() {
-        guard fileManager.fileExists(atPath: messagesURL.path) else { return }
-
-        do {
-            let data = try Data(contentsOf: messagesURL)
-            messages = try JSONDecoder().decode([DebugMessage].self, from: data)
-        } catch {
-            NSLog("Failed to load debug messages: \(error)")
-        }
-    }
-
-    private func saveMessages() {
-        // Use our local flag instead of direct GlobalStore reference
-        if !isDebugEnabled {
-            return
-        }
-
-        do {
-            let data = try JSONEncoder().encode(messages)
-            try data.write(to: messagesURL)
-        } catch {
-            NSLog("Failed to save debug messages: \(error)")
-        }
-    }
+    // MARK: - Message Management
 
     func addMessage(source: String, message: String, group: String) {
-        // Only add messages if debug is enabled
-        if !isDebugEnabled {
-            return
-        }
-
-        let newMessage = DebugMessage(
-            session: currentSession,
+        guard isDebugEnabled else { return }
+        let debugMessage = DebugMessage(
+            session: sessionIdentifier,
             source: source,
             message: message,
             group: group,
             date: Date()
         )
-        messages.append(newMessage)
-        saveMessages()
-        objectWillChange.send()
+        database.insertDebugMessage(debugMessage)
     }
 
     func clearAllMessages() {
-        messages.removeAll()
-        saveMessages()
-        // Always send objectWillChange for clearAllMessages since this should update the UI
-        objectWillChange.send()
+        if Thread.isMainThread {
+            messages.removeAll()
+        } else {
+            DispatchQueue.main.async { [weak self] in
+                self?.messages.removeAll()
+            }
+        }
+        database.purgeDebugMessages()
+    }
+
+    // MARK: - Live Reader Management
+
+    func startLiveReader() {
+        guard isDebugEnabled else {
+            messages = []
+            return
+        }
+        guard !isLiveReaderActive else { return }
+        isLiveReaderActive = true
+
+        workerQueue.async { [weak self] in
+            guard let self else { return }
+            let fetched = self.database.fetchDebugMessages()
+            DispatchQueue.main.async {
+                self.messages = fetched
+            }
+        }
+
+        liveObserver = NotificationCenter.default.addObserver(
+            forName: .databaseDebugMessageInserted,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            guard let self else { return }
+            guard self.isDebugEnabled else { return }
+            if let message = notification.object as? DebugMessage {
+                self.messages.append(message)
+            } else {
+                self.messages = self.database.fetchDebugMessages()
+            }
+        }
+    }
+
+    func stopLiveReader() {
+        guard isLiveReaderActive else { return }
+        isLiveReaderActive = false
+        if let observer = liveObserver {
+            NotificationCenter.default.removeObserver(observer)
+            liveObserver = nil
+        }
     }
 }

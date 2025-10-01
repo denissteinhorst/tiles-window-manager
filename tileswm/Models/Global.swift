@@ -42,7 +42,8 @@ struct Global: Codable, Equatable {
         isUtilityKeyPressed: Bool = false,
         hasAccessibilityPerm: Bool = false,
         debounceDelay: Double = 0.50,
-        language: Language? = .english
+        profileManagerShortcut: ProfileManagerShortcut? = nil,
+        language: Language? = DefaultConfiguration.language
     ) {
     self.isAdvancedDebugEnabled = isAdvancedDebugEnabled ?? Self.isDebugMode()
     self.isBasicDebugEnabled = isBasicDebugEnabled ?? false
@@ -56,7 +57,7 @@ struct Global: Codable, Equatable {
         self.isUtilityKeyPressed = isUtilityKeyPressed
         self.hasAccessibilityPerm = hasAccessibilityPerm
         self.debounceDelay = min(max(debounceDelay, 0.0), 1.00)
-        self.profileManagerShortcut = nil
+        self.profileManagerShortcut = profileManagerShortcut
         self.language = language
     }
     // Custom CodingKeys to allow backward compatibility (legacy key: isDebug)

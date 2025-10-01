@@ -8,6 +8,7 @@ struct DebugView: View {
     @State private var selectedSource: String = "All Messages"
     @State private var cursorPosition = CursorPosition(x: 0, y: 0)
     @State private var showCopyConsoleFeedback = false
+    @State private var isVisible = false
     private let timer = Timer.publish(every: 0.1, on: .main, in: .common).autoconnect()
 
     private var availableSources: [String] {
@@ -101,12 +102,27 @@ struct DebugView: View {
             )
         }
         .onAppear {
+            isVisible = true
+            if globalStore.global.isAdvancedDebugEnabled {
+                debugStore.startLiveReader()
+            }
             if debugStore.messages.isEmpty && globalStore.global.isAdvancedDebugEnabled {
                 debugStore.addMessage(
                     source: "DebugView",
                     message: "Debug console initialized",
                     group: "Informal"
                 )
+            }
+        }
+        .onDisappear {
+            isVisible = false
+            debugStore.stopLiveReader()
+        }
+        .onChange(of: globalStore.global.isAdvancedDebugEnabled) { _, newValue in
+            if newValue {
+                if isVisible { debugStore.startLiveReader() }
+            } else {
+                debugStore.stopLiveReader()
             }
         }
         .onReceive(timer) { _ in

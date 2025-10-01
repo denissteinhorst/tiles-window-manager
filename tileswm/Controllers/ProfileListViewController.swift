@@ -71,15 +71,10 @@ final class ProfileListViewController: ObservableObject {
         )
 
         if store.createProfile(newProfile) {
-            newProfileId = newProfile.id // Set the ID of the newly created profile
-            objectWillChange.send()
-            profiles = store.profiles.sorted { $0.order < $1.order }  // Refresh profiles list from store
-
+            newProfileId = newProfile.id
             if isFirstProfile {
                 setActiveProfile(newProfile)
             }
-
-            // Reset newProfileId after a short delay
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
                 self?.newProfileId = nil
             }
@@ -94,8 +89,8 @@ final class ProfileListViewController: ObservableObject {
     func deleteProfile(_ profile: Profile) {
         if profile.isActive {
             let remainingProfiles = profiles.filter { $0.id != profile.id }
-            if !remainingProfiles.isEmpty {
-                setActiveProfile(remainingProfiles[0])
+            if let next = remainingProfiles.first {
+                setActiveProfile(next)
             } else {
                 activeProfileId = nil
             }
@@ -103,43 +98,24 @@ final class ProfileListViewController: ObservableObject {
         store.deleteProfile(profile)
     }
 
-    func setActiveProfile(_ profile: Profile) {
+    func setActiveProfile(_ profile: Profile?) {
         DispatchQueue.main.async { [weak self] in
-            guard let self = self else { return }
-
-            // Update the active profile
-            var updatedActiveProfile = profile
-            updatedActiveProfile.isActive = true
-            self.store.updateProfile(updatedActiveProfile)
-            self.store.setActiveProfile(updatedActiveProfile) // Publish immediately
-
-            // Deactivate other profiles
-            self.profiles.filter { $0.id != profile.id }.forEach { profile in
-                var updatedProfile = profile
-                updatedProfile.isActive = false
-                self.store.updateProfile(updatedProfile)
+            guard let self else { return }
+            self.activeProfileId = profile?.id
+            if let profile {
+                self.store.setActiveProfile(profile)
+                UserDefaults.standard.set(profile.id.uuidString, forKey: "activeProfileId")
+                ColorStore.shared.applyActiveProfile(profile)
+            } else {
+                self.store.setActiveProfile(nil)
+                UserDefaults.standard.removeObject(forKey: "activeProfileId")
             }
-
-            self.activeProfileId = profile.id
-            UserDefaults.standard.set(profile.id.uuidString, forKey: "activeProfileId")
-            GlobalStore.shared.updateActiveProfile(profile.id.uuidString)
-
-            // Update accent color environment when active profile changes
-            ColorStore.shared.applyActiveProfile(updatedActiveProfile)
         }
     }
 
     func updateProfile(_ updatedProfile: Profile) {
         // Ensure we're on the main thread for all UI updates
-        if Thread.isMainThread {
-            store.updateProfile(updatedProfile)
-            objectWillChange.send()
-        } else {
-            DispatchQueue.main.async { [weak self] in
-                self?.store.updateProfile(updatedProfile)
-                self?.objectWillChange.send()
-            }
-        }
+        store.updateProfile(updatedProfile)
     }
 
     // MARK: - Profile Cycling

@@ -5,6 +5,7 @@ class BackupService {
     static let shared = BackupService()
     private let debugStore: DebugStore
     private let globalStore = GlobalStore.shared
+    private let database = DatabaseService.shared
 
     private init() {
         self.debugStore = DebugStore.shared
@@ -18,6 +19,9 @@ class BackupService {
             var monitors: [Monitor]
             var name: String
             var order: Int
+            var accentColorPreference: AccentColorPreference?
+            var overlayOpacity: Double?
+            var tileOverlayOpacity: Double?
         }
         struct Settings: Codable {
             var accentColorPreference: AccentColorPreference?
@@ -94,7 +98,13 @@ class BackupService {
     }
 
     func backup(profiles: [Profile], completion: @escaping (Bool, String) -> Void) {
-        let payload = makeUnifiedPayload(profiles: profiles)
+        let exportProfiles: [Profile]
+        if let databaseProfiles = try? database.fetchProfiles(), !databaseProfiles.isEmpty {
+            exportProfiles = databaseProfiles
+        } else {
+            exportProfiles = profiles
+        }
+        let payload = makeUnifiedPayload(profiles: exportProfiles)
         guard let jsonData = try? encoder().encode(payload),
               let jsonString = String(data: jsonData, encoding: .utf8) else {
             completion(false, "Backup Failed! Could not encode backup payload")
@@ -113,6 +123,9 @@ class BackupService {
             guard let url = url else { return }
             do {
                 try jsonString.write(to: url, atomically: true, encoding: .utf8)
+                try FileManager.default.setAttributes([
+                    .posixPermissions: NSNumber(value: 0o444)
+                ], ofItemAtPath: url.path)
                 completion(true, "Profile data has been backed up successfully.")
                 self.debugStore.addMessage(
                     source: "BackupService",
@@ -138,9 +151,7 @@ class BackupService {
                 let decoder = JSONDecoder()
                 // Try new payload first
                 if let unified = try? decoder.decode(BackupPayload.self, from: data) {
-                    let accent = unified.settings.accentColorPreference ?? .system
-                    let overlay = unified.settings.overlayOpacity ?? DefaultConfiguration.overlayOpacity
-                    let tileOverlay = unified.settings.tileOverlayOpacity ?? DefaultConfiguration.tileOverlayOpacity
+                    let appSettings = self.appSettings(from: unified.settings)
                     let reconstructed = unified.profiles.map { bp in
                         Profile(
                             id: bp.id,
@@ -148,12 +159,13 @@ class BackupService {
                             monitors: bp.monitors,
                             isActive: bp.isActive,
                             order: bp.order,
-                            accentColorPreference: accent,
-                            overlayOpacity: overlay,
-                            tileOverlayOpacity: tileOverlay
+                            accentColorPreference: bp.accentColorPreference ?? appSettings.accentColorPreference,
+                            overlayOpacity: bp.overlayOpacity ?? appSettings.overlayOpacity,
+                            tileOverlayOpacity: bp.tileOverlayOpacity ?? appSettings.tileOverlayOpacity
                         )
                     }
-                    self.applySettings(from: unified.settings)
+                    try self.database.replaceDatabase(settings: appSettings, profiles: reconstructed)
+                    ColorStore.shared.updateAccentColor(for: appSettings.accentColorPreference)
                     completion(.success(reconstructed))
                     self.debugStore.addMessage(
                         source: "BackupService",
@@ -163,6 +175,9 @@ class BackupService {
                 } else {
                     // Fallback to legacy array-of-profiles format
                     let profiles = try decoder.decode([Profile].self, from: data)
+                    let settings = AppSettings.defaults()
+                    try self.database.replaceDatabase(settings: settings, profiles: profiles)
+                    ColorStore.shared.updateAccentColor(for: settings.accentColorPreference)
                     completion(.success(profiles))
                     self.debugStore.addMessage(
                         source: "BackupService",
@@ -181,34 +196,6 @@ class BackupService {
         }
     }
 
-    private func applySettings(from settings: BackupPayload.Settings) {
-        let globalStore = GlobalStore.shared
-        globalStore.updateUtilityKey(settings.utilityKey)
-        globalStore.updateDebounceDelay(settings.debounceDelay)
-    globalStore.updateProfileManagerShortcut(settings.profileManagerShortcut)
-        if let lang = settings.language { globalStore.updateLanguage(lang) }
-    if let basic = settings.isBasicDebugEnabled { globalStore.updateBasicDebugEnabled(basic) }
-    globalStore.updateDebugState(settings.isAdvancedDebugEnabled)
-        if let pref = settings.accentColorPreference {
-            if let active = ProfileStore.shared.activeProfile {
-                var modified = active
-                modified.accentColorPreference = pref
-                ProfileStore.shared.updateProfile(modified)
-            }
-            ColorStore.shared.updateAccentColor(for: pref)
-        }
-        if let overlay = settings.overlayOpacity, let tile = settings.tileOverlayOpacity {
-            // Apply to all profiles for consistency since these settings are now global-level
-            let profileStore = ProfileStore.shared
-            profileStore.profiles.forEach { profile in
-                var p = profile
-                p.overlayOpacity = overlay
-                p.tileOverlayOpacity = tile
-                profileStore.updateProfile(p)
-            }
-        }
-    }
-
     private func generateBackupFilename() -> String {
         let dateFormatter = DateFormatter()
         dateFormatter.dateFormat = "yyyy-MM-dd-HH-mm-ss"
@@ -217,35 +204,63 @@ class BackupService {
 
     // Unified builder
     func makeUnifiedPayload(profiles: [Profile]) -> BackupPayload {
-        let g = globalStore.global
-        let accent = ProfileStore.shared.activeProfile?.accentColorPreference
-        let overlay = ProfileStore.shared.activeProfile?.overlayOpacity ?? profiles.first?.overlayOpacity ?? DefaultConfiguration.overlayOpacity
-        let tileOverlay = ProfileStore.shared.activeProfile?.tileOverlayOpacity ?? profiles.first?.tileOverlayOpacity ?? DefaultConfiguration.tileOverlayOpacity
+        let settings = globalStore.settings
+        let accent = settings.accentColorPreference
+        let overlay = settings.overlayOpacity
+        let tileOverlay = settings.tileOverlayOpacity
         let compactProfiles: [BackupPayload.BackupProfile] = profiles.map { p in
-            .init(id: p.id, isActive: p.isActive, monitors: p.monitors, name: p.name, order: p.order)
+            .init(
+                id: p.id,
+                isActive: p.isActive,
+                monitors: p.monitors,
+                name: p.name,
+                order: p.order,
+                accentColorPreference: p.accentColorPreference,
+                overlayOpacity: p.overlayOpacity,
+                tileOverlayOpacity: p.tileOverlayOpacity
+            )
         }
-        let settings = BackupPayload.Settings(
+        let payloadSettings = BackupPayload.Settings(
             accentColorPreference: accent,
-            debounceDelay: g.debounceDelay,
-            isAdvancedDebugEnabled: g.isAdvancedDebugEnabled,
-            isBasicDebugEnabled: g.isBasicDebugEnabled,
-            language: g.language,
+            debounceDelay: settings.debounceDelay,
+            isAdvancedDebugEnabled: settings.isAdvancedDebugEnabled,
+            isBasicDebugEnabled: settings.isBasicDebugEnabled,
+            language: settings.displayLanguage,
             overlayOpacity: overlay,
-            profileManagerShortcut: g.profileManagerShortcut,
+            profileManagerShortcut: settings.profileManagerShortcut,
             tileOverlayOpacity: tileOverlay,
-            utilityKey: g.utilityKey
+            utilityKey: settings.utilityKey
         )
         return BackupPayload(
             createdAt: Date(),
             profiles: compactProfiles,
-            settings: settings,
+            settings: payloadSettings,
             version: 1
         )
+    }
+
+    func latestPayloadFromDatabase() -> BackupPayload? {
+        guard let profiles = try? database.fetchProfiles() else { return nil }
+        return makeUnifiedPayload(profiles: profiles)
     }
 
     func encoder() -> JSONEncoder {
         let enc = JSONEncoder()
         enc.outputFormatting = [.prettyPrinted, .sortedKeys]
         return enc
+    }
+
+    private func appSettings(from settings: BackupPayload.Settings) -> AppSettings {
+        AppSettings(
+            accentColorPreference: settings.accentColorPreference ?? DefaultConfiguration.accentColorPreference,
+            debounceDelay: settings.debounceDelay,
+            isAdvancedDebugEnabled: settings.isAdvancedDebugEnabled,
+            isBasicDebugEnabled: settings.isBasicDebugEnabled ?? DefaultConfiguration.basicDebugMode,
+            displayLanguage: settings.language ?? DefaultConfiguration.language,
+            overlayOpacity: settings.overlayOpacity ?? DefaultConfiguration.overlayOpacity,
+            profileManagerShortcut: settings.profileManagerShortcut,
+            tileOverlayOpacity: settings.tileOverlayOpacity ?? DefaultConfiguration.tileOverlayOpacity,
+            utilityKey: settings.utilityKey
+        )
     }
 }

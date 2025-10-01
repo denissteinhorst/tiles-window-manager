@@ -1,0 +1,751 @@
+import Foundation
+import SQLite
+import Security
+
+// MARK: - Notifications
+extension Notification.Name {
+    static let databaseDidReset = Notification.Name("dev.steinhorst.tileswm.database.reset")
+    static let databaseProfilesDidChange = Notification.Name("dev.steinhorst.tileswm.database.profilesChanged")
+    static let databaseSettingsDidChange = Notification.Name("dev.steinhorst.tileswm.database.settingsChanged")
+    static let databaseDebugMessageInserted = Notification.Name("dev.steinhorst.tileswm.database.debugMessageInserted")
+}
+
+enum DatabaseServiceError: Error {
+    case invalidDatabasePath
+    case corruptionDetected
+    case migrationFailed
+    case recordNotFound
+    case encodingFailure
+    case decodingFailure
+    case secureDeleteFailed
+}
+
+final class DatabaseService {
+    static let shared = DatabaseService()
+
+    private enum SchemaVersion: Int64 { case v1 = 1 }
+
+    private let fileManager = FileManager.default
+    private let writerQueue = DispatchQueue(label: "dev.steinhorst.tileswm.db.writer", qos: .userInitiated)
+    private let readerQueue = DispatchQueue(label: "dev.steinhorst.tileswm.db.reader", qos: .userInitiated, attributes: .concurrent)
+    private var pool: ConnectionPool
+    private(set) var databaseURL: URL
+    private let debugSessionIdentifier = UUID().uuidString
+
+    // Debug predicate supplied by DebugStore to honour advanced debug toggle
+    private var shouldRecordDebugMessages: () -> Bool = { false }
+
+    // MARK: - Table Definitions
+    private let settingsTable = Table("settings")
+    private let profilesTable = Table("profiles")
+    private let monitorsTable = Table("monitors")
+    private let tilesTable = Table("tiles")
+    private let debugMessagesTable = Table("debug_messages")
+
+    // Settings columns
+    private let settingsId = Expression<Int64>("id")
+    private let settingsAccent = Expression<String>("accent_color_preference")
+    private let settingsDebounce = Expression<Double>("debounce_delay")
+    private let settingsAdvancedDebug = Expression<Bool>("is_advanced_debug_enabled")
+    private let settingsBasicDebug = Expression<Bool>("is_basic_debug_enabled")
+    private let settingsLanguage = Expression<String>("display_language")
+    private let settingsOverlayOpacity = Expression<Double>("overlay_opacity")
+    private let settingsProfileShortcut = Expression<String?>("profile_manager_shortcut")
+    private let settingsTileOverlay = Expression<Double>("tile_overlay_opacity")
+    private let settingsUtilityKey = Expression<String>("utility_key")
+    private let settingsUpdatedAt = Expression<Date>("updated_at")
+
+    // Profiles columns
+    private let profileId = Expression<String>("id")
+    private let profileName = Expression<String>("name")
+    private let profileOrder = Expression<Int>("display_order")
+    private let profileIsActive = Expression<Bool>("is_active")
+    private let profileAccent = Expression<String>("accent_color_preference")
+    private let profileOverlay = Expression<Double>("overlay_opacity")
+    private let profileTileOverlay = Expression<Double>("tile_overlay_opacity")
+
+    // Monitors columns
+    private let monitorId = Expression<String>("id")
+    private let monitorProfileId = Expression<String>("profile_id")
+    private let monitorDevice = Expression<String>("device")
+    private let monitorWidth = Expression<Double>("total_width")
+    private let monitorHeight = Expression<Double>("total_height")
+    private let monitorFrameX = Expression<Double>("frame_x")
+    private let monitorFrameY = Expression<Double>("frame_y")
+    private let monitorConnected = Expression<Bool>("is_connected")
+
+    // Tiles columns
+    private let tileId = Expression<String>("id")
+    private let tileMonitorId = Expression<String>("monitor_id")
+    private let tileStartX = Expression<Double>("start_x")
+    private let tileStartY = Expression<Double>("start_y")
+    private let tileEndX = Expression<Double>("end_x")
+    private let tileEndY = Expression<Double>("end_y")
+    private let tileZIndex = Expression<Int>("z_index")
+    private let tileSize = Expression<String>("size")
+
+    // Debug columns
+    private let debugId = Expression<String>("id")
+    private let debugSource = Expression<String>("source")
+    private let debugMessage = Expression<String>("message")
+    private let debugGroup = Expression<String>("group_name")
+    private let debugSession = Expression<String>("session")
+    private let debugDate = Expression<Double>("date")
+
+    // MARK: - Initialisation
+    private init() {
+        do {
+            let documents = fileManager.urls(for: .documentDirectory, in: .userDomainMask).first
+            guard let docsURL = documents else { throw DatabaseServiceError.invalidDatabasePath }
+            let bundleIdentifier = Bundle.main.bundleIdentifier ?? "dev.steinhorst.tileswm"
+            let dbDirectory = docsURL.appendingPathComponent(bundleIdentifier, isDirectory: true)
+            if !fileManager.fileExists(atPath: dbDirectory.path) {
+                try fileManager.createDirectory(at: dbDirectory, withIntermediateDirectories: true)
+            }
+            let dbURL = dbDirectory.appendingPathComponent("tileswm.sqlite3")
+            databaseURL = dbURL
+            pool = try ConnectionPool(path: dbURL.path)
+            try applyMigrationsIfNeeded()
+            try? fileManager.setAttributes([
+                .posixPermissions: NSNumber(value: 0o600)
+            ], ofItemAtPath: dbURL.path)
+            do {
+                try performIntegrityCheck()
+            } catch DatabaseServiceError.corruptionDetected {
+                try recoverFromCorruption()
+            }
+            recordDebugEvent(source: "DatabaseService", message: "Database ready at path: \(dbURL.path)", group: "Lifecycle")
+        } catch {
+            fatalError("Database initialisation failed: \(error)")
+        }
+    }
+
+    func registerDebugRecordingPredicate(_ predicate: @escaping () -> Bool) {
+        shouldRecordDebugMessages = predicate
+    }
+
+    // MARK: - Settings
+    func loadSettings() throws -> AppSettings {
+        var loadedSettings: AppSettings?
+        var capturedError: Error?
+
+        readerQueue.sync {
+            do {
+                loadedSettings = try pool.withReader { db in
+                    guard let row = try db.pluck(settingsTable.limit(1)) else { return nil }
+                    return try decodeSettings(from: row)
+                }
+            } catch {
+                capturedError = error
+            }
+        }
+
+        if let error = capturedError { throw error }
+        if let loadedSettings { return loadedSettings }
+
+        let defaults = AppSettings.defaults()
+        try persist(settings: defaults)
+        return defaults
+    }
+
+    func persist(settings: AppSettings) throws {
+        try writerQueue.sync {
+            try pool.withWriter { db in
+                try db.transaction {
+                    if try db.run(settingsTable.update(
+                        settingsAccent <- settings.accentColorPreference.rawValue,
+                        settingsDebounce <- min(max(settings.debounceDelay, 0.0), 1.0),
+                        settingsAdvancedDebug <- settings.isAdvancedDebugEnabled,
+                        settingsBasicDebug <- settings.isBasicDebugEnabled,
+                        settingsLanguage <- settings.displayLanguage.rawValue,
+                        settingsOverlayOpacity <- settings.overlayOpacity,
+                        settingsProfileShortcut <- encodeProfileManagerShortcut(settings.profileManagerShortcut),
+                        settingsTileOverlay <- settings.tileOverlayOpacity,
+                        settingsUtilityKey <- settings.utilityKey.rawValue,
+                        settingsUpdatedAt <- Date()
+                    )) == 0 {
+                        try insertSettings(settings, using: db)
+                    }
+                }
+            }
+        }
+        recordDebugEvent(source: "DatabaseService", message: "Updated settings", group: "Settings")
+        NotificationCenter.default.post(name: .databaseSettingsDidChange, object: nil)
+    }
+
+    func resetSettingsToDefaults() throws -> AppSettings {
+        let defaults = AppSettings.defaults()
+        try persist(settings: defaults)
+        return defaults
+    }
+
+    // MARK: - Profiles CRUD
+    func fetchProfiles() throws -> [Profile] {
+        try readerQueue.sync {
+            try pool.withReader { db in
+                var profilesById: [UUID: Profile] = [:]
+                for row in try db.prepare(profilesTable.order(profileOrder.asc)) {
+                    guard let uuid = UUID(uuidString: row[profileId]) else { continue }
+                    let accent = AccentColorPreference(rawValue: row[profileAccent]) ?? DefaultConfiguration.accentColorPreference
+                    let profile = Profile(
+                        id: uuid,
+                        name: row[profileName],
+                        monitors: [],
+                        isActive: row[profileIsActive],
+                        order: row[profileOrder],
+                        accentColorPreference: accent,
+                        overlayOpacity: row[profileOverlay],
+                        tileOverlayOpacity: row[profileTileOverlay]
+                    )
+                    profilesById[uuid] = profile
+                }
+
+                if profilesById.isEmpty { return [] }
+
+                var monitorsByProfile: [UUID: [Monitor]] = [:]
+                for row in try db.prepare(monitorsTable) {
+                    guard
+                        let monitorUUID = UUID(uuidString: row[monitorId]),
+                        let profileUUID = UUID(uuidString: row[monitorProfileId]),
+                        profilesById[profileUUID] != nil
+                    else { continue }
+
+                    var monitor = Monitor(
+                        id: monitorUUID,
+                        device: row[monitorDevice],
+                        totalWidth: row[monitorWidth],
+                        totalHeight: row[monitorHeight],
+                        frameX: row[monitorFrameX],
+                        frameY: row[monitorFrameY],
+                        tiles: [],
+                        isConnected: row[monitorConnected]
+                    )
+                    monitorsByProfile[profileUUID, default: []].append(monitor)
+                }
+
+                var tilesByMonitor: [UUID: [Tile]] = [:]
+                for row in try db.prepare(tilesTable) {
+                    guard let monitorUUID = UUID(uuidString: row[tileMonitorId]) else { continue }
+                    let tileUUID = UUID(uuidString: row[tileId]) ?? UUID()
+                    let tile = Tile(
+                        id: tileUUID,
+                        startX: row[tileStartX],
+                        startY: row[tileStartY],
+                        endX: row[tileEndX],
+                        endY: row[tileEndY],
+                        zIndex: row[tileZIndex],
+                        size: row[tileSize]
+                    )
+                    tilesByMonitor[monitorUUID, default: []].append(tile)
+                }
+
+                // Attach tiles to monitors and monitors to profiles preserving order
+                var assembled: [Profile] = []
+                let sortedProfiles = profilesById.values.sorted { $0.order < $1.order }
+                for var profile in sortedProfiles {
+                    var profileMonitors = monitorsByProfile[profile.id] ?? []
+                    profileMonitors = profileMonitors.sorted { $0.device < $1.device }
+                    profileMonitors = profileMonitors.map { monitor in
+                        var mutableMonitor = monitor
+                        mutableMonitor.tiles = tilesByMonitor[monitor.id] ?? []
+                        return mutableMonitor
+                    }
+                    profile.monitors = profileMonitors
+                    assembled.append(profile)
+                }
+                return assembled
+            }
+        }
+    }
+
+    func insertProfile(_ profile: Profile) throws {
+        try writerQueue.sync {
+            try pool.withWriter { db in
+                try db.transaction {
+                    try db.run(profilesTable.insert(
+                        profileId <- profile.id.uuidString,
+                        profileName <- profile.name,
+                        profileOrder <- profile.order,
+                        profileIsActive <- profile.isActive,
+                        profileAccent <- profile.accentColorPreference.rawValue,
+                        profileOverlay <- profile.overlayOpacity,
+                        profileTileOverlay <- profile.tileOverlayOpacity
+                    ))
+                    try persistMonitors(profile.monitors, forProfile: profile.id, using: db)
+                }
+            }
+        }
+        recordDebugEvent(source: "DatabaseService", message: "Inserted new profile with id: \(profile.id.uuidString)", group: "Profiles")
+        NotificationCenter.default.post(name: .databaseProfilesDidChange, object: nil)
+    }
+
+    func updateProfile(_ profile: Profile) throws {
+        try writerQueue.sync {
+            try pool.withWriter { db in
+                try db.transaction {
+                    let filter = profilesTable.filter(profileId == profile.id.uuidString)
+                    guard try db.run(filter.update(
+                        profileName <- profile.name,
+                        profileOrder <- profile.order,
+                        profileIsActive <- profile.isActive,
+                        profileAccent <- profile.accentColorPreference.rawValue,
+                        profileOverlay <- profile.overlayOpacity,
+                        profileTileOverlay <- profile.tileOverlayOpacity
+                    )) > 0 else {
+                        throw DatabaseServiceError.recordNotFound
+                    }
+                    try deleteMonitors(forProfileId: profile.id, using: db)
+                    try persistMonitors(profile.monitors, forProfile: profile.id, using: db)
+                }
+            }
+        }
+        recordDebugEvent(source: "DatabaseService", message: "Updated profile with id: \(profile.id.uuidString)", group: "Profiles")
+        NotificationCenter.default.post(name: .databaseProfilesDidChange, object: nil)
+    }
+
+    func deleteProfile(_ id: UUID) throws {
+        try writerQueue.sync {
+            try pool.withWriter { db in
+                try db.transaction {
+                    try deleteMonitors(forProfileId: id, using: db)
+                    let filter = profilesTable.filter(profileId == id.uuidString)
+                    guard try db.run(filter.delete()) > 0 else {
+                        throw DatabaseServiceError.recordNotFound
+                    }
+                }
+            }
+        }
+        recordDebugEvent(source: "DatabaseService", message: "Deleted profile with id: \(id.uuidString)", group: "Profiles")
+        NotificationCenter.default.post(name: .databaseProfilesDidChange, object: nil)
+    }
+
+    func reorderProfiles(_ profiles: [Profile]) throws {
+        try writerQueue.sync {
+            try pool.withWriter { db in
+                try db.transaction {
+                    for profile in profiles {
+                        let filter = profilesTable.filter(profileId == profile.id.uuidString)
+                        _ = try db.run(filter.update(profileOrder <- profile.order))
+                    }
+                }
+            }
+        }
+        recordDebugEvent(source: "DatabaseService", message: "Reordered profiles", group: "Profiles")
+        NotificationCenter.default.post(name: .databaseProfilesDidChange, object: nil)
+    }
+
+    func setActiveProfile(_ id: UUID?) throws {
+        try writerQueue.sync {
+            try pool.withWriter { db in
+                try db.transaction {
+                    try db.run(profilesTable.update(profileIsActive <- false))
+                    if let id {
+                        let filter = profilesTable.filter(profileId == id.uuidString)
+                        _ = try db.run(filter.update(profileIsActive <- true))
+                    }
+                }
+            }
+        }
+        recordDebugEvent(source: "DatabaseService", message: "Set active profile to: \(id?.uuidString ?? "none")", group: "Profiles")
+        NotificationCenter.default.post(name: .databaseProfilesDidChange, object: nil)
+    }
+
+    func wipeProfiles() throws {
+        try writerQueue.sync {
+            try pool.withWriter { db in
+                try db.transaction {
+                    try db.run(tilesTable.delete())
+                    try db.run(monitorsTable.delete())
+                    try db.run(profilesTable.delete())
+                }
+            }
+        }
+        recordDebugEvent(source: "DatabaseService", message: "Wiped all profiles", group: "Profiles")
+        NotificationCenter.default.post(name: .databaseProfilesDidChange, object: nil)
+    }
+
+    // MARK: - Debug Messages
+    func insertDebugMessage(_ message: DebugMessage) {
+        guard shouldRecordDebugMessages() else { return }
+        writerQueue.async { [weak self] in
+            guard let self else { return }
+            do {
+                try self.pool.withWriter { db in
+                    try db.run(self.debugMessagesTable.insert(
+                        self.debugId <- message.id.uuidString,
+                        self.debugSource <- message.source,
+                        self.debugMessage <- message.message,
+                        self.debugGroup <- message.group,
+                        self.debugSession <- message.session,
+                        self.debugDate <- message.date.timeIntervalSince1970
+                    ))
+                }
+                NotificationCenter.default.post(name: .databaseDebugMessageInserted, object: message)
+            } catch {
+                // Failing to persist debug messages must never crash the UI; ignore errors silently for now.
+            }
+        }
+    }
+
+    func fetchDebugMessages(limit: Int? = nil) -> [DebugMessage] {
+        readerQueue.sync {
+            do {
+                return try pool.withReader { db in
+                    var query = debugMessagesTable.order(debugDate.asc)
+                    if let limit {
+                        query = query.limit(limit)
+                    }
+                    return try db.prepare(query).compactMap { row in
+                        guard let uuid = UUID(uuidString: row[debugId]) else { return nil }
+                        return DebugMessage(
+                            id: uuid,
+                            session: row[debugSession],
+                            source: row[debugSource],
+                            message: row[debugMessage],
+                            group: row[debugGroup],
+                            date: Date(timeIntervalSince1970: row[debugDate])
+                        )
+                    }
+                }
+            } catch {
+                return []
+            }
+        }
+    }
+
+    func purgeDebugMessages() {
+        writerQueue.async { [weak self] in
+            guard let self else { return }
+            do {
+                try self.pool.withWriter { db in
+                    try db.run(self.debugMessagesTable.delete())
+                }
+            } catch {
+                // Ignore errors silently to avoid cascading failures in debug UI
+            }
+        }
+    }
+
+    // MARK: - Backup / Restore
+    func replaceDatabase(settings: AppSettings, profiles: [Profile]) throws {
+        try writerQueue.sync {
+            try pool.withWriter { db in
+                try db.transaction {
+                    try db.run(debugMessagesTable.delete())
+                    try db.run(tilesTable.delete())
+                    try db.run(monitorsTable.delete())
+                    try db.run(profilesTable.delete())
+                    try db.run(settingsTable.delete())
+                    try insertSettings(settings, using: db)
+                    for profile in profiles {
+                        try db.run(profilesTable.insert(
+                            profileId <- profile.id.uuidString,
+                            profileName <- profile.name,
+                            profileOrder <- profile.order,
+                            profileIsActive <- profile.isActive,
+                            profileAccent <- profile.accentColorPreference.rawValue,
+                            profileOverlay <- profile.overlayOpacity,
+                            profileTileOverlay <- profile.tileOverlayOpacity
+                        ))
+                        try persistMonitors(profile.monitors, forProfile: profile.id, using: db)
+                    }
+                }
+            }
+        }
+        recordDebugEvent(source: "DatabaseService", message: "Replaced database from backup", group: "Backup")
+        NotificationCenter.default.post(name: .databaseSettingsDidChange, object: nil)
+        NotificationCenter.default.post(name: .databaseProfilesDidChange, object: nil)
+    }
+
+    func wipeDatabase() throws {
+        writerQueue.sync {
+            pool.closeAll()
+        }
+        try secureDeleteFile(at: databaseURL)
+        pool = try ConnectionPool(path: databaseURL.path)
+        try applyMigrationsIfNeeded()
+        try performIntegrityCheck()
+        recordDebugEvent(source: "DatabaseService", message: "Wiped database and recreated with defaults", group: "Lifecycle")
+        NotificationCenter.default.post(name: .databaseDidReset, object: nil)
+    }
+
+    // MARK: - Health
+    func performIntegrityCheck() throws {
+        try readerQueue.sync {
+            try pool.withReader { db in
+                if let result = try db.scalar("PRAGMA integrity_check") as? String, result.lowercased() != "ok" {
+                    throw DatabaseServiceError.corruptionDetected
+                }
+            }
+        }
+    }
+
+    // MARK: - Private Helpers
+    private func applyMigrationsIfNeeded() throws {
+        try writerQueue.sync {
+            try pool.withWriter { db in
+                let userVersion = try (db.scalar("PRAGMA user_version") as? Int64) ?? 0
+                if userVersion < SchemaVersion.v1.rawValue {
+                    try createSchemaV1(using: db)
+                    try db.run("PRAGMA user_version = \(SchemaVersion.v1.rawValue)")
+                    try insertSettings(AppSettings.defaults(), using: db)
+                }
+            }
+        }
+    }
+
+    private func createSchemaV1(using db: Connection) throws {
+        try db.execute("PRAGMA foreign_keys = ON")
+        try db.execute("PRAGMA journal_mode = WAL")
+
+        try db.run(settingsTable.create(ifNotExists: true) { table in
+            table.column(settingsId, primaryKey: true)
+            table.column(settingsAccent)
+            table.column(settingsDebounce)
+            table.column(settingsAdvancedDebug)
+            table.column(settingsBasicDebug)
+            table.column(settingsLanguage)
+            table.column(settingsOverlayOpacity)
+            table.column(settingsProfileShortcut)
+            table.column(settingsTileOverlay)
+            table.column(settingsUtilityKey)
+            table.column(settingsUpdatedAt)
+        })
+
+        try db.run(profilesTable.create(ifNotExists: true) { table in
+            table.column(profileId, primaryKey: true)
+            table.column(profileName)
+            table.column(profileOrder)
+            table.column(profileIsActive)
+            table.column(profileAccent)
+            table.column(profileOverlay)
+            table.column(profileTileOverlay)
+        })
+
+        try db.run(monitorsTable.create(ifNotExists: true) { table in
+            table.column(monitorId, primaryKey: true)
+            table.column(monitorProfileId)
+            table.column(monitorDevice)
+            table.column(monitorWidth)
+            table.column(monitorHeight)
+            table.column(monitorFrameX)
+            table.column(monitorFrameY)
+            table.column(monitorConnected)
+            table.foreignKey(monitorProfileId, references: profilesTable, profileId, delete: .cascade)
+        })
+
+        try db.run(tilesTable.create(ifNotExists: true) { table in
+            table.column(tileId, primaryKey: true)
+            table.column(tileMonitorId)
+            table.column(tileStartX)
+            table.column(tileStartY)
+            table.column(tileEndX)
+            table.column(tileEndY)
+            table.column(tileZIndex)
+            table.column(tileSize)
+            table.foreignKey(tileMonitorId, references: monitorsTable, monitorId, delete: .cascade)
+        })
+
+        try db.run(debugMessagesTable.create(ifNotExists: true) { table in
+            table.column(debugId, primaryKey: true)
+            table.column(debugSource)
+            table.column(debugMessage)
+            table.column(debugGroup)
+            table.column(debugSession)
+            table.column(debugDate)
+        })
+
+        try db.run(profilesTable.createIndex(profileIsActive, ifNotExists: true))
+        try db.run(monitorsTable.createIndex(monitorProfileId, ifNotExists: true))
+        try db.run(tilesTable.createIndex(tileMonitorId, ifNotExists: true))
+        try db.run(debugMessagesTable.createIndex(debugDate, ifNotExists: true))
+    }
+
+    private func insertSettings(_ settings: AppSettings, using db: Connection) throws {
+        try db.run(settingsTable.insert(or: .replace,
+                                        settingsId <- 1,
+                                        settingsAccent <- settings.accentColorPreference.rawValue,
+                                        settingsDebounce <- settings.debounceDelay,
+                                        settingsAdvancedDebug <- settings.isAdvancedDebugEnabled,
+                                        settingsBasicDebug <- settings.isBasicDebugEnabled,
+                                        settingsLanguage <- settings.displayLanguage.rawValue,
+                                        settingsOverlayOpacity <- settings.overlayOpacity,
+                                        settingsProfileShortcut <- encodeProfileManagerShortcut(settings.profileManagerShortcut),
+                                        settingsTileOverlay <- settings.tileOverlayOpacity,
+                                        settingsUtilityKey <- settings.utilityKey.rawValue,
+                                        settingsUpdatedAt <- Date()))
+    }
+
+    private func persistMonitors(_ monitors: [Monitor], forProfile profileId: UUID, using db: Connection) throws {
+        for monitor in monitors {
+            try db.run(monitorsTable.insert(
+                monitorId <- monitor.id.uuidString,
+                monitorProfileId <- profileId.uuidString,
+                monitorDevice <- monitor.device,
+                monitorWidth <- monitor.totalWidth,
+                monitorHeight <- monitor.totalHeight,
+                monitorFrameX <- monitor.frameX,
+                monitorFrameY <- monitor.frameY,
+                monitorConnected <- monitor.isConnected
+            ))
+            for tile in monitor.tiles {
+                try db.run(tilesTable.insert(
+                    tileId <- tile.id.uuidString,
+                    tileMonitorId <- monitor.id.uuidString,
+                    tileStartX <- tile.startX,
+                    tileStartY <- tile.startY,
+                    tileEndX <- tile.endX,
+                    tileEndY <- tile.endY,
+                    tileZIndex <- tile.zIndex,
+                    tileSize <- tile.size
+                ))
+            }
+        }
+    }
+
+    private func deleteMonitors(forProfileId id: UUID, using db: Connection) throws {
+        let monitorRows = monitorsTable.filter(monitorProfileId == id.uuidString)
+        for row in try db.prepare(monitorRows) {
+            let monId = row[monitorId]
+            let tilesRows = tilesTable.filter(tileMonitorId == monId)
+            try db.run(tilesRows.delete())
+        }
+        try db.run(monitorRows.delete())
+    }
+
+    private func decodeSettings(from row: Row) throws -> AppSettings {
+        var settings = AppSettings()
+        settings.accentColorPreference = AccentColorPreference(rawValue: row[settingsAccent]) ?? DefaultConfiguration.accentColorPreference
+        settings.debounceDelay = min(max(row[settingsDebounce], 0.0), 1.0)
+        settings.isAdvancedDebugEnabled = row[settingsAdvancedDebug]
+        settings.isBasicDebugEnabled = row[settingsBasicDebug]
+        settings.displayLanguage = Language(rawValue: row[settingsLanguage]) ?? DefaultConfiguration.language
+        settings.overlayOpacity = row[settingsOverlayOpacity]
+        settings.profileManagerShortcut = try decodeProfileManagerShortcut(row[settingsProfileShortcut])
+        settings.tileOverlayOpacity = row[settingsTileOverlay]
+        settings.utilityKey = UtilityKey(rawValue: row[settingsUtilityKey]) ?? DefaultConfiguration.utilityKey
+        return settings
+    }
+
+    private func encodeProfileManagerShortcut(_ shortcut: ProfileManagerShortcut?) -> String? {
+        guard let shortcut else { return nil }
+        guard let data = try? JSONEncoder().encode(shortcut) else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    private func decodeProfileManagerShortcut(_ value: String?) throws -> ProfileManagerShortcut? {
+        guard let value, let data = value.data(using: .utf8) else { return nil }
+        return try JSONDecoder().decode(ProfileManagerShortcut.self, from: data)
+    }
+
+    private func recordDebugEvent(source: String, message: String, group: String) {
+        guard shouldRecordDebugMessages() else { return }
+        let debugMessage = DebugMessage(
+            session: debugSessionIdentifier,
+            source: source,
+            message: message,
+            group: group,
+            date: Date()
+        )
+        insertDebugMessage(debugMessage)
+    }
+
+    private func secureDeleteFile(at url: URL) throws {
+        guard fileManager.fileExists(atPath: url.path) else { return }
+        let attributes = try fileManager.attributesOfItem(atPath: url.path)
+        guard let fileSize = attributes[.size] as? NSNumber else {
+            throw DatabaseServiceError.secureDeleteFailed
+        }
+        guard let handle = try? FileHandle(forWritingTo: url) else {
+            throw DatabaseServiceError.secureDeleteFailed
+        }
+        defer { try? handle.close() }
+
+        let bufferSize = 4096
+        var remaining = fileSize.intValue
+        var randomBytes = [UInt8](repeating: 0, count: bufferSize)
+
+        while remaining > 0 {
+            let chunk = min(bufferSize, remaining)
+            let status = SecRandomCopyBytes(kSecRandomDefault, chunk, &randomBytes)
+            if status != errSecSuccess {
+                throw DatabaseServiceError.secureDeleteFailed
+            }
+            handle.write(Data(randomBytes[0..<chunk]))
+            remaining -= chunk
+        }
+        try handle.synchronize()
+        try fileManager.removeItem(at: url)
+    }
+
+    private func recoverFromCorruption() throws {
+        pool.closeAll()
+        try secureDeleteFile(at: databaseURL)
+        pool = try ConnectionPool(path: databaseURL.path)
+        try applyMigrationsIfNeeded()
+        recordDebugEvent(source: "DatabaseService", message: "Database corruption detected and recovered", group: "Recovery")
+    }
+}
+
+// MARK: - Connection Pool
+private final class ConnectionPool {
+    private let poolQueue = DispatchQueue(label: "dev.steinhorst.tileswm.db.pool", attributes: .concurrent)
+    private var readers: [Connection] = []
+    private let semaphore: DispatchSemaphore
+    private let path: String
+    private let poolSize: Int
+    private let writerConnection: Connection
+
+    init(path: String, poolSize: Int = 2) throws {
+        self.path = path
+        self.poolSize = max(1, poolSize)
+        writerConnection = try Connection(path, readonly: false)
+        writerConnection.busyTimeout = 5.0
+        try writerConnection.execute("PRAGMA foreign_keys = ON")
+        try writerConnection.execute("PRAGMA journal_mode = WAL")
+        semaphore = DispatchSemaphore(value: self.poolSize)
+        for _ in 0..<self.poolSize {
+            let reader = try Connection(path, readonly: true)
+            reader.busyTimeout = 5.0
+            try reader.execute("PRAGMA foreign_keys = ON")
+            readers.append(reader)
+        }
+    }
+
+    func withWriter<T>(_ block: (Connection) throws -> T) rethrows -> T {
+        return try block(writerConnection)
+    }
+
+    func withReader<T>(_ block: (Connection) throws -> T) throws -> T {
+        semaphore.wait()
+        var connection: Connection!
+        poolQueue.sync(flags: .barrier) {
+            if self.readers.isEmpty {
+                connection = try? Connection(path, readonly: true)
+                connection?.busyTimeout = 5.0
+                try? connection?.execute("PRAGMA foreign_keys = ON")
+            } else {
+                connection = self.readers.removeLast()
+            }
+        }
+
+        guard let activeConnection = connection else {
+            semaphore.signal()
+            throw DatabaseServiceError.invalidDatabasePath
+        }
+
+        defer {
+            poolQueue.async(flags: .barrier) {
+                self.readers.append(activeConnection)
+            }
+            semaphore.signal()
+        }
+        return try block(activeConnection)
+    }
+
+    func closeAll() {
+        poolQueue.async(flags: .barrier) {
+            self.readers.removeAll()
+        }
+    }
+}

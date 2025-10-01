@@ -125,17 +125,7 @@ struct BackupView: View {
     private func handleRestore() {
         BackupService.shared.restore { result in
             switch result {
-            case .success(let profiles):
-                let profileStore = ProfileStore.shared
-                profileController.profiles.forEach { profile in
-                    profileStore.deleteProfile(profile)
-                }
-                profiles.forEach { profile in
-                    profileStore.createProfile(profile)
-                }
-                if let firstProfile = profiles.first {
-                    profileController.setActiveProfile(firstProfile)
-                }
+            case .success:
                 alertTitle = "🟢Import Successful"
                 alertMessage = "🟢Backup restored successfully (profiles + settings)."
             case .failure(let error):
@@ -158,8 +148,8 @@ struct BackupView: View {
 
     // Build preview JSON using the actual BackupPayload encoder for exact fidelity
     private func buildBackupPreviewJSON() -> String? {
-        let unified = BackupService.shared.makeUnifiedPayload(profiles: profileController.profiles)
-        guard let data = try? BackupService.shared.encoder().encode(unified) else { return nil }
+        guard let payload = BackupService.shared.latestPayloadFromDatabase() else { return nil }
+        guard let data = try? BackupService.shared.encoder().encode(payload) else { return nil }
         return String(data: data, encoding: .utf8)
     }
 }

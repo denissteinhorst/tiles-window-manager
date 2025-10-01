@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		11E5BE4D2E8BA4AD00EF78A2 /* SQLite in Frameworks */ = {isa = PBXBuildFile; productRef = 11E5BE4C2E8BA4AD00EF78A2 /* SQLite */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXCopyFilesBuildPhase section */
 		118A621C2E7AB82B004C165E /* Embed XPC Services */ = {
 			isa = PBXCopyFilesBuildPhase;
@@ -36,6 +40,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				11E5BE4D2E8BA4AD00EF78A2 /* SQLite in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -79,6 +84,7 @@
 			);
 			name = tileswm;
 			packageProductDependencies = (
+				11E5BE4C2E8BA4AD00EF78A2 /* SQLite */,
 			);
 			productName = tileswm;
 			productReference = 115B1BC32D671521003DA16C /* tileswm.app */;
@@ -108,6 +114,9 @@
 			);
 			mainGroup = 115B1BBA2D671521003DA16C;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				11E5BE4B2E8BA4AD00EF78A2 /* XCRemoteSwiftPackageReference "SQLite" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 115B1BC42D671521003DA16C /* Products */;
 			projectDirPath = "";
@@ -343,6 +352,25 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		11E5BE4B2E8BA4AD00EF78A2 /* XCRemoteSwiftPackageReference "SQLite" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/stephencelis/SQLite.swift";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 0.15.4;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		11E5BE4C2E8BA4AD00EF78A2 /* SQLite */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 11E5BE4B2E8BA4AD00EF78A2 /* XCRemoteSwiftPackageReference "SQLite" */;
+			productName = SQLite;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 115B1BBB2D671521003DA16C /* Project object */;
 }

@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 
 struct DebugViewGlobalsObserver: View {
     @StateObject private var globalStore = GlobalStore.shared
@@ -10,12 +11,19 @@ struct DebugViewGlobalsObserver: View {
     @State private var debounceCountdownBase: Double = 0
     private let countdownTimer = Timer.publish(every: 0.05, on: .main, in: .common).autoconnect()
 
-    private var globalProperties: [(String, String)] {
+    private struct Property: Identifiable {
+        let title: String
+        let value: String
+        let isCopyable: Bool
+        var id: String { title }
+    }
+
+    private var globalProperties: [Property] {
         let global = globalStore.global
-        let props = NSMutableArray()
+        var props: [Property] = []
 
         // Add cursor position
-        props.add(("Cursor Position", cursorPosition.description))
+        props.append(Property(title: "Cursor Position", value: cursorPosition.description, isCopyable: false))
 
         // Cache the mirror reflection
         let mirror = Mirror(reflecting: global)
@@ -28,18 +36,26 @@ struct DebugViewGlobalsObserver: View {
                         value += String(format: " (%.2f)", max(remaining, 0.0))
                     }
                 }
-                props.add((formattedLabel, value))
+                props.append(Property(title: formattedLabel, value: value, isCopyable: false))
             }
         }
 
-        return (props as! [(String, String)]).sorted(by: { $0.0 < $1.0 })
+        // Database path cell with copy capability
+        let databasePath = DatabaseService.shared.databaseURL.path
+        props.append(Property(title: "Database Path", value: databasePath, isCopyable: true))
+
+        return props.sorted { $0.title < $1.title }
     }
 
     var body: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 10) {
-            ForEach(globalProperties, id: \.0) { property in
-                DebugGridCell(title: property.0, value: property.1)
-                    .id(property.0)
+            ForEach(globalProperties) { property in
+                DebugGridCell(
+                    title: property.title,
+                    value: property.value,
+                    onCopy: property.isCopyable ? { copyToPasteboard(property.value) } : nil
+                )
+                .id(property.title)
             }
         }
         .padding(.horizontal, 16)
@@ -127,5 +143,16 @@ struct DebugViewGlobalsObserver: View {
         if mods.contains(.control) { parts.append("⌃") }
         if let key = shortcut.displayCharacterUppercased { parts.append(key) }
         return parts.joined(separator: " + ")
+    }
+
+    private func copyToPasteboard(_ value: String) {
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.setString(value, forType: .string)
+        DebugStore.shared.addMessage(
+            source: "DebugView",
+            message: "Copied database path to clipboard",
+            group: "Informal"
+        )
     }
 }
