@@ -14,9 +14,11 @@ struct BackupView: View {
     }
 
     var body: some View {
-        GeometryReader { _ in
-            // Force a compact fixed JSON height regardless of remaining space
-            let jsonHeight: CGFloat = 365
+        GeometryReader { geometry in
+            let verticalPadding: CGFloat = 32 // matches outer .padding(.vertical, 16)
+            let interSectionSpacing: CGFloat = 16
+            let computedHeight = geometry.size.height - nonJsonHeight - interSectionSpacing - verticalPadding
+            let jsonHeight = nonJsonHeight == 0 ? 365 : max(computedHeight, 200)
 
             VStack(spacing: 16) {
                 // Group the two top sections and measure combined height once
@@ -90,35 +92,33 @@ struct BackupView: View {
     }
 
     private func jsonSection(height: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading) {
-                Text("🟢Backup JSON").font(.headline)
-                Text("🟢Raw backup payload (profiles + settings) in formatted JSON")
-                    .font(.footnote)
-                    .foregroundColor(.gray)
-                if let prettyJSON = buildBackupPreviewJSON() {
-                    ScrollView {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("🟢Backup JSON")
+                .font(.headline)
+            Text("🟢Raw backup payload (profiles + settings) in formatted JSON")
+                .font(.footnote)
+                .foregroundColor(.gray)
+
+            if let prettyJSON = buildBackupPreviewJSON() {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
                         JSONSyntaxHighlightedText(jsonString: prettyJSON)
                             .font(.system(size: 11, design: .monospaced))
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(6)
                     }
-                    .frame(maxWidth: .infinity)
-                    .frame(height: height - 16 /* adjust for header + top padding approx */)
-                    .background(Color(NSColor.textBackgroundColor))
-                    .cornerRadius(4)
-                    .padding(.top, 8)
-                    .animation(.none, value: height)
-                } else {
-                    Text("🟢No backup data available")
-                        .foregroundColor(.secondary)
-                        .padding(.top, 8)
+                    .padding(.vertical, 6)
+                    .padding(.horizontal, 10)
                 }
+                .frame(maxWidth: .infinity)
+                .frame(minHeight: height)
+                .background(Color(NSColor.textBackgroundColor).opacity(0.95))
+                .animation(.none, value: height)
+            } else {
+                Text("🟢No backup data available")
+                    .foregroundColor(.secondary)
             }
         }
-        .padding(16)
-        .background(RoundedRectangle(cornerRadius: 8).stroke(Color.gray.opacity(0.3)))
         .padding(.horizontal, 16)
     }
 
