@@ -17,14 +17,34 @@ final class ProfileListViewController: ObservableObject {
     @Published private(set) var newProfileId: UUID?
 
     private init() {
-    profiles = store.profiles.sorted { $0.order < $1.order }
+        profiles = store.profiles.sorted { $0.order < $1.order }
+        if let initialActive = store.getActiveProfile() ?? profiles.first(where: { $0.isActive }) ?? profiles.first {
+            activeProfileId = initialActive.id
+        }
 
         // Observe store changes
         store.$profiles
             .receive(on: DispatchQueue.main)
             .sink { [weak self] updatedProfiles in
-                self?.profiles = updatedProfiles.sorted { $0.order < $1.order }
-                self?.objectWillChange.send()
+                guard let self else { return }
+                self.profiles = updatedProfiles.sorted { $0.order < $1.order }
+                if let active = self.store.getActiveProfile() {
+                    self.activeProfileId = active.id
+                } else if let first = self.profiles.first(where: { $0.isActive }) {
+                    self.activeProfileId = first.id
+                }
+                self.objectWillChange.send()
+            }
+            .store(in: &cancellables)
+
+        store.$activeProfile
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] profile in
+                guard let self else { return }
+                self.activeProfileId = profile?.id
+                if let profile {
+                    ColorStore.shared.applyActiveProfile(profile)
+                }
             }
             .store(in: &cancellables)
 

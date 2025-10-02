@@ -95,16 +95,33 @@ final class DatabaseService {
     // MARK: - Initialisation
     private init() {
         do {
-            let documents = fileManager.urls(for: .documentDirectory, in: .userDomainMask).first
-            guard let docsURL = documents else { throw DatabaseServiceError.invalidDatabasePath }
+            let supportDirectory = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            guard let appSupportURL = supportDirectory else { throw DatabaseServiceError.invalidDatabasePath }
             let bundleIdentifier = Bundle.main.bundleIdentifier ?? "dev.steinhorst.tileswm"
-            let dbDirectory = docsURL.appendingPathComponent(bundleIdentifier, isDirectory: true)
+            let dbDirectory = appSupportURL.appendingPathComponent(bundleIdentifier, isDirectory: true)
             if !fileManager.fileExists(atPath: dbDirectory.path) {
                 try fileManager.createDirectory(at: dbDirectory, withIntermediateDirectories: true)
             }
+            try? fileManager.setAttributes([
+                .posixPermissions: NSNumber(value: 0o700)
+            ], ofItemAtPath: dbDirectory.path)
+            var directoryURL = dbDirectory
+            var resourceValues = URLResourceValues()
+            resourceValues.isExcludedFromBackup = true
+            try? directoryURL.setResourceValues(resourceValues)
             let dbURL = dbDirectory.appendingPathComponent("tileswm.sqlite3")
             databaseURL = dbURL
-            pool = try ConnectionPool(path: dbURL.path)
+            Self.migrateLegacyDatabaseIfNeeded(bundleIdentifier: bundleIdentifier, fileManager: fileManager, to: dbURL)
+            do {
+                pool = try ConnectionPool(path: dbURL.path)
+            } catch {
+                try? fileManager.removeItem(at: dbURL)
+                let walURL = URL(fileURLWithPath: dbURL.path + "-wal")
+                let shmURL = URL(fileURLWithPath: dbURL.path + "-shm")
+                try? fileManager.removeItem(at: walURL)
+                try? fileManager.removeItem(at: shmURL)
+                pool = try ConnectionPool(path: dbURL.path)
+            }
             try applyMigrationsIfNeeded()
             try? fileManager.setAttributes([
                 .posixPermissions: NSNumber(value: 0o600)
@@ -114,6 +131,7 @@ final class DatabaseService {
             } catch DatabaseServiceError.corruptionDetected {
                 try recoverFromCorruption()
             }
+            logJournalModeIfFallback(reason: "initialising database")
             recordDebugEvent(source: "DatabaseService", message: "Database ready at path: \(dbURL.path)", group: "Lifecycle")
         } catch {
             fatalError("Database initialisation failed: \(error)")
@@ -334,6 +352,22 @@ final class DatabaseService {
         NotificationCenter.default.post(name: .databaseProfilesDidChange, object: nil)
     }
 
+    func updateAllProfileAccents(to preference: AccentColorPreference) throws {
+        try writerQueue.sync {
+            try pool.withWriter { db in
+                try db.transaction {
+                    try db.run(profilesTable.update(profileAccent <- preference.rawValue))
+                }
+            }
+        }
+        recordDebugEvent(
+            source: "DatabaseService",
+            message: "Updated all profile accent preferences to \(preference.rawValue)",
+            group: "Profiles"
+        )
+        NotificationCenter.default.post(name: .databaseProfilesDidChange, object: nil)
+    }
+
     func setActiveProfile(_ id: UUID?) throws {
         try writerQueue.sync {
             try pool.withWriter { db in
@@ -458,12 +492,14 @@ final class DatabaseService {
     }
 
     func wipeDatabase() throws {
+        readerQueue.sync { }
         writerQueue.sync {
             pool.closeAll()
         }
         try secureDeleteFile(at: databaseURL)
         pool = try ConnectionPool(path: databaseURL.path)
         try applyMigrationsIfNeeded()
+        logJournalModeIfFallback(reason: "reinitialising after wipe")
         try performIntegrityCheck()
         recordDebugEvent(source: "DatabaseService", message: "Wiped database and recreated with defaults", group: "Lifecycle")
         NotificationCenter.default.post(name: .databaseDidReset, object: nil)
@@ -496,7 +532,6 @@ final class DatabaseService {
 
     private func createSchemaV1(using db: Connection) throws {
         try db.execute("PRAGMA foreign_keys = ON")
-        try db.execute("PRAGMA journal_mode = WAL")
 
         try db.run(settingsTable.create(ifNotExists: true) { table in
             table.column(settingsId, primaryKey: true)
@@ -638,6 +673,52 @@ final class DatabaseService {
         return try JSONDecoder().decode(ProfileManagerShortcut.self, from: data)
     }
 
+    private static func migrateLegacyDatabaseIfNeeded(bundleIdentifier: String, fileManager: FileManager, to newURL: URL) {
+        guard let documentsURL = fileManager.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
+        let legacyDirectory = documentsURL.appendingPathComponent(bundleIdentifier, isDirectory: true)
+        let legacyDatabaseURL = legacyDirectory.appendingPathComponent("tileswm.sqlite3")
+        guard fileManager.fileExists(atPath: legacyDatabaseURL.path) else { return }
+
+        do {
+            if !fileManager.fileExists(atPath: newURL.path) {
+                try fileManager.moveItem(at: legacyDatabaseURL, to: newURL)
+            }
+            try? fileManager.setAttributes([
+                .posixPermissions: NSNumber(value: 0o600)
+            ], ofItemAtPath: newURL.path)
+
+            let suffixes = ["-wal", "-shm"]
+            for suffix in suffixes {
+                let legacyFile = URL(fileURLWithPath: legacyDatabaseURL.path + suffix)
+                let newFile = URL(fileURLWithPath: newURL.path + suffix)
+                guard fileManager.fileExists(atPath: legacyFile.path) else { continue }
+                if fileManager.fileExists(atPath: newFile.path) {
+                    try? fileManager.removeItem(at: legacyFile)
+                } else {
+                    try fileManager.moveItem(at: legacyFile, to: newFile)
+                }
+                try? fileManager.setAttributes([
+                    .posixPermissions: NSNumber(value: 0o600)
+                ], ofItemAtPath: newFile.path)
+            }
+
+            if let contents = try? fileManager.contentsOfDirectory(atPath: legacyDirectory.path), contents.isEmpty {
+                try? fileManager.removeItem(at: legacyDirectory)
+            }
+        } catch {
+            // Ignore migration failures; new database will be created instead.
+        }
+    }
+
+    private func logJournalModeIfFallback(reason: String) {
+        guard pool.journalMode.lowercased() != "wal" else { return }
+        recordDebugEvent(
+            source: "DatabaseService",
+            message: "Journal mode fallback to \(pool.journalMode.uppercased()) while \(reason)",
+            group: "Lifecycle"
+        )
+    }
+
     private func recordDebugEvent(source: String, message: String, group: String) {
         guard shouldRecordDebugMessages() else { return }
         let debugMessage = DebugMessage(
@@ -676,13 +757,26 @@ final class DatabaseService {
         }
         try handle.synchronize()
         try fileManager.removeItem(at: url)
+
+        let walURL = URL(fileURLWithPath: url.path + "-wal")
+        let shmURL = URL(fileURLWithPath: url.path + "-shm")
+        if fileManager.fileExists(atPath: walURL.path) {
+            try fileManager.removeItem(at: walURL)
+        }
+        if fileManager.fileExists(atPath: shmURL.path) {
+            try fileManager.removeItem(at: shmURL)
+        }
     }
 
     private func recoverFromCorruption() throws {
-        pool.closeAll()
+        readerQueue.sync { }
+        writerQueue.sync {
+            pool.closeAll()
+        }
         try secureDeleteFile(at: databaseURL)
         pool = try ConnectionPool(path: databaseURL.path)
         try applyMigrationsIfNeeded()
+        logJournalModeIfFallback(reason: "recovering from corruption")
         recordDebugEvent(source: "DatabaseService", message: "Database corruption detected and recovered", group: "Recovery")
     }
 }
@@ -694,16 +788,37 @@ private final class ConnectionPool {
     private let semaphore: DispatchSemaphore
     private let path: String
     private let poolSize: Int
-    private let writerConnection: Connection
+    private var writerConnection: Connection?
+    let journalMode: String
 
     init(path: String, poolSize: Int = 2) throws {
         self.path = path
         self.poolSize = max(1, poolSize)
-        writerConnection = try Connection(path, readonly: false)
-        writerConnection.busyTimeout = 5.0
-        try writerConnection.execute("PRAGMA foreign_keys = ON")
-        try writerConnection.execute("PRAGMA journal_mode = WAL")
+
+        let writer = try Connection(path, readonly: false)
+        writer.busyTimeout = 5.0
+        try writer.execute("PRAGMA foreign_keys = ON")
+
+        var resolvedJournalMode = "unknown"
+        do {
+            if let result = try writer.scalar("PRAGMA journal_mode = WAL") as? String {
+                resolvedJournalMode = result.lowercased()
+            }
+        } catch {
+            if let existingMode = try? writer.scalar("PRAGMA journal_mode") as? String {
+                resolvedJournalMode = existingMode.lowercased()
+            }
+        }
+
+        if resolvedJournalMode.isEmpty || resolvedJournalMode == "unknown" {
+            resolvedJournalMode = "delete"
+        }
+
+        journalMode = resolvedJournalMode
+
+        writerConnection = writer
         semaphore = DispatchSemaphore(value: self.poolSize)
+
         for _ in 0..<self.poolSize {
             let reader = try Connection(path, readonly: true)
             reader.busyTimeout = 5.0
@@ -712,8 +827,11 @@ private final class ConnectionPool {
         }
     }
 
-    func withWriter<T>(_ block: (Connection) throws -> T) rethrows -> T {
-        return try block(writerConnection)
+    func withWriter<T>(_ block: (Connection) throws -> T) throws -> T {
+        guard let writer = writerConnection else {
+            throw DatabaseServiceError.invalidDatabasePath
+        }
+        return try block(writer)
     }
 
     func withReader<T>(_ block: (Connection) throws -> T) throws -> T {
@@ -744,8 +862,9 @@ private final class ConnectionPool {
     }
 
     func closeAll() {
-        poolQueue.async(flags: .barrier) {
+        poolQueue.sync(flags: .barrier) {
             self.readers.removeAll()
+            self.writerConnection = nil
         }
     }
 }

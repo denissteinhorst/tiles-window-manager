@@ -10,6 +10,7 @@ final class GlobalStore: ObservableObject {
 
 	private let database = DatabaseService.shared
 	private let debugStore: DebugStore
+	private let colorStore = ColorStore.shared
 	private var cursorMonitoringTimer: Timer?
 
 	private init() {
@@ -39,6 +40,8 @@ final class GlobalStore: ObservableObject {
 			)
 			showError = true
 		}
+
+		colorStore.updateAccentColor(for: settings.accentColorPreference)
 
 		database.registerDebugRecordingPredicate { [weak self] in
 			self?.debugStore.isDebugEnabled ?? false
@@ -163,6 +166,16 @@ final class GlobalStore: ObservableObject {
 		)
 	}
 
+	func updateAccentColorPreference(_ preference: AccentColorPreference) {
+		guard settings.accentColorPreference != preference else { return }
+		updateSettings { $0.accentColorPreference = preference }
+		debugStore.addMessage(
+			source: "GlobalStore",
+			message: "Accent color preference updated to: \(preference.rawValue)",
+			group: "Settings"
+		)
+	}
+
 	// MARK: - Volatile State Updates
 
 	func updateCurrentMonitor() {
@@ -241,10 +254,15 @@ final class GlobalStore: ObservableObject {
 	}
 
 	private func updateSettings(andPersist updated: AppSettings) {
+		let previousAccent = settings.accentColorPreference
 		guard updated != settings else { return }
 		settings = updated
 		applySettingsToGlobal(updated)
 		debugStore.isDebugEnabled = updated.isAdvancedDebugEnabled
+		colorStore.updateAccentColor(for: updated.accentColorPreference)
+		if previousAccent != updated.accentColorPreference {
+			ProfileStore.shared.applyAccentPreferenceToAllProfiles(updated.accentColorPreference)
+		}
 
 		do {
 			try database.persist(settings: updated)
@@ -293,6 +311,7 @@ final class GlobalStore: ObservableObject {
 			self.settings = loaded
 			self.applySettingsToGlobal(loaded)
 			self.debugStore.isDebugEnabled = loaded.isAdvancedDebugEnabled
+			self.colorStore.updateAccentColor(for: loaded.accentColorPreference)
 		}
 	}
 }

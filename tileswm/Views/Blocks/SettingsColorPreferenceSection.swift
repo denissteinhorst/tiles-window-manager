@@ -5,7 +5,7 @@ struct SettingsColorPreferenceSection: View {
     @State private var selectedPreference: AccentColorPreference = .system
     @State private var overlayOpacity: Double = 0.25
     @State private var tileOverlayOpacity: Double = 0.25
-    @ObservedObject private var colorStore = ColorStore.shared
+    @ObservedObject private var globalStore = GlobalStore.shared
     @ObservedObject private var debugStore = DebugStore.shared
 
     private var activeProfile: Profile? {
@@ -16,17 +16,9 @@ struct SettingsColorPreferenceSection: View {
     }
 
     private func commitPreference(_ newPref: AccentColorPreference) {
-        guard var profile = activeProfile else { return }
-        if profile.accentColorPreference != newPref {
-            profile.accentColorPreference = newPref
-            profileController.updateProfile(profile)
-            colorStore.updateAccentColor(for: newPref)
-            debugStore.addMessage(
-                source: "SettingsColorPreferenceSection",
-                message: "Accent color preference changed to: \(newPref.rawValue)",
-                group: "Settings"
-            )
-        }
+        guard globalStore.settings.accentColorPreference != newPref else { return }
+        selectedPreference = newPref
+        globalStore.updateAccentColorPreference(newPref)
     }
 
     private func commitOverlayOpacity(_ newValue: Double) {
@@ -73,7 +65,6 @@ struct SettingsColorPreferenceSection: View {
                         commitPreference(newPref)
                     }
                     .frame(width: 250)
-                    .disabled(activeProfile == nil)
                 }
                 Text("🟢Choose a custom accent color for this profile. 'System' follows macOS settings.")
                     .font(.footnote)
@@ -154,23 +145,25 @@ struct SettingsColorPreferenceSection: View {
         .hairlineBorder()
         .padding(.horizontal, 16)
         .onAppear {
+            selectedPreference = globalStore.settings.accentColorPreference
             if let profile = activeProfile {
-                selectedPreference = profile.accentColorPreference
                 overlayOpacity = profile.overlayOpacity
                 tileOverlayOpacity = profile.tileOverlayOpacity
             }
         }
         .onChange(of: profileController.profiles) { _, _ in
             if let profile = activeProfile {
-                if selectedPreference != profile.accentColorPreference {
-                    selectedPreference = profile.accentColorPreference
-                }
                 if abs(overlayOpacity - profile.overlayOpacity) > 0.0001 {
                     overlayOpacity = profile.overlayOpacity
                 }
                 if abs(tileOverlayOpacity - profile.tileOverlayOpacity) > 0.0001 {
                     tileOverlayOpacity = profile.tileOverlayOpacity
                 }
+            }
+        }
+        .onReceive(globalStore.$settings) { settings in
+            if selectedPreference != settings.accentColorPreference {
+                selectedPreference = settings.accentColorPreference
             }
         }
         // Respond instantly to global reset triggered in SettingsView
@@ -190,11 +183,10 @@ struct SettingsColorPreferenceSection: View {
 // MARK: - Forced Reset Persistence Helpers
 private extension SettingsColorPreferenceSection {
     func forcePersistReset() {
-        // We bypass the diff threshold by writing directly when needed.
+        globalStore.updateAccentColorPreference(.system)
         if var profile = activeProfile {
             var modified = profile
             var changed = false
-            if modified.accentColorPreference != .system { modified.accentColorPreference = .system; changed = true }
             if abs(modified.overlayOpacity - 0.25) > 0.000001 { modified.overlayOpacity = 0.25; changed = true }
             if abs(modified.tileOverlayOpacity - 0.25) > 0.000001 { modified.tileOverlayOpacity = 0.25; changed = true }
             if changed {
@@ -205,8 +197,6 @@ private extension SettingsColorPreferenceSection {
                     group: "Settings"
                 )
             }
-            // Update accent color store explicitly (in case profile was already system to avoid stale UI)
-            ColorStore.shared.updateAccentColor(for: .system)
         }
     }
 }

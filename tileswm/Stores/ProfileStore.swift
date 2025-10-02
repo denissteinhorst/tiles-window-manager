@@ -115,6 +115,37 @@ final class ProfileStore: ObservableObject {
         }
     }
 
+    func applyAccentPreferenceToAllProfiles(_ preference: AccentColorPreference) {
+        workerQueue.async { [weak self] in
+            guard let self else { return }
+            do {
+                try self.database.updateAllProfileAccents(to: preference)
+                DispatchQueue.main.async {
+                    self.profiles = self.profiles.map { profile in
+                        var mutable = profile
+                        mutable.accentColorPreference = preference
+                        return mutable
+                    }
+                    if var active = self.activeProfile {
+                        active.accentColorPreference = preference
+                        self.activeProfile = active
+                    }
+                    if var current = self.currentProfile {
+                        current.accentColorPreference = preference
+                        self.currentProfile = current
+                    }
+                }
+            } catch {
+                DispatchQueue.main.async { self.showError = true }
+                self.debugStore.addMessage(
+                    source: "ProfileStore",
+                    message: "Failed to propagate accent preference: \(error.localizedDescription)",
+                    group: "Error"
+                )
+            }
+        }
+    }
+
     func moveProfile(fromOffsets: IndexSet, toOffset: Int) {
         var ordered = profiles.sorted { $0.order < $1.order }
         ordered.move(fromOffsets: fromOffsets, toOffset: toOffset)
@@ -144,11 +175,25 @@ final class ProfileStore: ObservableObject {
                 let fetched = try self.database.fetchProfiles()
                 let normalized = fetched.sorted { $0.order < $1.order }
                 DispatchQueue.main.async {
-                    self.profiles = normalized
-                    self.activeProfile = normalized.first(where: { $0.isActive })
-                    self.currentProfile = self.activeProfile ?? normalized.first
-                    if let active = self.activeProfile {
+                    var adjustedProfiles = normalized
+                    if let existingIndex = adjustedProfiles.firstIndex(where: { $0.isActive }) {
+                        let active = adjustedProfiles[existingIndex]
+                        self.profiles = adjustedProfiles
+                        self.activeProfile = active
+                        self.currentProfile = active
                         ColorStore.shared.applyActiveProfile(active)
+                    } else if !adjustedProfiles.isEmpty {
+                        adjustedProfiles[0].isActive = true
+                        let active = adjustedProfiles[0]
+                        self.profiles = adjustedProfiles
+                        self.activeProfile = active
+                        self.currentProfile = active
+                        ColorStore.shared.applyActiveProfile(active)
+                        self.setActiveProfile(active)
+                    } else {
+                        self.profiles = []
+                        self.activeProfile = nil
+                        self.currentProfile = nil
                     }
                 }
             } catch {
