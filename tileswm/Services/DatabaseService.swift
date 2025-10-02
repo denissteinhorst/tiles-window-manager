@@ -133,6 +133,8 @@ final class DatabaseService {
             } catch DatabaseServiceError.corruptionDetected {
                 try recoverFromCorruption()
             }
+            // Remove all debug messages that are not from "today" (local calendar day) on startup
+            purgeDebugMessagesNotFromToday()
             logJournalModeIfFallback(reason: "initialising database")
             recordDebugEvent(source: "DatabaseService", message: "Database ready at path: \(dbURL.path)", group: "Lifecycle")
         } catch {
@@ -460,6 +462,29 @@ final class DatabaseService {
                 }
             } catch {
                 // Ignore errors silently to avoid cascading failures in debug UI
+            }
+        }
+    }
+
+    // Purge all debug messages that are not from today (local calendar day)
+    private func purgeDebugMessagesNotFromToday() {
+        writerQueue.sync { [weak self] in
+            guard let self else { return }
+            do {
+                try self.pool.withWriter { db in
+                    let calendar = Calendar.current
+                    let now = Date()
+                    let startOfToday = calendar.startOfDay(for: now)
+                    guard let startOfTomorrow = calendar.date(byAdding: .day, value: 1, to: startOfToday) else { return }
+                    let startInterval = startOfToday.timeIntervalSince1970
+                    let endInterval = startOfTomorrow.timeIntervalSince1970
+                    // Delete rows where date < startOfToday OR date >= startOfTomorrow
+                    let predicate = (self.debugDate < startInterval) || (self.debugDate >= endInterval)
+                    let rowsToDelete = self.debugMessagesTable.filter(predicate)
+                    _ = try db.run(rowsToDelete.delete())
+                }
+            } catch {
+                // Silently ignore to avoid impacting startup if purge fails
             }
         }
     }
