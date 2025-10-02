@@ -58,7 +58,7 @@ struct SettingsView: View {
                 tabContent
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
-            .frame(minWidth: 800, minHeight: 500, maxHeight: 935)
+            .frame(minWidth: 800, minHeight: 500, maxHeight: 980)
             .tint(colorStore.accentColor)
 
             if showRestartModal {
