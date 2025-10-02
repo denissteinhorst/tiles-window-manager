@@ -26,25 +26,24 @@ struct SettingsView: View {
     @State private var showWipeProfilesModal = false
     @State private var showWipeDatabaseConfirmation = false
 
-    private let forcedInitialTab: SettingsTab?
+    private let preferredInitialTab: SettingsTab?
 
-    init(profileController: ProfileListViewController, initialTab: SettingsTab? = nil) {
+    init(profileController: ProfileListViewController, preferredTab: SettingsTab? = nil) {
         self.profileController = profileController
-        self.forcedInitialTab = initialTab
+        self.preferredInitialTab = preferredTab
+        let global = GlobalStore.shared.global
+        let debugAccessible = (global.isBasicDebugEnabled ?? false) && global.isAdvancedDebugEnabled
         let defaultTab: SettingsTab
-        if let requested = initialTab {
-            if requested == .debug && !(GlobalStore.shared.global.isBasicDebugEnabled ?? false) {
+        if let requested = preferredTab {
+            if requested == .debug && !debugAccessible {
                 defaultTab = .general
             } else {
                 defaultTab = requested
             }
+        } else if debugAccessible {
+            defaultTab = .debug
         } else {
-            let global = GlobalStore.shared.global
-            if (global.isBasicDebugEnabled ?? false) && global.isAdvancedDebugEnabled {
-                defaultTab = .debug
-            } else {
-                defaultTab = .general
-            }
+            defaultTab = .general
         }
         _selectedTab = State(initialValue: defaultTab)
     }
@@ -88,12 +87,6 @@ struct SettingsView: View {
         .onAppear {
             previousDebugState = globalStore.global.isAdvancedDebugEnabled
             SettingsViewController.currentSelectedTab = selectedTab
-            if forcedInitialTab == nil,
-               (globalStore.global.isBasicDebugEnabled ?? false),
-               globalStore.global.isAdvancedDebugEnabled,
-               selectedTab != .debug {
-                selectedTab = .debug
-            }
         }
         .onReceive(NotificationCenter.default.publisher(for: .switchSettingsTab)) { notification in
             guard let raw = notification.userInfo?["tab"] as? String,

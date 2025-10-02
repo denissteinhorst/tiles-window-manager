@@ -3,6 +3,11 @@ import AppKit
 // Debug logging helper
 private let _debugStore_baseWindow = DebugStore.shared
 
+enum SettingsWindowMetrics {
+    static let minHeight: CGFloat = 550
+    static let maxHeight: CGFloat = 935
+}
+
 enum WindowType: String {
     case about
     case settings
@@ -113,10 +118,8 @@ class BaseWindowController: NSObject, NSWindowDelegate {
         if windowType == .settings {
             window.styleMask.insert(.resizable)
             let fixedWidth = width
-            let minHeight: CGFloat = 550
-            let maxHeight: CGFloat = 935 // Matches SettingsView .frame maxHeight
-            window.minSize = NSSize(width: fixedWidth, height: minHeight)
-            window.maxSize = NSSize(width: fixedWidth, height: maxHeight)
+            window.minSize = NSSize(width: fixedWidth, height: SettingsWindowMetrics.minHeight)
+            window.maxSize = NSSize(width: fixedWidth, height: SettingsWindowMetrics.maxHeight)
         }
 
     if GlobalStore.shared.global.isAdvancedDebugEnabled {
@@ -141,7 +144,10 @@ class BaseWindowController: NSObject, NSWindowDelegate {
 
     private func configureWindow(_ window: NSWindow, title: String) throws {
         window.configureAsTitlelessWindow(title: title)
-        try centerWindowOnScreen(window)
+        let didRestore = restoreSettingsWindowState(for: window)
+        if !didRestore {
+            try centerWindowOnScreen(window)
+        }
         window.isReleasedWhenClosed = true
         window.delegate = self
     }
@@ -212,6 +218,75 @@ class BaseWindowController: NSObject, NSWindowDelegate {
 
     deinit {
         cleanupResources()
+    }
+
+    private func restoreSettingsWindowState(for window: NSWindow) -> Bool {
+        guard windowType == .settings else { return false }
+
+        let persistedSettings = GlobalStore.shared.settings
+        var frame = window.frame
+        var didApply = false
+
+        if let storedHeight = persistedSettings.settingsViewHeight {
+            let clampedHeight = min(max(CGFloat(storedHeight), SettingsWindowMetrics.minHeight), SettingsWindowMetrics.maxHeight)
+            if abs(frame.size.height - clampedHeight) > 0.5 {
+                frame.size.height = clampedHeight
+                didApply = true
+            }
+        }
+
+        if let position = persistedSettings.settingsViewPosition {
+            var candidate = frame
+            candidate.origin = NSPoint(x: position.x, y: position.y)
+            if frameIntersectsVisibleScreens(candidate) {
+                frame = candidate
+                didApply = true
+            }
+        }
+
+        if didApply {
+            window.setFrame(frame, display: false)
+        }
+
+        return didApply
+    }
+
+    private func frameIntersectsVisibleScreens(_ frame: NSRect) -> Bool {
+        let screens = NSScreen.screens
+        guard !screens.isEmpty else { return false }
+        for screen in screens {
+            if frame.intersects(screen.visibleFrame) {
+                return true
+            }
+        }
+        return false
+    }
+
+    func windowDidMove(_ notification: Notification) {
+        guard windowType == .settings, let window = notification.object as? NSWindow else { return }
+        persistSettingsWindowGeometry(window, recordHeight: false, recordPosition: true)
+    }
+
+    func windowDidEndLiveResize(_ notification: Notification) {
+        guard windowType == .settings, let window = notification.object as? NSWindow else { return }
+        persistSettingsWindowGeometry(window, recordHeight: true, recordPosition: true)
+    }
+
+    func windowDidResize(_ notification: Notification) {
+        guard windowType == .settings, let window = notification.object as? NSWindow else { return }
+        persistSettingsWindowGeometry(window, recordHeight: true, recordPosition: false)
+    }
+
+    private func persistSettingsWindowGeometry(_ window: NSWindow, recordHeight: Bool, recordPosition: Bool) {
+        let frame = window.frame
+        if recordHeight {
+            GlobalStore.shared.updateSettingsViewHeight(Double(frame.size.height))
+        }
+        if recordPosition {
+            let origin = frame.origin
+            let position = SettingsWindowPosition(point: CGPoint(x: origin.x, y: origin.y))
+            GlobalStore.shared.updateSettingsViewPosition(position)
+        }
     }
 }
 

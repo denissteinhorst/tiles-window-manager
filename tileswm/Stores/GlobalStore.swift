@@ -176,6 +176,19 @@ final class GlobalStore: ObservableObject {
 		)
 	}
 
+	func updateSettingsViewHeight(_ height: Double) {
+		let minHeight = Double(SettingsWindowMetrics.minHeight)
+		let maxHeight = Double(SettingsWindowMetrics.maxHeight)
+		let clamped = min(max(height, minHeight), maxHeight)
+		guard settings.settingsViewHeight != clamped else { return }
+		updateSettingsWithoutPropagation { $0.settingsViewHeight = clamped }
+	}
+
+	func updateSettingsViewPosition(_ position: SettingsWindowPosition) {
+		guard settings.settingsViewPosition != position else { return }
+		updateSettingsWithoutPropagation { $0.settingsViewPosition = position }
+	}
+
 	// MARK: - Volatile State Updates
 
 	func updateCurrentMonitor() {
@@ -251,6 +264,18 @@ final class GlobalStore: ObservableObject {
 		var updated = settings
 		mutation(&updated)
 		updateSettings(andPersist: updated)
+	}
+
+	private func updateSettingsWithoutPropagation(_ mutation: (inout AppSettings) -> Void) {
+		var updated = settings
+		mutation(&updated)
+		guard updated != settings else { return }
+		settings = updated
+		do {
+			try database.persist(settings: updated)
+		} catch {
+			showError = true
+		}
 	}
 
 	private func updateSettings(andPersist updated: AppSettings) {

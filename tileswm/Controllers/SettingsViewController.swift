@@ -12,12 +12,15 @@ final class SettingsViewController: BaseWindowController {
     }
 
     func showWindow(initialTab: SettingsTab? = nil) throws {
-        let settingsView = SettingsView(profileController: ProfileListViewController.shared, initialTab: initialTab)
+        let settingsView = SettingsView(profileController: ProfileListViewController.shared, preferredTab: initialTab)
         let hostingView = NSHostingView(rootView: settingsView)
+        let storedHeight = GlobalStore.shared.settings.settingsViewHeight.map { CGFloat($0) }
+        let targetHeight = storedHeight ?? Theme.Window.settings.height
+        let clampedHeight = min(max(targetHeight, SettingsWindowMetrics.minHeight), SettingsWindowMetrics.maxHeight)
 
         try super.showWindow(
             width: Theme.Window.settings.width,
-            height: Theme.Window.settings.height,
+            height: clampedHeight,
             title: Theme.Window.settings.title,
             view: hostingView
         )

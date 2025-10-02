@@ -1,4 +1,5 @@
 import Foundation
+import CoreGraphics
 
 struct AppSettings: Equatable {
     var accentColorPreference: AccentColorPreference
@@ -10,6 +11,8 @@ struct AppSettings: Equatable {
     var profileManagerShortcut: ProfileManagerShortcut?
     var tileOverlayOpacity: Double
     var utilityKey: UtilityKey
+    var settingsViewHeight: Double?
+    var settingsViewPosition: SettingsWindowPosition?
 
     init(
         accentColorPreference: AccentColorPreference = DefaultConfiguration.accentColorPreference,
@@ -20,7 +23,9 @@ struct AppSettings: Equatable {
         overlayOpacity: Double = DefaultConfiguration.overlayOpacity,
         profileManagerShortcut: ProfileManagerShortcut? = DefaultConfiguration.profileManagerShortcut,
         tileOverlayOpacity: Double = DefaultConfiguration.tileOverlayOpacity,
-        utilityKey: UtilityKey = DefaultConfiguration.utilityKey
+        utilityKey: UtilityKey = DefaultConfiguration.utilityKey,
+        settingsViewHeight: Double? = nil,
+        settingsViewPosition: SettingsWindowPosition? = nil
     ) {
         self.accentColorPreference = accentColorPreference
         self.debounceDelay = debounceDelay
@@ -31,7 +36,25 @@ struct AppSettings: Equatable {
         self.profileManagerShortcut = profileManagerShortcut
         self.tileOverlayOpacity = tileOverlayOpacity
         self.utilityKey = utilityKey
+        self.settingsViewHeight = settingsViewHeight
+        self.settingsViewPosition = settingsViewPosition
     }
 
     static func defaults() -> AppSettings { AppSettings() }
+}
+
+struct SettingsWindowPosition: Codable, Equatable {
+    var x: Double
+    var y: Double
+
+    init(x: Double, y: Double) {
+        self.x = x
+        self.y = y
+    }
+
+    init(point: CGPoint) {
+        self.init(x: point.x, y: point.y)
+    }
+
+    var cgPoint: CGPoint { CGPoint(x: x, y: y) }
 }

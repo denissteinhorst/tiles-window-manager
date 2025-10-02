@@ -23,7 +23,7 @@ enum DatabaseServiceError: Error {
 final class DatabaseService {
     static let shared = DatabaseService()
 
-    private enum SchemaVersion: Int64 { case v1 = 1 }
+    private enum SchemaVersion: Int64 { case v1 = 1, v2 = 2, v3 = 3 }
 
     private let fileManager = FileManager.default
     private let writerQueue = DispatchQueue(label: "dev.steinhorst.tileswm.db.writer", qos: .userInitiated)
@@ -53,6 +53,8 @@ final class DatabaseService {
     private let settingsProfileShortcut = Expression<String?>("profile_manager_shortcut")
     private let settingsTileOverlay = Expression<Double>("tile_overlay_opacity")
     private let settingsUtilityKey = Expression<String>("utility_key")
+    private let settingsViewHeight = Expression<Double?>("settings_view_height")
+    private let settingsViewPosition = Expression<String?>("settings_view_position")
     private let settingsUpdatedAt = Expression<Date>("updated_at")
 
     // Profiles columns
@@ -180,6 +182,8 @@ final class DatabaseService {
                         settingsProfileShortcut <- encodeProfileManagerShortcut(settings.profileManagerShortcut),
                         settingsTileOverlay <- settings.tileOverlayOpacity,
                         settingsUtilityKey <- settings.utilityKey.rawValue,
+                        settingsViewHeight <- settings.settingsViewHeight,
+                        settingsViewPosition <- encodeSettingsWindowPosition(settings.settingsViewPosition),
                         settingsUpdatedAt <- Date()
                     )) == 0 {
                         try insertSettings(settings, using: db)
@@ -521,10 +525,25 @@ final class DatabaseService {
         try writerQueue.sync {
             try pool.withWriter { db in
                 let userVersion = try (db.scalar("PRAGMA user_version") as? Int64) ?? 0
-                if userVersion < SchemaVersion.v1.rawValue {
+                var currentVersion = userVersion
+
+                if currentVersion < SchemaVersion.v1.rawValue {
                     try createSchemaV1(using: db)
-                    try db.run("PRAGMA user_version = \(SchemaVersion.v1.rawValue)")
                     try insertSettings(AppSettings.defaults(), using: db)
+                    currentVersion = SchemaVersion.v1.rawValue
+                    try db.run("PRAGMA user_version = \(SchemaVersion.v1.rawValue)")
+                }
+
+                if currentVersion < SchemaVersion.v2.rawValue {
+                    try migrateSchemaToV2(using: db)
+                    currentVersion = SchemaVersion.v2.rawValue
+                    try db.run("PRAGMA user_version = \(SchemaVersion.v2.rawValue)")
+                }
+
+                if currentVersion < SchemaVersion.v3.rawValue {
+                    try migrateSchemaToV3(using: db)
+                    currentVersion = SchemaVersion.v3.rawValue
+                    try db.run("PRAGMA user_version = \(SchemaVersion.v3.rawValue)")
                 }
             }
         }
@@ -544,6 +563,8 @@ final class DatabaseService {
             table.column(settingsProfileShortcut)
             table.column(settingsTileOverlay)
             table.column(settingsUtilityKey)
+            table.column(settingsViewHeight)
+            table.column(settingsViewPosition)
             table.column(settingsUpdatedAt)
         })
 
@@ -596,6 +617,89 @@ final class DatabaseService {
         try db.run(debugMessagesTable.createIndex(debugDate, ifNotExists: true))
     }
 
+    private func migrateSchemaToV2(using db: Connection) throws {
+        var existingColumns: Set<String> = []
+        for row in try db.prepare("PRAGMA table_info(settings)") {
+            if let name = row[1] as? String {
+                existingColumns.insert(name)
+            }
+        }
+
+        if !existingColumns.contains("settings_view_height") {
+            try db.run("ALTER TABLE settings ADD COLUMN settings_view_height REAL")
+        }
+        if !existingColumns.contains("settings_view_position") {
+            try db.run("ALTER TABLE settings ADD COLUMN settings_view_position TEXT")
+        }
+    }
+
+    private func migrateSchemaToV3(using db: Connection) throws {
+        var hasSettingsViewTab = false
+        for row in try db.prepare("PRAGMA table_info(settings)") {
+            if let name = row[1] as? String, name == "settings_view_tab" {
+                hasSettingsViewTab = true
+                break
+            }
+        }
+
+        guard hasSettingsViewTab else { return }
+
+        let tempSettingsTable = Table("settings_temp_v3")
+        try db.run(tempSettingsTable.create { table in
+            table.column(settingsId, primaryKey: true)
+            table.column(settingsAccent)
+            table.column(settingsDebounce)
+            table.column(settingsAdvancedDebug)
+            table.column(settingsBasicDebug)
+            table.column(settingsLanguage)
+            table.column(settingsOverlayOpacity)
+            table.column(settingsProfileShortcut)
+            table.column(settingsTileOverlay)
+            table.column(settingsUtilityKey)
+            table.column(settingsViewHeight)
+            table.column(settingsViewPosition)
+            table.column(settingsUpdatedAt)
+        })
+
+        try db.run(
+            """
+            INSERT INTO settings_temp_v3 (
+                id,
+                accent_color_preference,
+                debounce_delay,
+                is_advanced_debug_enabled,
+                is_basic_debug_enabled,
+                display_language,
+                overlay_opacity,
+                profile_manager_shortcut,
+                tile_overlay_opacity,
+                utility_key,
+                settings_view_height,
+                settings_view_position,
+                updated_at
+            )
+            SELECT
+                id,
+                accent_color_preference,
+                debounce_delay,
+                is_advanced_debug_enabled,
+                is_basic_debug_enabled,
+                display_language,
+                overlay_opacity,
+                profile_manager_shortcut,
+                tile_overlay_opacity,
+                utility_key,
+                settings_view_height,
+                settings_view_position,
+                updated_at
+            FROM settings
+            """
+        )
+
+    try db.run("DROP TABLE settings")
+    try db.run("ALTER TABLE settings_temp_v3 RENAME TO settings")
+    }
+
     private func insertSettings(_ settings: AppSettings, using db: Connection) throws {
         try db.run(settingsTable.insert(or: .replace,
                                         settingsId <- 1,
@@ -608,6 +712,8 @@ final class DatabaseService {
                                         settingsProfileShortcut <- encodeProfileManagerShortcut(settings.profileManagerShortcut),
                                         settingsTileOverlay <- settings.tileOverlayOpacity,
                                         settingsUtilityKey <- settings.utilityKey.rawValue,
+                                        settingsViewHeight <- settings.settingsViewHeight,
+                                        settingsViewPosition <- encodeSettingsWindowPosition(settings.settingsViewPosition),
                                         settingsUpdatedAt <- Date()))
     }
 
@@ -659,6 +765,8 @@ final class DatabaseService {
         settings.profileManagerShortcut = try decodeProfileManagerShortcut(row[settingsProfileShortcut])
         settings.tileOverlayOpacity = row[settingsTileOverlay]
         settings.utilityKey = UtilityKey(rawValue: row[settingsUtilityKey]) ?? DefaultConfiguration.utilityKey
+        settings.settingsViewHeight = row[settingsViewHeight]
+        settings.settingsViewPosition = try decodeSettingsWindowPosition(row[settingsViewPosition])
         return settings
     }
 
@@ -671,6 +779,17 @@ final class DatabaseService {
     private func decodeProfileManagerShortcut(_ value: String?) throws -> ProfileManagerShortcut? {
         guard let value, let data = value.data(using: .utf8) else { return nil }
         return try JSONDecoder().decode(ProfileManagerShortcut.self, from: data)
+    }
+
+    private func encodeSettingsWindowPosition(_ position: SettingsWindowPosition?) -> String? {
+        guard let position else { return nil }
+        guard let data = try? JSONEncoder().encode(position) else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    private func decodeSettingsWindowPosition(_ value: String?) throws -> SettingsWindowPosition? {
+        guard let value, let data = value.data(using: .utf8) else { return nil }
+        return try JSONDecoder().decode(SettingsWindowPosition.self, from: data)
     }
 
     private static func migrateLegacyDatabaseIfNeeded(bundleIdentifier: String, fileManager: FileManager, to newURL: URL) {
