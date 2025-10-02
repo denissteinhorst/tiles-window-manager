@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import ApplicationServices
 
 final class GlobalStore: ObservableObject {
 	@Published private(set) var global: Global
@@ -15,6 +16,7 @@ final class GlobalStore: ObservableObject {
 
 	private init() {
 		self.debugStore = DebugStore.shared
+		let hasAccessibilityPermission = AXIsProcessTrusted()
 
 		do {
 			let loadedSettings = try database.loadSettings()
@@ -23,6 +25,7 @@ final class GlobalStore: ObservableObject {
 				isAdvancedDebugEnabled: loadedSettings.isAdvancedDebugEnabled,
 				isBasicDebugEnabled: loadedSettings.isBasicDebugEnabled,
 				utilityKey: loadedSettings.utilityKey,
+				hasAccessibilityPerm: hasAccessibilityPermission,
 				debounceDelay: loadedSettings.debounceDelay,
 				profileManagerShortcut: loadedSettings.profileManagerShortcut,
 				language: loadedSettings.displayLanguage
@@ -34,6 +37,7 @@ final class GlobalStore: ObservableObject {
 				isAdvancedDebugEnabled: defaults.isAdvancedDebugEnabled,
 				isBasicDebugEnabled: defaults.isBasicDebugEnabled,
 				utilityKey: defaults.utilityKey,
+				hasAccessibilityPerm: hasAccessibilityPermission,
 				debounceDelay: defaults.debounceDelay,
 				profileManagerShortcut: defaults.profileManagerShortcut,
 				language: defaults.displayLanguage

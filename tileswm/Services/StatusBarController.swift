@@ -17,6 +17,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         configureStatusItem()
         rebuildMenu()
         observeProfileChanges()
+        observeGlobalChanges()
     }
 
     private func configureStatusItem() {
@@ -197,6 +198,17 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 private extension StatusBarController {
     func observeProfileChanges() {
         profileStore.$profiles
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.rebuildMenu()
+            }
+            .store(in: &cancellables)
+    }
+
+    func observeGlobalChanges() {
+        globalStore.$global
+            .map(\.hasAccessibilityPerm)
+            .removeDuplicates()
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 self?.rebuildMenu()
