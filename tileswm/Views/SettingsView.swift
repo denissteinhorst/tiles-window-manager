@@ -57,6 +57,7 @@ struct SettingsView: View {
                 Divider()
                 tabContent
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .animation(nil, value: selectedTab)
             }
             .frame(minWidth: 800, minHeight: 500, maxHeight: 980)
             .tint(colorStore.accentColor)

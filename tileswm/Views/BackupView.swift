@@ -7,6 +7,8 @@ struct BackupView: View {
     @State private var alertMessage = ""
     @State private var alertTitle = ""
     @State private var nonJsonHeight: CGFloat = 0
+    @State private var previewJSON: String? = nil
+    @State private var isLoadingPreview: Bool = false
 
     private struct CombinedHeightKey: PreferenceKey {
         static var defaultValue: CGFloat = 0
@@ -39,6 +41,7 @@ struct BackupView: View {
                 if abs(h - nonJsonHeight) > 2 { nonJsonHeight = h }
             }
         }
+        .onAppear { updatePreviewJSON() }
         .alert(alertTitle, isPresented: $showAlert) {
             Button("🟢OK", role: .cancel) { }
         } message: {
@@ -58,6 +61,7 @@ struct BackupView: View {
                             alertTitle = success ? "🟢Backup Exported" : "🟢Export Failed"
                             alertMessage = message
                             showAlert = true
+                            if success { updatePreviewJSON() }
                         }
                     }
                     .onHoverShowPointer()
@@ -100,7 +104,10 @@ struct BackupView: View {
                     .font(.footnote)
                     .foregroundColor(.gray)
 
-                if let prettyJSON = buildBackupPreviewJSON() {
+                if isLoadingPreview {
+                    ProgressView().controlSize(.small)
+                        .padding(.top, 2)
+                } else if let prettyJSON = previewJSON {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 0) {
                             JSONSyntaxHighlightedText(jsonString: prettyJSON)
@@ -132,6 +139,7 @@ struct BackupView: View {
             case .success:
                 alertTitle = "🟢Import Successful"
                 alertMessage = "🟢Backup restored successfully (profiles + settings)."
+                updatePreviewJSON()
             case .failure(let error):
                 alertTitle = "🟢Import Failed"
                 alertMessage = error.localizedDescription
@@ -140,20 +148,24 @@ struct BackupView: View {
         }
     }
 
-    // Helper function if not already defined
-    private func prettyPrintJSON(_ data: Data) -> String? {
-        guard let object = try? JSONSerialization.jsonObject(with: data),
-              let prettyData = try? JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys]),
-              let prettyPrinted = String(data: prettyData, encoding: .utf8) else {
-            return nil
+    // Build preview JSON asynchronously to keep the UI responsive
+    private func updatePreviewJSON() {
+        isLoadingPreview = true
+        previewJSON = nil
+        DispatchQueue.global(qos: .userInitiated).async {
+            guard let payload = BackupService.shared.latestPayloadFromDatabase(),
+                  let data = try? BackupService.shared.encoder().encode(payload),
+                  let string = String(data: data, encoding: .utf8) else {
+                DispatchQueue.main.async {
+                    self.previewJSON = nil
+                    self.isLoadingPreview = false
+                }
+                return
+            }
+            DispatchQueue.main.async {
+                self.previewJSON = string
+                self.isLoadingPreview = false
+            }
         }
-        return prettyPrinted
-    }
-
-    // Build preview JSON using the actual BackupPayload encoder for exact fidelity
-    private func buildBackupPreviewJSON() -> String? {
-        guard let payload = BackupService.shared.latestPayloadFromDatabase() else { return nil }
-        guard let data = try? BackupService.shared.encoder().encode(payload) else { return nil }
-        return String(data: data, encoding: .utf8)
     }
 }

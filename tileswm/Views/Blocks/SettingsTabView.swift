@@ -9,13 +9,16 @@ struct SettingsTabView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            TabButton(tab: .general, selectedTab: $selectedTab, isAppActive: isAppActive)
-            TabButton(tab: .profiles, selectedTab: $selectedTab, isAppActive: isAppActive)
-            TabButton(tab: .backup, selectedTab: $selectedTab, isAppActive: isAppActive)
+            TabButton(tab: .general, selectedTab: $selectedTab, accentColor: colorStore.accentColor, isAppActive: isAppActive)
+            TabButton(tab: .profiles, selectedTab: $selectedTab, accentColor: colorStore.accentColor, isAppActive: isAppActive)
+            TabButton(tab: .backup, selectedTab: $selectedTab, accentColor: colorStore.accentColor, isAppActive: isAppActive)
             if globalStore.global.isBasicDebugEnabled ?? false {
-                TabButton(tab: .debug, selectedTab: $selectedTab, isAppActive: isAppActive)
+                TabButton(tab: .debug, selectedTab: $selectedTab, accentColor: colorStore.accentColor, isAppActive: isAppActive)
             }
         }
+        // Ensure selection changes do not trigger any implicit animations that could feel sluggish
+        .animation(nil, value: selectedTab)
+        .animation(nil, value: isAppActive)
         .cornerRadius(4)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             isAppActive = true
@@ -29,39 +32,47 @@ struct SettingsTabView: View {
 private struct TabButton: View {
     let tab: SettingsTab
     @Binding var selectedTab: SettingsTab
-    @ObservedObject private var colorStore = ColorStore.shared
+    let accentColor: Color
     let isAppActive: Bool
 
     var body: some View {
-        Text(tab.title)
-            .onTapGesture {
+        Button(action: {
+            var t = Transaction()
+            t.disablesAnimations = true
+            withTransaction(t) {
                 selectedTab = tab
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .background(
-                ZStack {
-                    if selectedTab == tab {
-                        RoundedRectangle(cornerRadius: 0)
-                            // Use accent only when focused; otherwise a subtle neutral fill
-                            .fill((isAppActive ? colorStore.accentColor.opacity(0.2) : Color.gray.opacity(0.08)))
-                    } else {
-                        RoundedRectangle(cornerRadius: 0)
-                            .fill(Color.gray.opacity(0.05))
+        }) {
+            Text(tab.title)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .background(
+                    ZStack {
+                        if selectedTab == tab {
+                            RoundedRectangle(cornerRadius: 0)
+                                // Use accent only when focused; otherwise a subtle neutral fill
+                                .fill((isAppActive ? accentColor.opacity(0.2) : Color.gray.opacity(0.08)))
+                        } else {
+                            RoundedRectangle(cornerRadius: 0)
+                                .fill(Color.gray.opacity(0.05))
+                        }
                     }
-                }
-            )
-            .overlay(
-                VStack {
-                    Spacer()
-                    if selectedTab == tab {
-                        Rectangle()
-                            // Use accent underline only when focused; dim when inactive
-                            .fill(isAppActive ? colorStore.accentColor : Color.secondary.opacity(0.6))
-                            .frame(height: 2)
-                    }
-                }, alignment: .bottom
-            )
-            .onHoverShowPointer()
+                )
+                .overlay(
+                    VStack {
+                        Spacer()
+                        if selectedTab == tab {
+                            Rectangle()
+                                // Use accent underline only when focused; dim when inactive
+                                .fill(isAppActive ? accentColor : Color.secondary.opacity(0.6))
+                                .frame(height: 2)
+                        }
+                    }, alignment: .bottom
+                )
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(tab.title)
+        .onHoverShowPointer()
     }
 }
