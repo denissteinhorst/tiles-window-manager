@@ -28,7 +28,7 @@ struct ProfilesView: View {
     private var header: some View {
         HStack {
             Text("🟢Profiles")
-                .font(.title2).bold()
+                .font(.headline).bold()
             Spacer()
             Button(action: beginDeferredAddProfile) {
                 HStack(spacing: 6) {
