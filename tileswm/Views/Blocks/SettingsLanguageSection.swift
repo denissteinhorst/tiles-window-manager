@@ -25,7 +25,7 @@ struct SettingsLanguageSection: View {
                         globalStore.updateLanguage(language)
                     }
                 }
-                Text("Here you can choose your preferred language language")
+                Text("🟢Here you can choose your preferred language language")
                     .font(.footnote)
                     .foregroundColor(.gray)
                     .frame(maxWidth: 500, alignment: .leading)

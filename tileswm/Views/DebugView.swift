@@ -65,7 +65,7 @@ struct DebugView: View {
                         }
                     }
                 }
-                .help("Copy all currently visible messages to clipboard")
+                .help("🟢Copy all currently visible messages to clipboard")
                 .controlSize(.small)
 
                 Group {

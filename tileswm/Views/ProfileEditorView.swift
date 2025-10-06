@@ -193,7 +193,7 @@ struct ProfileEditorView: View {
                             }
                         }
                     }
-                    .help("Close Settings")
+                    .help("🟢Close Settings")
                     .contentShape(Rectangle())
             }
             Spacer()

@@ -291,8 +291,10 @@ struct ProfileRowView: View {
             if !profile.monitors.isEmpty {
                 VStack(alignment: .leading, spacing: 2) {
                     ForEach(Array(profile.monitors.enumerated()), id: \.element.device) { index, monitor in
-                        HStack(spacing: 4) {
-                            Text("\(index + 1): \(monitor.device)")
+                            HStack(spacing: 6) {
+                                Text("🟢Monitor \(index + 1):")
+                                    .fontWeight(.medium)
+                                Text(monitor.device)
                             Circle()
                                 .fill(monitor.isConnected ? Color.green : Color.red)
                                 .frame(width: 3, height: 3)
@@ -622,7 +624,7 @@ private struct DragHandle: View {
             .frame(width: 24, height: 24, alignment: .center)
             .contentShape(Rectangle())
             .padding(.leading, 2)
-            .help("Drag to reorder profiles")
+            .help("🟢Drag to reorder profiles")
             .scaleEffect(isPressed ? 0.9 : 1.0)
             .animation(.easeInOut(duration: 0.1), value: isPressed)
             .highPriorityGesture(

@@ -45,7 +45,7 @@ struct ProfilesHeader: View {
 
     var body: some View {
         // System-style section label (like Control Center / menu extra category headers)
-        Text("PROFILES")
+        Text("🟢PROFILES")
             .font(.system(size: 10, weight: .semibold, design: .default))
             .foregroundColor(.secondary)
             .tracking(0.8)
@@ -82,13 +82,13 @@ struct MenuSection: View {
             // Top divider to match style of internal menu dividers; replaces the removed one in parent
             Divider()
                 .padding(.bottom, 3)
-            MenuItem(title: "About", icon: "info.circle", action: showAboutWindow)
-            MenuItem(title: "Settings", icon: "gearshape", action: showSettingsWindow)
-            MenuItem(title: "Restart TilesWM", icon: "arrow.clockwise", action: restartApplication).padding(.bottom, 3)
+            MenuItem(title: "🟢About", icon: "info.circle", action: showAboutWindow)
+            MenuItem(title: "🟢Settings", icon: "gearshape", action: showSettingsWindow)
+            MenuItem(title: "🟢Restart TilesWM", icon: "arrow.clockwise", action: restartApplication).padding(.bottom, 3)
             Divider()
-            MenuItem(title: "Test Alert", icon: "exclamationmark.triangle", action: showTestAlert).padding(.vertical, 3)
+            MenuItem(title: "🟢Test Alert", icon: "exclamationmark.triangle", action: showTestAlert).padding(.vertical, 3)
             Divider()
-            MenuItem(title: "Quit TilesWM", icon: "xmark", action: closeApplication).padding(.top, 3)
+            MenuItem(title: "🟢Quit TilesWM", icon: "xmark", action: closeApplication).padding(.top, 3)
         }
         .padding(.bottom, -3)
     }

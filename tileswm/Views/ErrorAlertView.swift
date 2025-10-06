@@ -55,7 +55,7 @@ struct ErrorAlertView: View {
                     )
 
                 VStack(alignment: .leading) {
-                    Text("TilesWM encountered an error")
+                    Text("🟢TilesWM encountered an error")
                         .font(.headline)
                     Text(title)
                         .font(.subheadline)
@@ -65,7 +65,7 @@ struct ErrorAlertView: View {
 
             // Comments Section
             VStack(alignment: .leading, spacing: 8) {
-                Text("Comments")
+                Text("🟢Comments")
                     .font(.headline)
                 ScrollView {
                     TextEditor(text: $userComments)
@@ -80,7 +80,7 @@ struct ErrorAlertView: View {
                 .overlay(
                     Group {
                         if userComments.isEmpty {
-                            Text("Provide any steps necessary to reproduce the problem.")
+                            Text("🟢Provide any steps necessary to reproduce the problem.")
                                 .foregroundColor(.gray)
                                 .padding(8)
                         }
@@ -92,7 +92,7 @@ struct ErrorAlertView: View {
 
             // Error Section
             VStack(alignment: .leading, spacing: 8) {
-                Text("Error Information")
+                Text("🟢Error Information")
                     .font(.headline)
                 ScrollView {
                     TextEditor(text: .constant(error.localizedDescription))
@@ -110,7 +110,7 @@ struct ErrorAlertView: View {
 
             // System Information Section
             VStack(alignment: .leading, spacing: 8) {
-                Text("System Information")
+                Text("🟢System Information")
                     .font(.headline)
                 ScrollView {
                     if isLoading {
@@ -136,7 +136,7 @@ struct ErrorAlertView: View {
             // Action Buttons
             HStack {
                 Spacer()
-                Button("OK") {
+                Button("🟢OK") {
                     NSApplication.shared.keyWindow?.close()
                 }
                 .keyboardShortcut(.defaultAction)

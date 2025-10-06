@@ -26,7 +26,7 @@ struct DebugGridCell: View {
                         .foregroundColor(isAppActive ? .primary : .secondary.opacity(0.7))
                 }
                 .buttonStyle(.borderless)
-                .help("Copy to clipboard")
+                .help("🟢Copy to clipboard")
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

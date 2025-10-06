@@ -19,6 +19,12 @@ struct ProfilesView: View {
             header
             content
             Spacer(minLength: 0)
+            // Bottom hint
+            Text("🟢Tip: Double click a profile name to rename it.")
+                .font(.footnote)
+                .foregroundColor(.secondary)
+                .frame(maxWidth: .infinity, alignment: .center)
+                .padding(.top, 4)
         }
         .padding(16)
         .onAppear { installKeyMonitor() }
@@ -231,7 +237,7 @@ private struct ProfileManagerRow: View {
                 .frame(width: 16, height: 16)
                 .padding(.leading, 2)
                 .contentShape(Rectangle())
-                .help("Drag to reorder profiles")
+                .help("🟢Drag to reorder profiles")
                 .onHover { inside in
                     isHandleHover = inside
                     updateCursor()
@@ -288,7 +294,7 @@ private struct ProfileManagerRow: View {
                     HStack(spacing: 8) {
                         Button(action: openProfileEditor) { Image(systemName: "slider.horizontal.3") }
                             .buttonStyle(.plain)
-                            .help("Open Profile Editor")
+                            .help("🟢Open Profile Editor")
                         deleteButton
                     }
                 }
@@ -298,7 +304,7 @@ private struct ProfileManagerRow: View {
                     VStack(alignment: .leading, spacing: 2) {
                         ForEach(Array(profile.monitors.enumerated()), id: \.element.device) { index, monitor in
                             HStack(spacing: 6) {
-                                Text("Monitor \(index + 1):")
+                                Text("🟢Monitor \(index + 1):")
                                     .fontWeight(.medium)
                                 Text(monitor.device)
                                 Circle()
