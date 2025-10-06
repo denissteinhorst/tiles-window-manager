@@ -100,6 +100,40 @@ struct DebugView: View {
                 autoScroll: $autoScroll,
                 selectedSource: $selectedSource
             )
+
+            // Bottom action bar
+            Divider()
+
+            HStack {
+                Spacer()
+
+                Button {
+                    if let url = URL(string: "https://bugsink.steinhorst.dev") {
+                        NSWorkspace.shared.open(url)
+                        debugStore.addMessage(
+                            source: "DebugView",
+                            message: "Opened bug report URL: \(url.absoluteString)",
+                            group: "Informal"
+                        )
+                    }
+                } label: {
+                    Label("🟢 Report an error with TilesWM to the Developer", systemImage: "exclamationmark.triangle.fill")
+                        .font(.system(size: 12, weight: .semibold))
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 6)
+                        .frame(maxWidth: 560)
+                }
+                .buttonStyle(.borderedProminent)
+                .help("🟢Open the TilesWM bug report page in your default browser")
+                .accessibilityLabel("Report an error with TilesWM to the Developer")
+
+                Spacer()
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .background(Color(NSColor.windowBackgroundColor))
+
+            Divider()
         }
         .onAppear {
             isVisible = true
