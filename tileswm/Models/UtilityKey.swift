@@ -1,19 +1,19 @@
 import Foundation
 
 enum UtilityKey: String, Codable, Equatable, CaseIterable, Identifiable, CustomStringConvertible {
-    case leftShift = "Left Shift"
-    case rightShift = "Right Shift"
-    case leftControl = "Left Control"
-    case rightControl = "Right Control"
-    case leftOption = "Left Option"
-    case rightOption = "Right Option"
-    case leftCommand = "Left Command"
-    case rightCommand = "Right Command"
-    case fn = "Fn"
-    case rightMouseButton = "Right Mouse Button"
-    case centerMouseButton = "Middle Mouse Button"
-    case mouseButton4 = "Mouse Button 4"
-    case mouseButton5 = "Mouse Button 5"
+    case leftShift = "🟢Left Shift"
+    case rightShift = "🟢Right Shift"
+    case leftControl = "🟢Left Control"
+    case rightControl = "🟢Right Control"
+    case leftOption = "🟢Left Option"
+    case rightOption = "🟢Right Option"
+    case leftCommand = "🟢Left Command"
+    case rightCommand = "🟢Right Command"
+    case fn = "🟢Fn"
+    case rightMouseButton = "🟢Right Mouse Button"
+    case centerMouseButton = "🟢Middle Mouse Button"
+    case mouseButton4 = "🟢Mouse Button 4"
+    case mouseButton5 = "🟢Mouse Button 5"
 
     var keyCode: Int {
         switch self {

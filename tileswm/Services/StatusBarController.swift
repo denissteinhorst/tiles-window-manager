@@ -47,34 +47,34 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         // Accessibility state section
         if !globalStore.global.hasAccessibilityPerm {
             // Keep existing limited menu ordering for no-permission scenario (unchanged)
-            let noPerm = NSMenuItem(title: "No Authorization to move Windows", action: nil, keyEquivalent: "")
+            let noPerm = NSMenuItem(title: "🟢No Authorization to move Windows", action: nil, keyEquivalent: "")
             noPerm.isEnabled = false
             menu.addItem(noPerm)
-            let authorize = NSMenuItem(title: "Authorize", action: #selector(requestAccessibility), keyEquivalent: "")
+            let authorize = NSMenuItem(title: "🟢Authorize", action: #selector(requestAccessibility), keyEquivalent: "")
             authorize.target = self
             authorize.image = symbol("lock.open")
             menu.addItem(authorize)
             menu.addItem(.separator())
-            addAction(title: "Quit TilesWM", iconSystemName: "xmark", selector: #selector(quitApp), to: menu)
+            addAction(title: "🟢Quit TilesWM", iconSystemName: "xmark", selector: #selector(quitApp), to: menu)
         } else {
             // 1. Profiles section (header + list)
             addProfilesSection(to: menu)
             // 2. Divider after profiles list
             menu.addItem(.separator())
             // 3. Profile Manager
-            addAction(title: "Profile Manager…", iconSystemName: "folder", selector: #selector(openProfileManager), to: menu)
+            addAction(title: "🟢Profile Manager…", iconSystemName: "folder", selector: #selector(openProfileManager), to: menu)
             // 4. Settings
-            addAction(title: "Settings", iconSystemName: "gearshape", selector: #selector(openSettings), to: menu)
+            addAction(title: "🟢Settings", iconSystemName: "gearshape", selector: #selector(openSettings), to: menu)
             // 5. About
-            addAction(title: "About", iconSystemName: "info.circle", selector: #selector(openAbout), to: menu)
+            addAction(title: "🟢About", iconSystemName: "info.circle", selector: #selector(openAbout), to: menu)
             // 6. Divider
             menu.addItem(.separator())
             // 7. Test Alert
-            addAction(title: "Test Alert", iconSystemName: "exclamationmark.triangle", selector: #selector(testAlert), to: menu)
+            addAction(title: "🟢Test Alert", iconSystemName: "exclamationmark.triangle", selector: #selector(testAlert), to: menu)
             // 8. Divider
             menu.addItem(.separator())
             // 9. Quit
-            addAction(title: "Quit TilesWM", iconSystemName: "xmark", selector: #selector(quitApp), to: menu)
+            addAction(title: "🟢Quit TilesWM", iconSystemName: "xmark", selector: #selector(quitApp), to: menu)
         }
 
         statusItem.menu = menu
@@ -112,7 +112,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
                 .paragraphStyle: paragraph
             ])
             if profile.isActive {
-                let spacer = NSAttributedString(string: "\tActive", attributes: [
+                let spacer = NSAttributedString(string: "\t🟢Active", attributes: [
                     .font: NSFont.systemFont(ofSize: 11, weight: .medium),
                     .foregroundColor: NSColor.secondaryLabelColor,
                     .paragraphStyle: paragraph

@@ -15,13 +15,13 @@ struct TrayMenuView: View {
             } else {
                 // Limited menu when Accessibility permission is missing
                 VStack(spacing: -2) {
-                    MenuItem(title: "No Authorization to move Windows", color: .secondary, action: nil, isDisabled: true)
+                    MenuItem(title: "🟢No Authorization to move Windows", color: .secondary, action: nil, isDisabled: true)
                     MenuItem(
-                        title: "Authorize",
+                        title: "🟢Authorize",
                         action: { AccessibilityHelper.shared.requestAccessibilityPermissionAndOpenSettings() }
                     )
                     MenuItem(
-                        title: "Quit",
+                        title: "🟢Quit",
                         action: { closeApplication() }
                     )
                 }
@@ -249,7 +249,7 @@ struct AddProfileRow: View {
                 } else {
                     HoverableIcon(
                         systemName: "plus",
-                        tooltip: isLimitReached ? "Maximum of 8 profiles reached" : "Click to add a New Profile",
+                        tooltip: isLimitReached ? "🟢Maximum of 8 profiles reached" : "🟢Click to add a New Profile",
                         color: isLimitReached ? .gray : textColor
                     )
                     .onTapGesture {
