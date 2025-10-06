@@ -92,33 +92,37 @@ struct BackupView: View {
     }
 
     private func jsonSection(height: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("🟢Backup JSON")
-                .font(.headline)
-            Text("🟢Raw backup payload (profiles + settings) in formatted JSON")
-                .font(.footnote)
-                .foregroundColor(.gray)
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("🟢Backup JSON")
+                    .font(.headline)
+                Text("🟢Raw backup payload (profiles + settings) in formatted JSON")
+                    .font(.footnote)
+                    .foregroundColor(.gray)
 
-            if let prettyJSON = buildBackupPreviewJSON() {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        JSONSyntaxHighlightedText(jsonString: prettyJSON)
-                            .font(.system(size: 11, design: .monospaced))
-                            .textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                if let prettyJSON = buildBackupPreviewJSON() {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 0) {
+                            JSONSyntaxHighlightedText(jsonString: prettyJSON)
+                                .font(.system(size: 11, design: .monospaced))
+                                .textSelection(.enabled)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .padding(.vertical, 6)
+                        .padding(.horizontal, 10)
                     }
-                    .padding(.vertical, 6)
-                    .padding(.horizontal, 10)
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: height)
+                    .background(Color(NSColor.textBackgroundColor).opacity(0.95))
+                    .animation(.none, value: height)
+                } else {
+                    Text("🟢No backup data available")
+                        .foregroundColor(.secondary)
                 }
-                .frame(maxWidth: .infinity)
-                .frame(minHeight: height)
-                .background(Color(NSColor.textBackgroundColor).opacity(0.95))
-                .animation(.none, value: height)
-            } else {
-                Text("🟢No backup data available")
-                    .foregroundColor(.secondary)
             }
         }
+        .padding(16)
+        .background(RoundedRectangle(cornerRadius: 8).stroke(Color.gray.opacity(0.3)))
         .padding(.horizontal, 16)
     }
 
