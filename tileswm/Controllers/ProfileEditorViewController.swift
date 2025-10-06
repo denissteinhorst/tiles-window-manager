@@ -177,6 +177,9 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
                 self?.focusInitialWindow()
             }
 
+            // Let WindowObserver know windows are present
+            WindowObserver.shared.refreshEditorWindowPresence()
+
             // Install a single ESC key handler to close the editor (saves via windowWillClose)
             if let existing = eventMonitor { NSEvent.removeMonitor(existing) }
             eventMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
@@ -194,6 +197,7 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
             NSLog("Failed to show settings window: \(error)")
             // Clean up
             resetWindowState()
+            WindowObserver.shared.refreshEditorWindowPresence()
         }
     }
 
@@ -237,6 +241,9 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
                 guard let window = try createOverlayWindow(with: view, on: screen) else { continue }
                 setupOverlayWindowController(with: window, on: screen)
             }
+
+            // Update observer's editor window presence so it disables itself appropriately
+            WindowObserver.shared.refreshEditorWindowPresence()
 
         } catch {
             ProfileEditorViewController.isOverlayWindowOpen = false
@@ -493,6 +500,9 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
 
             // Method 3: Force cleanup if window not found
             self.cleanupResources()
+
+            // Inform WindowObserver that editor windows are gone so drag detection resumes
+            WindowObserver.shared.refreshEditorWindowPresence()
         }
     }
 
@@ -503,6 +513,7 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
         windowControllers.removeAll()
         profileController = nil
         settingsViews.removeAll()
+        WindowObserver.shared.refreshEditorWindowPresence()
     }
 
     private func onPressEscKeyCloseView(window: NSWindow, existingMonitor: Any?) -> Any? {

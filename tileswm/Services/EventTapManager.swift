@@ -98,7 +98,8 @@ class EventTapManager {
     let eventMask = flagsChangedMask | keyDownMask | mouseDownMask | mouseDraggedMask | mouseUpMask |
                        rightMouseDownMask | rightMouseUpMask | otherMouseDownMask | otherMouseUpMask
 
-        let selfPointer = UnsafeMutableRawPointer(Unmanaged.passRetained(self).toOpaque())
+    // Pass unretained self pointer to avoid leaking; we don't rely on this for lifecycle
+    let selfPointer = UnsafeMutableRawPointer(Unmanaged.passUnretained(self).toOpaque())
 
         eventTap = CGEvent.tapCreate(
             tap: .cgSessionEventTap,
@@ -151,6 +152,31 @@ class EventTapManager {
     }
 
     private func handleEvent(type: CGEventType, event: CGEvent) {
+        // If the system temporarily disabled our event tap, re-enable it immediately
+        if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+            if let tap = eventTap {
+                CGEvent.tapEnable(tap: tap, enable: true)
+                if globalStore.global.isAdvancedDebugEnabled {
+                    debugStore.addMessage(
+                        source: "EventTapManager",
+                        message: "Event tap re-enabled after being disabled by \(type == .tapDisabledByTimeout ? "timeout" : "user input")",
+                        group: "Debug"
+                    )
+                }
+            } else {
+                // Fallback: recreate the tap if it was torn down
+                if globalStore.global.isAdvancedDebugEnabled {
+                    debugStore.addMessage(
+                        source: "EventTapManager",
+                        message: "Event tap was nil after disabled callback; recreating tap",
+                        group: "Debug"
+                    )
+                }
+                stopEventTap()
+                startEventTap()
+            }
+            return
+        }
         // Safety check: If we don't have accessibility permission, stop monitoring immediately
         guard AXIsProcessTrusted() else {
             DispatchQueue.main.async { [weak self] in

@@ -104,6 +104,13 @@ final class WindowObserver {
         }
     }
 
+    // External hook to force a re-evaluation when overlay/editor windows are opened/closed
+    func refreshEditorWindowPresence() {
+        DispatchQueue.main.async { [weak self] in
+            self?.updateEditorWindowPresence()
+        }
+    }
+
     private func updateEditorWindowPresence() {
         // Only call this on the main thread
         assert(Thread.isMainThread, "updateEditorWindowPresence must be called on main thread")
@@ -387,6 +394,14 @@ final class WindowObserver {
         // Always immediately update GlobalStore on the main thread
         DispatchQueue.main.async {
             self.globalStore.updateMouseDownState(isMouseDown)
+        }
+
+        // If a new mouse down occurs while we think editor windows are present,
+        // refresh presence to avoid stale skip state between operations (new macOS behavior)
+        if isMouseDown {
+            DispatchQueue.main.async { [weak self] in
+                self?.updateEditorWindowPresence()
+            }
         }
 
         // For fast drawing, we want to respond immediately without debouncing
@@ -748,6 +763,8 @@ final class WindowObserver {
             }
         } else {
             // When re-enabling, check if we actually should be enabled
+            // Clear cached presence first to prevent stale skip
+            editorCheckQueue.sync { editorViewPresent = false }
             DispatchQueue.main.async { [weak self] in
                 self?.updateEditorWindowPresence()
             }
