@@ -200,6 +200,7 @@ private struct ProfileManagerRow: View {
     @Binding var dragItem: Profile?
     @Binding var dragOverId: UUID?
     @Environment(\.colorScheme) private var colorScheme
+    @State private var isAppActive: Bool = NSApplication.shared.isActive
     @State private var isEditing: Bool
     @State private var editingName: String
     @State private var isDeletionActive = false
@@ -266,7 +267,7 @@ private struct ProfileManagerRow: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
                     Image(systemName: profile.isActive ? "circle.fill" : "circle")
-                        .foregroundColor(profile.isActive ? ColorStore.shared.accentColor : Theme.textColor(for: colorScheme))
+                        .foregroundColor(profile.isActive ? (isAppActive ? ColorStore.shared.accentColor : Color.secondary) : Theme.textColor(for: colorScheme))
                         .frame(width: 20)
                         .onTapGesture { if isSelectable { controller.setActiveProfile(profile) } }
 
@@ -319,7 +320,7 @@ private struct ProfileManagerRow: View {
                 .fill(Color(nsColor: .windowBackgroundColor))
                 .overlay(
                     RoundedRectangle(cornerRadius: 8)
-                        .stroke(profile.isActive ? ColorStore.shared.accentColor : Color.gray.opacity(0.2), lineWidth: profile.isActive ? 1.2 : 1)
+                        .stroke(profile.isActive ? (isAppActive ? ColorStore.shared.accentColor : Color.secondary.opacity(0.6)) : Color.gray.opacity(0.2), lineWidth: profile.isActive ? 1.2 : 1)
                 )
         )
         .opacity(dragItem?.id == profile.id ? 0.35 : (isSelectable ? 1 : 0.45))
@@ -329,6 +330,12 @@ private struct ProfileManagerRow: View {
         .onAppear {
             addFlagMonitor()
             if autoEdit { isEditing = true }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            isAppActive = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
+            isAppActive = false
         }
         .onReceive(controller.$shouldFinalizeEdits) { finalize in
             if finalize && isEditing { submitProfileName() }

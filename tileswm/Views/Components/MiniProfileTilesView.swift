@@ -1,5 +1,6 @@
 import SwiftUI
 
+import Combine
 /// A compact, non-interactive miniature preview of a profile's tile layout.
 /// Shows all monitors (laid out using their frameX ordering) and their tiles scaled
 /// into a small fixed preview rectangle. Intended for use in list rows.
@@ -8,6 +9,7 @@ struct MiniProfileTilesView: View {
     let profileId: UUID
     @ObservedObject private var store = ProfileStore.shared
 
+    @State private var isAppActive: Bool = NSApplication.shared.isActive
     // Visual model
     private struct MonitorVisual: Identifiable {
         let id = UUID()
@@ -26,15 +28,19 @@ struct MiniProfileTilesView: View {
             .sorted { $0.frameX < $1.frameX }
             .enumerated()
             .map { (idx, monitor) in
-                let frame = CGRect(x: monitor.frameX - minX,
-                                   y: 0, // vertical stacking not represented yet
-                                   width: monitor.totalWidth,
-                                   height: monitor.totalHeight)
+                let frame = CGRect(
+                    x: monitor.frameX - minX,
+                    y: 0, // vertical stacking not represented yet
+                    width: monitor.totalWidth,
+                    height: monitor.totalHeight
+                )
                 let tiles = monitor.tiles.map { tile in
-                    CGRect(x: tile.startX - monitor.frameX,
-                           y: tile.startY, // treat menu bar offset as negligible here
-                           width: max(1, tile.endX - tile.startX),
-                           height: max(1, tile.endY - tile.startY))
+                    CGRect(
+                        x: tile.startX - monitor.frameX,
+                        y: tile.startY, // treat menu bar offset as negligible here
+                        width: max(1, tile.endX - tile.startX),
+                        height: max(1, tile.endY - tile.startY)
+                    )
                 }
                 return MonitorVisual(monitorIndex: idx, frame: frame, tiles: tiles)
             }
@@ -94,9 +100,9 @@ struct MiniProfileTilesView: View {
                             )
                             // Fill + semi-transparent stroke (50% opacity)
                             Path { $0.addRect(tileRect) }
-                                .fill(ColorStore.shared.accentColor.opacity(0.18))
+                                .fill(isAppActive ? ColorStore.shared.accentColor.opacity(0.18) : Color.secondary.opacity(0.12))
                             Path { $0.addRect(tileRect) }
-                                .stroke(ColorStore.shared.accentColor.opacity(0.5), lineWidth: 0.8)
+                                .stroke(isAppActive ? ColorStore.shared.accentColor.opacity(0.5) : Color.secondary.opacity(0.35), lineWidth: 0.8)
                         }
                     }
                 }
@@ -105,5 +111,11 @@ struct MiniProfileTilesView: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("🟢Tile layout preview"))
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            isAppActive = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
+            isAppActive = false
+        }
     }
 }

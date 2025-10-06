@@ -1,9 +1,11 @@
 import SwiftUI
+import Combine
 
 struct DebugGridCell: View {
     let title: String
     let value: String
     var onCopy: (() -> Void)? = nil
+    @State private var isAppActive: Bool = NSApplication.shared.isActive
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
@@ -21,6 +23,7 @@ struct DebugGridCell: View {
                 Button(action: onCopy) {
                     Image(systemName: "doc.on.doc")
                         .font(.system(size: 12, weight: .medium))
+                        .foregroundColor(isAppActive ? .primary : .secondary.opacity(0.7))
                 }
                 .buttonStyle(.borderless)
                 .help("Copy to clipboard")
@@ -32,5 +35,11 @@ struct DebugGridCell: View {
             .fill(Color(NSColor.controlBackgroundColor))
             .shadow(color: Color.black.opacity(0.05), radius: 1, x: 0, y: 1)
         )
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            isAppActive = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
+            isAppActive = false
+        }
     }
 }
