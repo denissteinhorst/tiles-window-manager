@@ -195,7 +195,6 @@ tileswm/
 │   ├── ProfileListView.swift           # Profile management list with CRUD operations
 │   ├── SettingsView.swift              # Main settings interface with tabbed navigation
 │   ├── TilePreviewView.swift           # Interactive tile layout preview and editor
-│   ├── TrayMenuView.swift              # System tray menu interface and quick actions
 │   ├── Blocks/                         # Reusable view components and sections
 │   │   ├── DebugViewConsole.swift      # Debug console output display component
 │   │   ├── DebugViewGlobalsObserver.swift # Global state observer for debug information
