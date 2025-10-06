@@ -6,6 +6,7 @@ struct SettingsProfileManagerShortcutSection: View {
     @ObservedObject private var profileController = ProfileListViewController.shared
     @ObservedObject private var debugStore = DebugStore.shared
     @ObservedObject private var colorStore = ColorStore.shared
+    @State private var isAppActive: Bool = NSApplication.shared.isActive
 
     @State private var isRecording = false
     @State private var recordedShortcut: ProfileManagerShortcut?
@@ -58,6 +59,12 @@ struct SettingsProfileManagerShortcutSection: View {
             }
         }
         .onDisappear { stopMonitoring() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            isAppActive = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
+            isAppActive = false
+        }
     }
 }
 
@@ -95,7 +102,8 @@ private extension SettingsProfileManagerShortcutSection {
             }) {
                 Image(systemName: isRecording ? "xmark.circle.fill" : "pencil")
                     .symbolRenderingMode(.hierarchical)
-                    .foregroundColor(isRecording ? .red : colorStore.accentColor)
+                    // Lose accent color when app/window is not focused
+                    .foregroundColor(isRecording ? .red : (isAppActive ? colorStore.accentColor : Color.secondary.opacity(0.6)))
                     .frame(width: 18, height: 18)
                     .padding(.leading, 2)
                     .padding(.trailing, 2)
@@ -109,7 +117,8 @@ private extension SettingsProfileManagerShortcutSection {
         .padding(.vertical, 8)
         .overlay(
             RoundedRectangle(cornerRadius: 10)
-                .stroke(isRecording ? colorStore.accentColor : Color.gray.opacity(0.3), lineWidth: isRecording ? 2 : 1)
+                // Avoid accent border when inactive
+                .stroke(isRecording ? (isAppActive ? colorStore.accentColor : Color.secondary.opacity(0.6)) : Color.gray.opacity(0.3), lineWidth: isRecording ? 2 : 1)
         )
         .background(Color.clear)
         .clipShape(RoundedRectangle(cornerRadius: 10))
@@ -239,13 +248,14 @@ private extension SettingsProfileManagerShortcutSection {
                         .padding(.vertical, 4)
                         .background(
                             RoundedRectangle(cornerRadius: 5)
-                                .fill(isPlaceholder ? Color.primary.opacity(0.05) : (isRecording ? colorStore.accentColor.opacity(0.18) : Color.primary.opacity(0.08)))
+                                // When inactive, avoid accent background
+                                .fill(isPlaceholder ? Color.primary.opacity(0.05) : (isRecording ? (isAppActive ? colorStore.accentColor.opacity(0.18) : Color.secondary.opacity(0.15)) : Color.primary.opacity(0.08)))
                         )
                         .overlay(
                             RoundedRectangle(cornerRadius: 5)
                                 .stroke(isPlaceholder ? Color.primary.opacity(0.15) : Color.primary.opacity(0.18), lineWidth: 1)
                         )
-                        .foregroundColor(isPlaceholder ? Color.primary.opacity(0.35) : (isRecording ? colorStore.accentColor : .primary))
+                        .foregroundColor(isPlaceholder ? Color.primary.opacity(0.35) : (isRecording ? (isAppActive ? colorStore.accentColor : Color.secondary) : .primary))
                 }
             }
         }

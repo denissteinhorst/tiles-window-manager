@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import Combine
 
 class CustomSliderCell: NSSliderCell {
     override func drawBar(inside aRect: NSRect, flipped: Bool) {
@@ -20,8 +21,15 @@ class CustomSliderCell: NSSliderCell {
         var filledRect = barRect
         filledRect.size.width = knobRect.midX - barRect.origin.x
 
-        // Dynamic accent (avoids stale SwiftUI Color bridging caching)
-        ColorStore.shared.accentNSColor.setFill()
+        // Use accent only when the window is key; otherwise, dim to indicate inactive state.
+        let isKeyWindow = self.controlView?.window?.isKeyWindow ?? false
+        if isKeyWindow {
+            // Dynamic accent (avoids stale SwiftUI Color bridging caching)
+            ColorStore.shared.accentNSColor.setFill()
+        } else {
+            // Dimmed fill to match inactive appearance (lose accent when unfocused)
+            NSColor.systemGray.withAlphaComponent(0.45).setFill()
+        }
         let filledPath = NSBezierPath(roundedRect: filledRect, xRadius: radius, yRadius: radius)
         filledPath.fill()
     }
@@ -212,6 +220,7 @@ struct rangeSlider: View {
     @State private var isEditing = false
     @ObservedObject private var colorStore = ColorStore.shared
     @State private var accentVersion: Int = 0
+    @State private var isAppActive: Bool = NSApplication.shared.isActive
 
     init(
         debugStore: DebugStore,
@@ -286,6 +295,15 @@ struct rangeSlider: View {
         }
         .onReceive(colorStore.$accentColor) { _ in
             // Increment to rebuild underlying NSView for immediate color update
+            accentVersion &+= 1
+        }
+        // Rebuild/redraw when app activation changes so slider loses accent when unfocused
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            isAppActive = true
+            accentVersion &+= 1
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
+            isAppActive = false
             accentVersion &+= 1
         }
     }

@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import Combine
 
 struct SelectBoxStyle: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
@@ -71,10 +72,12 @@ struct BorderlessButtonMenuStyle: MenuStyle {
 
 struct selectBox<T: Identifiable & CustomStringConvertible & Hashable>: View {
     @Environment(\.colorScheme) private var colorScheme
+    @ObservedObject private var colorStore = ColorStore.shared
     let title: String
     let items: [T]
     let selectedItem: T
     let onSelect: (T) -> Void
+    @State private var isAppActive: Bool = NSApplication.shared.isActive
 
     // Use explicit static colors to avoid being affected by accent/tint.
     // Light mode: off-black. Dark mode: off-white.
@@ -96,14 +99,24 @@ struct selectBox<T: Identifiable & CustomStringConvertible & Hashable>: View {
                 Text(item.description)
                     // Use a static label color (not semantic) so accent/tint
                     // (like .red) won't recolor the menu items.
-                    .foregroundColor(staticLabelColor)
+                    .foregroundColor(isAppActive ? staticLabelColor : staticLabelColor.opacity(0.65))
                     .tag(item)
             }
         }
         .labelsHidden()
         .modifier(SelectBoxStyle())
-        // Use the same static label color for the closed label.
-        .foregroundColor(staticLabelColor)
+        // Use the same static label color for the closed label, dimmed when inactive.
+        .foregroundColor(isAppActive ? staticLabelColor : staticLabelColor.opacity(0.65))
+        // Ensure the chevrons/dropdown indicators lose accent when window is not focused
+        .tint(isAppActive ? colorStore.accentColor : staticLabelColor.opacity(0.5))
+        .accentColor(isAppActive ? colorStore.accentColor : staticLabelColor.opacity(0.5))
         .frame(maxWidth: .infinity, alignment: .trailing)
+        // Refresh/dim when app focus changes so the control loses accent when unfocused
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            isAppActive = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
+            isAppActive = false
+        }
     }
 }
