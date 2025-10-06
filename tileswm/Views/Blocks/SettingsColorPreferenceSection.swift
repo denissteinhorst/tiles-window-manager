@@ -184,7 +184,7 @@ struct SettingsColorPreferenceSection: View {
 private extension SettingsColorPreferenceSection {
     func forcePersistReset() {
         globalStore.updateAccentColorPreference(.system)
-        if var profile = activeProfile {
+        if let profile = activeProfile {
             var modified = profile
             var changed = false
             if abs(modified.overlayOpacity - 0.25) > 0.000001 { modified.overlayOpacity = 0.25; changed = true }

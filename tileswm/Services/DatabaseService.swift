@@ -234,7 +234,7 @@ final class DatabaseService {
                         profilesById[profileUUID] != nil
                     else { continue }
 
-                    var monitor = Monitor(
+                    let monitor = Monitor(
                         id: monitorUUID,
                         device: row[monitorDevice],
                         totalWidth: row[monitorWidth],
@@ -971,6 +971,7 @@ private final class ConnectionPool {
         }
     }
 
+    @discardableResult
     func withWriter<T>(_ block: (Connection) throws -> T) throws -> T {
         guard let writer = writerConnection else {
             throw DatabaseServiceError.invalidDatabasePath
