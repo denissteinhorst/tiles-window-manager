@@ -22,28 +22,36 @@ struct MiniProfileTilesView: View {
 
     private var visuals: [MonitorVisual] {
         guard let profile = profile, !profile.monitors.isEmpty else { return [] }
-        // Alignment baseline on X axis
+        // Normalize to the minimum X/Y (global-like space in points)
         let minX = profile.monitors.map { $0.frameX }.min() ?? 0
-        return profile.monitors
-            .sorted { $0.frameX < $1.frameX }
+        let minY = profile.monitors.map { $0.frameY }.min() ?? 0
+
+        // Build raw frames (bottom-left origin)
+        let rawFrames: [(idx: Int, frame: CGRect, tiles: [CGRect])] = profile.monitors
             .enumerated()
             .map { (idx, monitor) in
                 let frame = CGRect(
                     x: monitor.frameX - minX,
-                    y: 0, // vertical stacking not represented yet
+                    y: monitor.frameY - minY,
                     width: monitor.totalWidth,
                     height: monitor.totalHeight
                 )
                 let tiles = monitor.tiles.map { tile in
-                    CGRect(
-                        x: tile.startX - monitor.frameX,
-                        y: tile.startY, // treat menu bar offset as negligible here
-                        width: max(1, tile.endX - tile.startX),
-                        height: max(1, tile.endY - tile.startY)
-                    )
+                    CGRect(x: tile.startX,
+                           y: tile.startY,
+                           width: max(1, tile.endX - tile.startX),
+                           height: max(1, tile.endY - tile.startY))
                 }
-                return MonitorVisual(monitorIndex: idx, frame: frame, tiles: tiles)
+                return (idx, frame, tiles)
             }
+
+        // Flip Y into UI space (top-left origin) by using the overall maxY as baseline
+        let maxY = rawFrames.map { $0.frame.maxY }.max() ?? 0
+        return rawFrames.map { entry in
+            let flippedY = maxY - entry.frame.maxY
+            let uiFrame = CGRect(x: entry.frame.minX, y: flippedY, width: entry.frame.width, height: entry.frame.height)
+            return MonitorVisual(monitorIndex: entry.idx, frame: uiFrame, tiles: entry.tiles)
+        }
     }
 
     private var bounding: CGRect {

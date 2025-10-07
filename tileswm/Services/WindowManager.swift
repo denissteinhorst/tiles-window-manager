@@ -431,10 +431,23 @@ class WindowManager {
 
         let cursorPosition = EventTapManager.shared.getCurrentCursorPosition()
         let globalPoint = cursorPosition.cgPoint
+        // Convert cursor to monitor-local for matching (top-left to top-left)
+        var localPoint = globalPoint
+        if let activeProfile = activeProfile,
+           let currentMonitor = activeProfile.monitors.first(where: { $0.device == state.currentMonitorName }),
+           let monitorID = MonitorManager.shared.displayID(forName: currentMonitor.device),
+           let runtimeMonitor = MonitorManager.shared.monitor(withID: monitorID) {
+            localPoint = runtimeMonitor.globalToLocal(globalPoint)
+        } else if let activeProfile = activeProfile,
+                  let currentMonitor = activeProfile.monitors.first(where: { $0.device == state.currentMonitorName }) {
+            // Fallback approximation using stored frame offsets (top-left to top-left)
+            localPoint = CGPoint(x: globalPoint.x - currentMonitor.frameX,
+                                 y: globalPoint.y - currentMonitor.frameY)
+        }
 
         // Use shared utility so editor + runtime share identical prioritization semantics
         let matchedTile = TileUtils.findMatchingTile(
-            cursorPosition: globalPoint,
+            cursorPosition: localPoint,
             tiles: currentMonitorTiles,
             previousHighlightedId: lastMatchedTileId,
             hysteresis: 8,      // Slightly larger in runtime for smoother movement
@@ -480,28 +493,16 @@ class WindowManager {
 
             guard let tileToHighlight = tile ?? self.currentMatchedTile,
                   let activeProfile = self.activeProfile,
-                  let currentMonitor = activeProfile.monitors.first(where: { $0.device == self.state.currentMonitorName }),
-                  let screen = NSScreen.screens.first(where: { $0.localizedName == currentMonitor.device }) else {
+                  let currentMonitor = activeProfile.monitors.first(where: { $0.device == self.state.currentMonitorName }) else {
                 return
             }
 
-            // Convert from global coordinates to screen-specific coordinates
-            let overlayRect = NSRect(
-                x: tileToHighlight.startX,  // Subtract monitor's X offset
-                y: screen.frame.height - (tileToHighlight.endY - currentMonitor.frameY),  // Convert Y and subtract monitor's Y offset
-                width: tileToHighlight.endX - tileToHighlight.startX,
-                height: tileToHighlight.endY - tileToHighlight.startY
-            )
+            // Compute overlay rect using AppKit's bottom-left coordinates to match EditorView's highlight.
+            let overlayRect: NSRect = TileUtils.calculateOverlayRectAppKit(for: tileToHighlight, on: currentMonitor, padding: 0)
 
             debugStore.addMessage(
                 source: "WindowManager",
-                message: """
-                Highlight Coordinate Conversion:
-                Global Tile: (\(tileToHighlight.startX), \(tileToHighlight.startY)) - (\(tileToHighlight.endX), \(tileToHighlight.endY))
-                Monitor Offset: frameX: \(currentMonitor.frameX), frameY: \(currentMonitor.frameY)
-                Screen Height: \(screen.frame.height)
-                Final Overlay: origin(\(overlayRect.origin.x), \(overlayRect.origin.y)) size(\(overlayRect.size.width), \(overlayRect.size.height))
-                """,
+                message: "Overlay rect for tile on monitor \(currentMonitor.device): origin(\(overlayRect.origin.x),\(overlayRect.origin.y)) size(\(overlayRect.width)x\(overlayRect.height))",
                 group: "Debug"
             )
 
@@ -968,11 +969,23 @@ class WindowManager {
             return
         }
 
-        // Calculate coordinates and dimensions similar to highlightMatchingTile
-        let x = tileToMaximize.startX
-        let y = tileToMaximize.startY
-        let width = tileToMaximize.endX - tileToMaximize.startX
-        let height = tileToMaximize.endY - tileToMaximize.startY
+        // Calculate coordinates and dimensions in GLOBAL by converting from monitor-local (no y-flip)
+        var x = tileToMaximize.startX
+        var y = tileToMaximize.startY
+        var width = tileToMaximize.endX - tileToMaximize.startX
+        var height = tileToMaximize.endY - tileToMaximize.startY
+        if let activeProfile = activeProfile,
+           let currentMonitor = activeProfile.monitors.first(where: { $0.device == state.currentMonitorName }),
+           let monitorID = MonitorManager.shared.displayID(forName: currentMonitor.device),
+           let runtimeMonitor = MonitorManager.shared.monitor(withID: monitorID) {
+            let global = runtimeMonitor.localToGlobal(CGRect(x: x, y: y, width: width, height: height))
+            x = global.minX; y = global.minY; width = global.width; height = global.height
+        } else if let activeProfile = activeProfile,
+                  let currentMonitor = activeProfile.monitors.first(where: { $0.device == state.currentMonitorName }) {
+            // Fallback using stored frame offsets (top-left spaces)
+            x = currentMonitor.frameX + x
+            y = currentMonitor.frameY + y
+        }
 
         debugStore.addMessage(
             source: "WindowManager",

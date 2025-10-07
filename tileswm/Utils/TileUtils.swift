@@ -11,18 +11,10 @@ class TileUtils {
     static var snapThresholdValue: CGFloat { snapThreshold }
 
     // MARK: - Snapping Helpers
-    /// Returns the tile's rect in VIEW coordinates (not absolute screen coordinates)
+    /// Returns the tile's rect in VIEW coordinates (monitor-local coordinates map 1:1 to view space here)
     static func viewRect(for tile: Tile, monitor: Monitor, menuBarHeight: CGFloat) -> CGRect {
-        let start = absoluteToViewCoordinates(
-            absolutePoint: CGPoint(x: tile.startX, y: tile.startY),
-            monitor: monitor,
-            menuBarHeight: menuBarHeight
-        )
-        let end = absoluteToViewCoordinates(
-            absolutePoint: CGPoint(x: tile.endX, y: tile.endY),
-            monitor: monitor,
-            menuBarHeight: menuBarHeight
-        )
+        let start = CGPoint(x: tile.startX, y: tile.startY)
+        let end = CGPoint(x: tile.endX, y: tile.endY)
         return CGRect(x: min(start.x, end.x),
                       y: min(start.y, end.y),
                       width: abs(end.x - start.x),
@@ -183,23 +175,9 @@ class TileUtils {
         return CGRect(x: startX, y: startY, width: width, height: height)
     }
 
-    static func viewToAbsoluteCoordinates(viewPoint: CGPoint, monitor: Monitor, menuBarHeight: CGFloat) -> CGPoint {
-        // Map view-space to absolute: add X by monitor.frameX, add Y by the menu bar height only.
-        // We do NOT add frameY here because the window is already positioned at the screen's visibleFrame origin.
-        let yOffset = menuBarHeight > 0 ? menuBarHeight : 0
-        return CGPoint(
-            x: viewPoint.x + monitor.frameX,
-            y: viewPoint.y + yOffset
-        )
-    }
-
-    static func absoluteToViewCoordinates(absolutePoint: CGPoint, monitor: Monitor, menuBarHeight: CGFloat) -> CGPoint {
-        let yOffset = menuBarHeight > 0 ? menuBarHeight : 0
-        return CGPoint(
-            x: absolutePoint.x - monitor.frameX,
-            y: absolutePoint.y - yOffset
-        )
-    }
+    // Monitor-local <-> view coordinates are identical in the editor context.
+    static func localToViewCoordinates(localPoint: CGPoint, monitor: Monitor, menuBarHeight: CGFloat) -> CGPoint { localPoint }
+    static func viewToLocalCoordinates(viewPoint: CGPoint, monitor: Monitor, menuBarHeight: CGFloat) -> CGPoint { viewPoint }
 
     static func getMonitorOffset(for monitor: Monitor, in profile: Profile) -> CGFloat {
         return profile.monitors
@@ -219,13 +197,6 @@ class TileUtils {
     static func createTile(start: CGPoint, end: CGPoint, profile: Profile, currentMonitor: Monitor, menuBarHeight: CGFloat) -> (Profile, Bool) {
         let rect = calculateTileRect(start: start, end: end)
 
-        let absoluteStart = viewToAbsoluteCoordinates(viewPoint: CGPoint(x: rect.minX, y: rect.minY),
-                                                    monitor: currentMonitor,
-                                                    menuBarHeight: menuBarHeight)
-        let absoluteEnd = viewToAbsoluteCoordinates(viewPoint: CGPoint(x: rect.maxX, y: rect.maxY),
-                                                  monitor: currentMonitor,
-                                                  menuBarHeight: menuBarHeight)
-
         guard validateTileSize(width: rect.width, height: rect.height) &&
               isTileWithinMonitorBounds(rect: rect, monitor: currentMonitor) else {
             return (profile, false)
@@ -238,10 +209,10 @@ class TileUtils {
 
             let tile = Tile(
                 id: UUID(),
-                startX: Double(absoluteStart.x),
-                startY: Double(absoluteStart.y),
-                endX: Double(absoluteEnd.x),
-                endY: Double(absoluteEnd.y),
+                startX: Double(rect.minX),
+                startY: Double(rect.minY),
+                endX: Double(rect.maxX),
+                endY: Double(rect.maxY),
                 zIndex: zIndex,
                 size: "\(Int(rect.width))×\(Int(rect.height))"
             )
@@ -256,21 +227,14 @@ class TileUtils {
     static func updateTilePosition(tile: Tile, newStart: CGPoint, newEnd: CGPoint, profile: Profile, currentMonitor: Monitor, menuBarHeight: CGFloat) -> Profile? {
         let rect = calculateTileRect(start: newStart, end: newEnd)
 
-        let absoluteStart = viewToAbsoluteCoordinates(viewPoint: CGPoint(x: rect.minX, y: rect.minY),
-                                                    monitor: currentMonitor,
-                                                    menuBarHeight: menuBarHeight)
-        let absoluteEnd = viewToAbsoluteCoordinates(viewPoint: CGPoint(x: rect.maxX, y: rect.maxY),
-                                                  monitor: currentMonitor,
-                                                  menuBarHeight: menuBarHeight)
-
         var updatedProfile = profile
         if let monitorIndex = profile.monitors.firstIndex(where: { $0.device == currentMonitor.device }),
            let tileIndex = profile.monitors[monitorIndex].tiles.firstIndex(where: { $0.id == tile.id }) {
             var updatedTile = tile
-            updatedTile.startX = Double(absoluteStart.x)
-            updatedTile.startY = Double(absoluteStart.y)
-            updatedTile.endX = Double(absoluteEnd.x)
-            updatedTile.endY = Double(absoluteEnd.y)
+            updatedTile.startX = Double(rect.minX)
+            updatedTile.startY = Double(rect.minY)
+            updatedTile.endX = Double(rect.maxX)
+            updatedTile.endY = Double(rect.maxY)
             // Update the size property
             updatedTile.size = "\(Int(rect.width))×\(Int(rect.height))"
 
@@ -299,16 +263,8 @@ class TileUtils {
     }
 
     static func generateTileView(tile: Tile, monitor: Monitor, menuBarHeight: CGFloat, isOverlayMode: Bool = false, tileOverlayOpacity: Double? = nil, highlightedTileId: UUID? = nil, onPositionChanged: @escaping (CGPoint, CGPoint) -> Void, onDelete: @escaping () -> Void) -> TilePreviewView {
-        let viewStart = absoluteToViewCoordinates(
-            absolutePoint: CGPoint(x: tile.startX, y: tile.startY),
-            monitor: monitor,
-            menuBarHeight: menuBarHeight
-        )
-        let viewEnd = absoluteToViewCoordinates(
-            absolutePoint: CGPoint(x: tile.endX, y: tile.endY),
-            monitor: monitor,
-            menuBarHeight: menuBarHeight
-        )
+        let viewStart = CGPoint(x: tile.startX, y: tile.startY)
+        let viewEnd = CGPoint(x: tile.endX, y: tile.endY)
 
         return TilePreviewView(
             startPoint: viewStart,
@@ -464,7 +420,7 @@ class TileUtils {
     /// 3. Provide a forgiving soft zone around each tile so that users can approach an edge for resize
     ///    without the highlight jumping to an adjacent, lower zIndex tile.
     /// - Parameters:
-    ///   - cursorPosition: Current cursor (absolute) position.
+    ///   - cursorPosition: Current cursor (monitor-local) position.
     ///   - tiles: Candidate tiles for the active monitor.
     ///   - previousHighlightedId: Previously highlighted tile id (if any) for hysteresis.
     ///   - hysteresis: Additional inset/expand distance (in px) for stickiness of previously selected tile.
@@ -545,24 +501,66 @@ class TileUtils {
     }
 
     static func calculateOverlayRect(for tile: Tile, monitor: Monitor, padding: CGFloat = 1.0) -> NSRect {
-        let screenHeight = monitor.totalHeight
-
-        return NSRect(
-            x: CGFloat(tile.startX) - padding,
-            y: (screenHeight - CGFloat(tile.endY)) - padding,
-            width: CGFloat(tile.endX - tile.startX) + (padding * 2),
-            height: CGFloat(tile.endY - tile.startY) + (padding * 2)
-        )
+        // Convert the local tile rect into global screen coordinates using MonitorManager
+        guard let monitorID = MonitorManager.shared.displayID(forName: monitor.device),
+              let runtimeMonitor = MonitorManager.shared.monitor(withID: monitorID) else {
+            // Fallback: approximate using stored frameX/frameY if runtime monitor not found
+            return NSRect(
+                x: CGFloat(tile.startX + monitor.frameX) - padding,
+                y: CGFloat(tile.startY + monitor.frameY) - padding,
+                width: CGFloat(tile.endX - tile.startX) + (padding * 2),
+                height: CGFloat(tile.endY - tile.startY) + (padding * 2)
+            )
+        }
+        let local = CGRect(x: tile.startX,
+                           y: tile.startY,
+                           width: tile.endX - tile.startX,
+                           height: tile.endY - tile.startY)
+        let global = runtimeMonitor.localToGlobal(local)
+        return NSRect(x: global.origin.x - padding,
+                      y: global.origin.y - padding,
+                      width: global.size.width + (padding * 2),
+                      height: global.size.height + (padding * 2))
     }
 
-    static func setWindowFrame(window: AXUIElement, tile: Tile) -> (positionSuccess: Bool, sizeSuccess: Bool) {
-        let position = AXValue.from(CGPoint(x: tile.startX, y: tile.startY))
-        let size = AXValue.from(CGSize(width: tile.endX - tile.startX,
-                                     height: tile.endY - tile.startY))
+    /// Calculate an overlay rect in AppKit screen coordinates (bottom-left origin) to match EditorView highlight.
+    /// This avoids top-left/bottom-left mismatches by using NSScreen.frame directly.
+    static func calculateOverlayRectAppKit(for tile: Tile, on monitor: Monitor, padding: CGFloat = 0.0) -> NSRect {
+        // Prefer NSScreen by localizedName to obtain AppKit global frame (bottom-left origin)
+        if let screen = NSScreen.screens.first(where: { $0.localizedName == monitor.device }) {
+            let frame = screen.frame // bottom-left origin in points
+            let localWidth = CGFloat(tile.endX - tile.startX)
+            let localHeight = CGFloat(tile.endY - tile.startY)
+            let localX = CGFloat(tile.startX)
+            let localYTop = CGFloat(tile.startY)
+            // Convert tile's top-left local Y to bottom-left local Y using monitor's local height
+            let localYBottom = frame.height - (localYTop + localHeight)
+            let x = frame.origin.x + localX - padding
+            let y = frame.origin.y + localYBottom - padding
+            return NSRect(x: x,
+                          y: y,
+                          width: localWidth + (padding * 2),
+                          height: localHeight + (padding * 2))
+        }
+        // Fallback to previous behavior (may exhibit vertical offset on some setups)
+        return calculateOverlayRect(for: tile, monitor: monitor, padding: padding)
+    }
 
-        let posResult = AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, position)
-        let sizeResult = AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, size)
-
+    /// Set AX window frame using a tile defined in monitor-local coordinates.
+    /// Requires a runtime monitor to convert to global coordinates.
+    static func setWindowFrame(window: AXUIElement, tile: Tile, on monitorName: String) -> (positionSuccess: Bool, sizeSuccess: Bool) {
+        let rectLocal = CGRect(x: tile.startX, y: tile.startY, width: tile.endX - tile.startX, height: tile.endY - tile.startY)
+        var globalRect = rectLocal
+        if let monitorID = MonitorManager.shared.displayID(forName: monitorName),
+           let runtimeMonitor = MonitorManager.shared.monitor(withID: monitorID) {
+            globalRect = runtimeMonitor.localToGlobal(rectLocal)
+        }
+        var pos = globalRect.origin
+        var sizeCg = globalRect.size
+        let axPos = AXValueCreate(.cgPoint, &pos)!
+        let axSize = AXValueCreate(.cgSize, &sizeCg)!
+        let posResult = AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, axPos)
+        let sizeResult = AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, axSize)
         return (posResult == .success, sizeResult == .success)
     }
 

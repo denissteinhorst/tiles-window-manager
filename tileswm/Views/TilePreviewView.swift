@@ -251,9 +251,9 @@ struct TilePreviewView: View {
     }
 
     private func handleDrag(value: DragGesture.Value) -> CGPoint {
-        if let currentMonitor = getCurrentMonitor() {
-            let constrainedX = max(0, min(value.location.x, CGFloat(currentMonitor.totalWidth)))
-            let constrainedY = max(0, min(value.location.y, CGFloat(currentMonitor.totalHeight)))
+        if let m = monitor {
+            let constrainedX = max(0, min(value.location.x, CGFloat(m.totalWidth)))
+            let constrainedY = max(0, min(value.location.y, CGFloat(m.totalHeight)))
             return CGPoint(x: constrainedX, y: constrainedY)
         }
         return value.location

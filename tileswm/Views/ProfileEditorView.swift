@@ -33,7 +33,17 @@ struct ProfileEditorView: View {
             }
             return
         }
-        let cursor = EventTapManager.shared.getCurrentCursorPosition().cgPoint
+        // Convert global cursor position to monitor-local when possible
+        let globalCursor = EventTapManager.shared.getCurrentCursorPosition().cgPoint
+        let cursor: CGPoint = {
+            if let m = targetMonitor ?? getCurrentMonitor(),
+               let displayID = MonitorManager.shared.displayID(forName: m.device),
+               let runtime = MonitorManager.shared.monitor(withID: displayID) {
+                return runtime.globalToLocal(globalCursor)
+            }
+            // Fallback: assume cursor is already in local space
+            return globalCursor
+        }()
         let matchedTile = TileUtils.findMatchingTile(
             cursorPosition: cursor,
             tiles: monitorTiles,
@@ -76,7 +86,7 @@ struct ProfileEditorView: View {
                             DragGesture(minimumDistance: 0)
                                 .onChanged { value in
                                     if dragStart == nil {
-                                        // Constrain the start point
+                                        // Constrain the start point in monitor-local space
                                         if let monitor = targetMonitor ?? getCurrentMonitor() {
                                             let constrainedX = max(0, min(value.startLocation.x, CGFloat(monitor.totalWidth)))
                                             let constrainedY = max(0, min(value.startLocation.y, CGFloat(monitor.totalHeight)))

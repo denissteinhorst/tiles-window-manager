@@ -23,7 +23,7 @@ enum DatabaseServiceError: Error {
 final class DatabaseService {
     static let shared = DatabaseService()
 
-    private enum SchemaVersion: Int64 { case v1 = 1, v2 = 2, v3 = 3 }
+    private enum SchemaVersion: Int64 { case v1 = 1, v2 = 2, v3 = 3, v4 = 4 }
 
     private let fileManager = FileManager.default
     private let writerQueue = DispatchQueue(label: "dev.steinhorst.tileswm.db.writer", qos: .userInitiated)
@@ -570,6 +570,12 @@ final class DatabaseService {
                     currentVersion = SchemaVersion.v3.rawValue
                     try db.run("PRAGMA user_version = \(SchemaVersion.v3.rawValue)")
                 }
+                // v4: Invalidate legacy profiles that stored global coordinates. We simply wipe profiles once.
+                if currentVersion < SchemaVersion.v4.rawValue {
+                    try invalidateLegacyProfiles(using: db)
+                    currentVersion = SchemaVersion.v4.rawValue
+                    try db.run("PRAGMA user_version = \(SchemaVersion.v4.rawValue)")
+                }
             }
         }
     }
@@ -723,6 +729,17 @@ final class DatabaseService {
 
     try db.run("DROP TABLE settings")
     try db.run("ALTER TABLE settings_temp_v3 RENAME TO settings")
+    }
+
+    /// Remove all existing profiles as they may contain global coordinates. This is a one-time cleanup.
+    private func invalidateLegacyProfiles(using db: Connection) throws {
+        try db.transaction {
+            try db.run(tilesTable.delete())
+            try db.run(monitorsTable.delete())
+            try db.run(profilesTable.delete())
+        }
+        recordDebugEvent(source: "DatabaseService", message: "Legacy profiles invalidated (coordinate system change)", group: "Migration")
+        NotificationCenter.default.post(name: .databaseProfilesDidChange, object: nil)
     }
 
     private func insertSettings(_ settings: AppSettings, using db: Connection) throws {
