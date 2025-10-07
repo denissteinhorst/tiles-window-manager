@@ -148,7 +148,7 @@ struct ProfileListView: View {
     }
 
     private var toggleUnavailableButton: some View {
-        Button(action: { withAnimation(.easeInOut(duration: 0.18)) { showUnavailable.toggle() } }) {
+        Button(action: { showUnavailable.toggle() }) {
             HStack(spacing: 4) {
                 Image(systemName: showUnavailable ? "chevron.up" : "chevron.down")
                 Text(showUnavailable ? "Hide" : "Show")
@@ -777,7 +777,7 @@ private struct UnavailableSectionHeader: View {
 
                     Spacer(minLength: 8)
 
-                    Button(action: { withAnimation(.easeInOut(duration: 0.18)) { showUnavailable.toggle() } }) {
+                    Button(action: { showUnavailable.toggle() }) {
                         HStack(spacing: 4) {
                             Image(systemName: showUnavailable ? "chevron.up" : "chevron.down")
                             Text(showUnavailable ? "Hide" : "Show")

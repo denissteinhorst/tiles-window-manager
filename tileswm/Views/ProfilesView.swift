@@ -131,7 +131,6 @@ struct ProfilesView: View {
                                         }
                                     }
                                     .padding(.top, 12) // extra space from description to first disabled profile
-                                    .animation(nil, value: showUnavailable)
                                 }
                             }
                         }
@@ -547,7 +546,7 @@ private struct UnavailableSectionHeader: View {
 
                     Spacer(minLength: 8)
 
-                    Button(action: { withAnimation(.easeInOut(duration: 0.18)) { showUnavailable.toggle() } }) {
+                    Button(action: { showUnavailable.toggle() }) {
                         HStack(spacing: 4) {
                             Image(systemName: showUnavailable ? "chevron.up" : "chevron.down")
                             Text(showUnavailable ? "Hide" : "Show")
