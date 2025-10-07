@@ -755,7 +755,7 @@ private struct UnavailableSectionHeader: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             // Title: same font size as toggle, primary color
-            Text("Unavailable Profiles")
+            Text("🟢Unavailable Profiles")
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundColor(Theme.textColor(for: colorScheme))
             ZStack(alignment: .leading) {
@@ -768,7 +768,7 @@ private struct UnavailableSectionHeader: View {
                     )
 
                 HStack(alignment: .lastTextBaseline) {
-                    Text("Profiles may be unavailable if their saved monitor arrangement doesn't match your current displays, for example differing vertical alignment (top/center/bottom) or missing/renamed monitors.")
+                    Text("🟢Profiles may be unavailable if their saved monitor arrangement doesn't match your current displays, for example differing vertical alignment (top/center/bottom) or missing/renamed monitors.")
                         .font(.system(size: 11))
                         .foregroundColor(.secondary)
                         .lineLimit(nil)
@@ -780,7 +780,7 @@ private struct UnavailableSectionHeader: View {
                     Button(action: { showUnavailable.toggle() }) {
                         HStack(spacing: 4) {
                             Image(systemName: showUnavailable ? "chevron.up" : "chevron.down")
-                            Text(showUnavailable ? "Hide" : "Show")
+                            Text(showUnavailable ? "🟢Hide" : "🟢Show")
                         }
                         .font(.system(size: 11, weight: .medium))
                     }

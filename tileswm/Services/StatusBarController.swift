@@ -96,11 +96,11 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         // Use the raw stored order (insertion / persisted order) to match Profile Manager exactly
         for profile in profileStore.profiles {
             let item = NSMenuItem()
-            item.action = #selector(selectProfile(_:))
-            item.target = self
             item.representedObject = profile.id
+
             let compat = isProfileOrientationCompatible(profile)
-            item.isEnabled = compat.compatible
+            let isEnabled = compat.compatible
+
             if !compat.compatible {
                 item.toolTip = compat.reason
             } else if profile.monitors.isEmpty {
@@ -109,7 +109,6 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
             // Build attributed title with a right-aligned "Active" label when selected
             let paragraph = NSMutableParagraphStyle()
-            // Define a tab stop near the right edge; AppKit calculates per menu width so pick a large location.
             paragraph.tabStops = [NSTextTab(textAlignment: .right, location: 260)]
             paragraph.defaultTabInterval = 260
 
@@ -125,13 +124,26 @@ final class StatusBarController: NSObject, NSMenuDelegate {
                 ])
                 title.append(spacer)
             }
-            if !compat.compatible {
-                // Dim text for disabled state
+
+            if isEnabled {
+                // Use a standard menu item for enabled entries to allow normal hover highlight and click.
+                item.action = #selector(selectProfile(_:))
+                item.target = self
+                item.isEnabled = true
+                item.attributedTitle = title
+            } else {
+                // Dim the text and use a custom view so the menu does not highlight on hover.
                 title.addAttributes([
                     .foregroundColor: NSColor.disabledControlTextColor
                 ], range: NSRange(location: 0, length: title.length))
+                let view = DisabledMenuItemView(attributedText: title, toolTip: item.toolTip)
+                item.view = view
+                item.isEnabled = false
+                // Clear action/target to be explicit.
+                item.action = nil
+                item.target = nil
             }
-            item.attributedTitle = title
+
             // Ensure state = off so no checkmark column is reserved
             item.state = .off
             menu.addItem(item)
@@ -227,5 +239,52 @@ private extension StatusBarController {
                 self?.rebuildMenu()
             }
             .store(in: &cancellables)
+    }
+}
+
+// MARK: - View-based menu item for disabled profiles (no hover highlight)
+private final class DisabledMenuItemView: NSView {
+    private let label = NSTextField(labelWithString: "")
+    // Left padding tuned to align disabled (view-based) items with standard menu items.
+    private let padding = NSEdgeInsets(top: 4, left: 14, bottom: 4, right: 8)
+
+    init(attributedText: NSAttributedString, toolTip: String?) {
+        // Provide an initial non-zero size so NSMenu can derive a row height even if it ignores intrinsic size.
+        super.init(frame: NSRect(x: 0, y: 0, width: 200, height: 24))
+        wantsLayer = false
+        label.attributedStringValue = attributedText
+        label.lineBreakMode = .byTruncatingTail
+        label.usesSingleLineMode = true
+
+        addSubview(label)
+
+        self.toolTip = toolTip
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    override var intrinsicContentSize: NSSize {
+        let textSize = label.intrinsicContentSize
+        return NSSize(width: textSize.width + padding.left + padding.right,
+                      height: max(22, textSize.height + padding.top + padding.bottom))
+    }
+
+    override var fittingSize: NSSize { intrinsicContentSize }
+
+    override var isFlipped: Bool { true }
+
+    override func draw(_ dirtyRect: NSRect) {
+        // Intentionally no hover/selection background
+        super.draw(dirtyRect)
+    }
+
+    override func layout() {
+        super.layout()
+        // Manually size the label within our bounds using padding; avoid Auto Layout to prevent layout recursion.
+        let w = max(0, bounds.width - padding.left - padding.right)
+        let h = max(0, bounds.height - padding.top - padding.bottom)
+        // With flipped coordinates, position from top.
+        label.frame = NSRect(x: padding.left, y: padding.top, width: w, height: h)
     }
 }

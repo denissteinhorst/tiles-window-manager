@@ -292,7 +292,7 @@ private struct ProfileManagerRow: View {
                             .foregroundColor(isUnavailable ? .secondary : (isSelectable && compatibility.compatible ? .primary : .secondary))
                             .onTapGesture(count: 2) { beginEditing() }
                             .onTapGesture { if isSelectable && compatibility.compatible && !isUnavailable { controller.setActiveProfile(profile) } }
-                            .help(compatibility.compatible ? "" : (compatibility.reason ?? "Disabled due to different display alignment"))
+                            .help(compatibility.compatible ? "" : (compatibility.reason ?? "🟢Disabled due to different display alignment"))
                     }
 
                     Spacer(minLength: 8)

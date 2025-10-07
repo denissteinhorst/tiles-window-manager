@@ -70,5 +70,5 @@ func isProfileOrientationCompatible(_ profile: Profile) -> (compatible: Bool, re
     let commonNames = Set(savedByName.keys).intersection(currentByName.keys)
     if commonNames.count <= 1 { return (true, nil) }
     let matches = pairwiseArrangementMatches(saved: savedByName, current: currentByName, names: commonNames)
-    return matches ? (true, nil) : (false, "Disabled due to different display arrangement")
+    return matches ? (true, nil) : (false, "🟢Disabled due to different display arrangement")
 }
