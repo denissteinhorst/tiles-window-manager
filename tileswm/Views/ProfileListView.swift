@@ -788,7 +788,13 @@ private struct UnavailableSectionHeader: View {
                     .alignmentGuide(.lastTextBaseline) { d in d[.bottom] }
                 }
             }
-            .onPreferenceChange(AvailableWidthKey.self) { availableWidth = $0 }
+            .onPreferenceChange(AvailableWidthKey.self) { width in
+                // Avoid multiple updates per frame by deferring to next runloop and only when changed meaningfully
+                guard width > 0, abs(width - availableWidth) > 0.5 else { return }
+                DispatchQueue.main.async {
+                    self.availableWidth = width
+                }
+            }
         }
         .padding(.horizontal, 6)
     }
