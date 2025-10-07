@@ -51,8 +51,7 @@ struct ProfileListView: View {
                             // Divider only within available-visible rows
                             if i < availableIndices.count - 1 {
                                 Divider()
-                                    .padding(.top, -4)
-                                    .padding(.bottom, 4)
+                                    .padding(.vertical, 8)
                             }
                         }
                         // Final drop slot after last available item (maps to its next global index)
@@ -60,33 +59,44 @@ struct ProfileListView: View {
                             dropSlotView(for: lastGlobal + 1, orderedProfiles: orderedProfiles, proxy: proxy)
                         }
 
-                        // Header: Unavailable Profiles + Show/Hide toggle
+                        // Divider between available and unavailable sections with symmetric spacing
                         if !unavailableIndices.isEmpty {
-                            headerRow(title: "Unavailable Profiles", trailing: AnyView(toggleUnavailableButton))
+                            Divider()
+                                .padding(.top, -8) // compensate row bottom padding (16) to net 8 above
+                                .padding(.bottom, 8)
+                        }
+
+                        // Unavailable section header, description and toggle
+                        if !unavailableIndices.isEmpty {
+                            UnavailableSectionHeader(showUnavailable: $showUnavailable)
+
                             if showUnavailable {
-                                ForEach(unavailableIndices.indices, id: \.self) { i in
-                                    let globalIndex = unavailableIndices[i]
-                                    let profile = orderedProfiles[globalIndex]
+                                // Extra space from description to first disabled profile
+                                VStack(spacing: 0) {
+                                    ForEach(unavailableIndices.indices, id: \.self) { i in
+                                        let globalIndex = unavailableIndices[i]
+                                        let profile = orderedProfiles[globalIndex]
 
-                                    // Read-only rows (no drop slots)
-                                    ProfileRowView(
-                                        profile: profile,
-                                        onEdit: { _ in },
-                                        onDelete: profileController.deleteProfile,
-                                        controller: profileController,
-                                        autoEdit: false,
-                                        dragItem: $dragItem,
-                                        isDragging: $isDragging
-                                    )
-                                    .id(profile.id)
-                                    .opacity(0.55)
+                                        // Read-only rows: drag handle visible but disabled; no editor button
+                                        ProfileRowView(
+                                            profile: profile,
+                                            onEdit: { _ in },
+                                            onDelete: profileController.deleteProfile,
+                                            controller: profileController,
+                                            autoEdit: false,
+                                            dragItem: $dragItem,
+                                            isDragging: $isDragging,
+                                            isUnavailable: true
+                                        )
+                                        .id(profile.id)
 
-                                    if i < unavailableIndices.count - 1 {
-                                        Divider()
-                                            .padding(.top, -4)
-                                            .padding(.bottom, 4)
+                                        if i < unavailableIndices.count - 1 {
+                                            Divider()
+                                                .padding(.vertical, 8)
+                                        }
                                     }
                                 }
+                                .padding(.top, 12) // increased padding from description to first disabled profile
                             }
                         }
                     }
@@ -310,13 +320,15 @@ struct ProfileRowView: View {
     @State private var isEditing: Bool = false
     @State private var editingName: String
     let autoEdit: Bool
+    var isUnavailable: Bool = false
 
-    init(profile: Profile, onEdit: @escaping (Profile) -> Void, onDelete: @escaping (Profile) -> Void, controller: ProfileListViewController, autoEdit: Bool = false, dragItem: Binding<Profile?>, isDragging: Binding<Bool>) {
+    init(profile: Profile, onEdit: @escaping (Profile) -> Void, onDelete: @escaping (Profile) -> Void, controller: ProfileListViewController, autoEdit: Bool = false, dragItem: Binding<Profile?>, isDragging: Binding<Bool>, isUnavailable: Bool = false) {
         self.profile = profile
         self.onEdit = onEdit
         self.onDelete = onDelete
         self.controller = controller
         self.autoEdit = autoEdit
+        self.isUnavailable = isUnavailable
         self._editingName = State(initialValue: profile.name)
         self._isEditing = State(initialValue: autoEdit)
         self._dragItem = dragItem
@@ -325,17 +337,12 @@ struct ProfileRowView: View {
 
     var body: some View {
         let isSelectable = profile.monitors.allSatisfy { $0.isConnected }
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 6) {
             // Main row with aligned elements
             HStack(spacing: Theme.Padding.horizontal) {
                 // Reorder handle (burger menu icon)
                 // Drag handle with explicit gesture handling - ONLY this should allow dragging
-                DragHandle(profile: profile, dragItem: $dragItem, isDragging: $isDragging)
-
-                let compatibility = isProfileOrientationCompatible(profile)
-                Image(systemName: profile.isActive ? "circle.fill" : "circle")
-                    .foregroundColor(compatibility.compatible ? Theme.textColor(for: colorScheme) : .secondary)
-                    .frame(width: 18, height: 18)
+                DragHandle(profile: profile, dragItem: $dragItem, isDragging: $isDragging, enabled: !isUnavailable)
 
                 if isEditing {
                     EditableProfileNameView(text: $editingName) {
@@ -350,26 +357,14 @@ struct ProfileRowView: View {
                             editingName = profile.name
                             isEditing = true
                         }
-                        .foregroundColor(compatibility.compatible ? Theme.textColor(for: colorScheme) : .secondary)
-                        .help(compatibility.compatible ? "" : (compatibility.reason ?? "Disabled due to different display alignment"))
-                        .overlay(alignment: .trailing) {
-                            if !compatibility.compatible {
-                                HStack(spacing: 4) {
-                                    Image(systemName: "exclamationmark.triangle.fill")
-                                        .foregroundColor(.secondary)
-                                    Text("Not available")
-                                        .font(.system(size: 10, weight: .regular))
-                                        .foregroundColor(.secondary)
-                                }
-                            }
-                        }
+                        .foregroundColor(isUnavailable ? .secondary : Theme.textColor(for: colorScheme))
                 }
 
                 Spacer()
 
                 // Trailing icons
                 HStack(spacing: Theme.Padding.horizontal) {
-                    editButton
+                    if !isUnavailable { editButton }
                     deleteButton
                         .frame(height: 24)
                 }
@@ -390,25 +385,25 @@ struct ProfileRowView: View {
                                 .frame(width: 3, height: 3)
                         }
                         .font(.system(size: 11))
-                        .foregroundColor(.secondary)
+                        .foregroundColor(isUnavailable ? .secondary : .secondary)
                     }
                 }
                 .padding(.leading, 30)
-                .padding(.top, -4)
+                .padding(.top, -2)
             }
         }
         .padding(.top, -2)
-        .padding(.bottom, 12)
+        .padding(.bottom, 16) // increased general padding between profiles
         .contentShape(Rectangle())
         .onTapGesture {
             // Block selection if orientation is incompatible
             let compatibility = isProfileOrientationCompatible(profile)
-            if isSelectable && compatibility.compatible && !isDragging {
+            if isSelectable && compatibility.compatible && !isDragging && !isUnavailable {
                 controller.setActiveProfile(profile)
             }
         }
-    // Dim view if not selectable or incompatible.
-    .opacity(isSelectable && isProfileOrientationCompatible(profile).compatible ? 1 : 0.45)
+    // Keep full opacity; use color to indicate disabled state
+    .opacity(1)
     .onHover { _ in }
         .onAppear {
             if autoEdit {
@@ -709,6 +704,7 @@ private struct DragHandle: View {
     @Binding var dragItem: Profile?
     @Binding var isDragging: Bool
     @State private var isPressed: Bool = false
+    var enabled: Bool = true
 
     var body: some View {
         Image(systemName: "line.3.horizontal")
@@ -716,23 +712,92 @@ private struct DragHandle: View {
             .frame(width: 24, height: 24, alignment: .center)
             .contentShape(Rectangle())
             .padding(.leading, 2)
-            .help("🟢Drag to reorder profiles")
+            .help(enabled ? "🟢Drag to reorder profiles" : "Reordering disabled for unavailable profile")
             .scaleEffect(isPressed ? 0.9 : 1.0)
             .animation(.easeInOut(duration: 0.1), value: isPressed)
-            .highPriorityGesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { _ in
-                        isPressed = true
-                    }
-                    .onEnded { _ in
-                        isPressed = false
-                    }
-            )
-            .onDrag {
+            .modifier(DragHandleModifier(enabled: enabled, onStart: {
                 dragItem = profile
                 isDragging = true
                 isPressed = true
-                return NSItemProvider(object: profile.name as NSString)
+            }))
+    }
+}
+
+// Helper modifier to conditionally attach drag gesture and onDrag
+private struct DragHandleModifier: ViewModifier {
+    let enabled: Bool
+    let onStart: () -> Void
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content
+                .highPriorityGesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { _ in }
+                        .onEnded { _ in }
+                )
+                .onDrag {
+                    onStart()
+                    return NSItemProvider(object: "drag" as NSString)
+                }
+        } else {
+            content // no drag gestures
+        }
+    }
+}
+
+// MARK: - Unavailable Section Header and Description with toggle
+private struct UnavailableSectionHeader: View {
+    @Binding var showUnavailable: Bool
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var availableWidth: CGFloat = 0
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            // Title: same font size as toggle, primary color
+            Text("Unavailable Profiles")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundColor(Theme.textColor(for: colorScheme))
+            ZStack(alignment: .leading) {
+                Color.clear
+                    .frame(height: 0)
+                    .background(
+                        GeometryReader { proxy in
+                            Color.clear.preference(key: AvailableWidthKey.self, value: proxy.size.width)
+                        }
+                    )
+
+                HStack(alignment: .lastTextBaseline) {
+                    Text("Profiles may be unavailable if their saved monitor arrangement doesn't match your current displays, for example differing vertical alignment (top/center/bottom) or missing/renamed monitors.")
+                        .font(.system(size: 11))
+                        .foregroundColor(.secondary)
+                        .lineLimit(nil)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(width: max(0, availableWidth * 0.8), alignment: .leading)
+
+                    Spacer(minLength: 8)
+
+                    Button(action: { withAnimation(.easeInOut(duration: 0.18)) { showUnavailable.toggle() } }) {
+                        HStack(spacing: 4) {
+                            Image(systemName: showUnavailable ? "chevron.up" : "chevron.down")
+                            Text(showUnavailable ? "Hide" : "Show")
+                        }
+                        .font(.system(size: 11, weight: .medium))
+                    }
+                    .buttonStyle(.plain)
+                    .alignmentGuide(.lastTextBaseline) { d in d[.bottom] }
+                }
             }
+            .onPreferenceChange(AvailableWidthKey.self) { availableWidth = $0 }
+        }
+        .padding(.horizontal, 6)
+    }
+}
+
+// Preference key to read available width for 80% description constraint
+private struct AvailableWidthKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = nextValue()
     }
 }

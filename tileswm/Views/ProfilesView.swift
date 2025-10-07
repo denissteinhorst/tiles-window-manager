@@ -106,43 +106,31 @@ struct ProfilesView: View {
                                 ))
                             }
 
-                            // Unavailable Profiles header and list (read-only)
+                            // Divider between available and unavailable sections
                             if !unavailable.isEmpty {
-                                HStack {
-                                    Text("Unavailable Profiles")
-                                        .font(.subheadline).bold()
-                                        .foregroundColor(.secondary)
-                                    Spacer()
-                                    Button(action: { showUnavailable.toggle() }) {
-                                        HStack(spacing: 6) {
-                                            Image(systemName: showUnavailable ? "chevron.up" : "chevron.down")
-                                            Text(showUnavailable ? "Hide" : "Show")
-                                        }
-                                    }
-                                    .buttonStyle(.plain)
-                                }
-                                .padding(.top, 6)
-                                .padding(.horizontal, 4)
+                                Divider()
+                                    .padding(.vertical, 8)
+                            }
+
+                            // Unavailable Profiles header + description + toggle
+                            if !unavailable.isEmpty {
+                                UnavailableSectionHeader(showUnavailable: $showUnavailable)
 
                                 if showUnavailable {
-                                    Group {
+                                    VStack(spacing: 0) {
                                         ForEach(unavailable) { profile in
                                             ProfileManagerRow(
                                                 profile: profile,
                                                 controller: controller,
                                                 autoEdit: false,
                                                 dragItem: $dragItem,
-                                                dragOverId: $dragOverId
+                                                dragOverId: $dragOverId,
+                                                isUnavailable: true
                                             )
                                             .id(profile.id)
-                                            .opacity(0.55)
-                                            .overlay(
-                                                RoundedRectangle(cornerRadius: 8)
-                                                    .stroke(Color.clear, lineWidth: 0)
-                                            )
-                                            // No drop on unavailable items
                                         }
                                     }
+                                    .padding(.top, 12) // extra space from description to first disabled profile
                                     .animation(nil, value: showUnavailable)
                                 }
                             }
@@ -258,13 +246,15 @@ private struct ProfileManagerRow: View {
     @State private var deleteTimer: Timer?
     @State private var isCommandKeyPressed = false
     let autoEdit: Bool
+    var isUnavailable: Bool = false
     @State private var isHandleHover = false
     @State private var isHandleDragging = false
 
-    init(profile: Profile, controller: ProfileListViewController, autoEdit: Bool, dragItem: Binding<Profile?>, dragOverId: Binding<UUID?>) {
+    init(profile: Profile, controller: ProfileListViewController, autoEdit: Bool, dragItem: Binding<Profile?>, dragOverId: Binding<UUID?>, isUnavailable: Bool = false) {
         self.profile = profile
         self.controller = controller
         self.autoEdit = autoEdit
+        self.isUnavailable = isUnavailable
         _dragItem = dragItem
         _dragOverId = dragOverId
         _editingName = State(initialValue: profile.name)
@@ -276,31 +266,7 @@ private struct ProfileManagerRow: View {
         let compatibility = isProfileOrientationCompatible(profile)
         HStack(alignment: .center, spacing: 12) {
             // Drag handle (burger icon) with proper macOS hand cursor behavior
-            Image(systemName: "line.3.horizontal")
-                .font(.system(size: 12, weight: .medium))
-                .foregroundColor(.secondary)
-                .frame(width: 16, height: 16)
-                .padding(.leading, 2)
-                .contentShape(Rectangle())
-                .help("🟢Drag to reorder profiles")
-                .onHover { inside in
-                    isHandleHover = inside
-                    updateCursor()
-                }
-                .onDrag {
-                    // Start SwiftUI drag & drop (used by DropDelegate for reordering)
-                    dragItem = profile
-                    isHandleDragging = true
-                    updateCursor()
-                    return NSItemProvider(object: profile.name as NSString)
-                }
-                .onChange(of: dragItem?.id) { _, newValue in
-                    if (newValue != profile.id || newValue == nil) && isHandleDragging {
-                        isHandleDragging = false
-                        updateCursor()
-                    }
-                }
-                .onDisappear { resetCursor() }
+            dragHandleView()
 
             // Dedicated preview column
             MiniProfileTilesView(profileId: profile.id)
@@ -317,15 +283,6 @@ private struct ProfileManagerRow: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
-                    Image(systemName: profile.isActive ? "circle.fill" : "circle")
-                        .foregroundColor(
-                            (compatibility.compatible
-                             ? (profile.isActive ? (isAppActive ? ColorStore.shared.accentColor : Color.secondary) : Theme.textColor(for: colorScheme))
-                             : .secondary)
-                        )
-                        .frame(width: 20)
-                        .onTapGesture { if isSelectable && compatibility.compatible { controller.setActiveProfile(profile) } }
-
                     if isEditing {
                         EditableProfileNameView(text: $editingName) { submitProfileName() }
                             .frame(height: 22)
@@ -333,19 +290,23 @@ private struct ProfileManagerRow: View {
                     } else {
                         Text(profile.name)
                             .font(.system(size: 13, weight: .medium))
-                            .foregroundColor(isSelectable && compatibility.compatible ? .primary : .secondary)
+                            .foregroundColor(isUnavailable ? .secondary : (isSelectable && compatibility.compatible ? .primary : .secondary))
                             .onTapGesture(count: 2) { beginEditing() }
-                            .onTapGesture { if isSelectable && compatibility.compatible { controller.setActiveProfile(profile) } }
+                            .onTapGesture { if isSelectable && compatibility.compatible && !isUnavailable { controller.setActiveProfile(profile) } }
                             .help(compatibility.compatible ? "" : (compatibility.reason ?? "Disabled due to different display alignment"))
                     }
 
                     Spacer(minLength: 8)
 
                     HStack(spacing: 8) {
-                        Button(action: openProfileEditor) { Image(systemName: "slider.horizontal.3") }
-                            .buttonStyle(.plain)
-                            .help("🟢Open Profile Editor")
+                        if !isUnavailable {
+                            Button(action: openProfileEditor) { Image(systemName: "slider.horizontal.3") }
+                                .buttonStyle(.plain)
+                                .help("🟢Open Profile Editor")
+                                .frame(height: 24)
+                        }
                         deleteButton
+                            .frame(height: 24)
                     }
                 }
 
@@ -362,14 +323,14 @@ private struct ProfileManagerRow: View {
                                     .frame(width: 5, height: 5)
                             }
                             .font(.system(size: 10))
-                            .foregroundColor(.secondary)
+                            .foregroundColor(.secondary.opacity(isUnavailable ? 0.9 : 1))
                         }
                     }
                 }
             }
             .frame(maxHeight: .infinity, alignment: .center)
         }
-        .padding(.vertical, 8)
+        .padding(.vertical, 12) // increased general padding between profiles
         .padding(.horizontal, 10)
         .background(
             RoundedRectangle(cornerRadius: 8)
@@ -379,10 +340,10 @@ private struct ProfileManagerRow: View {
                         .stroke(profile.isActive ? (isAppActive ? ColorStore.shared.accentColor : Color.secondary.opacity(0.6)) : Color.gray.opacity(0.2), lineWidth: profile.isActive ? 1.2 : 1)
                 )
         )
-    .opacity(dragItem?.id == profile.id ? 0.35 : ((isSelectable && compatibility.compatible) ? 1 : 0.45))
+    .opacity(dragItem?.id == profile.id ? 0.35 : (isUnavailable ? 1 : ((isSelectable && compatibility.compatible) ? 1 : 0.45)))
         .scaleEffect(dragItem?.id == profile.id ? 0.97 : 1)
         .animation(.spring(response: 0.28, dampingFraction: 0.83), value: dragItem?.id == profile.id)
-    .onTapGesture { if isSelectable && compatibility.compatible { controller.setActiveProfile(profile) } }
+    .onTapGesture { if isSelectable && compatibility.compatible && !isUnavailable { controller.setActiveProfile(profile) } }
         .onAppear {
             addFlagMonitor()
             if autoEdit { isEditing = true }
@@ -399,6 +360,42 @@ private struct ProfileManagerRow: View {
         .onDisappear {
             if dragOverId == profile.id { dragOverId = nil }
             resetCursor()
+        }
+    }
+
+    // Conditionally attach onDrag without complex chained generics to help the compiler
+    @ViewBuilder
+    private func dragHandleView() -> some View {
+        let base = Image(systemName: "line.3.horizontal")
+            .font(.system(size: 12, weight: .medium))
+            .foregroundColor(.secondary)
+            .frame(width: 24, height: 24)
+            .padding(.leading, 2)
+            .contentShape(Rectangle())
+            .help(isUnavailable ? "Reordering disabled for unavailable profile" : "🟢Drag to reorder profiles")
+            .onHover { inside in
+                isHandleHover = inside
+                updateCursor()
+            }
+
+        if isUnavailable {
+            base
+                .onDisappear { resetCursor() }
+        } else {
+            base
+                .onDrag {
+                    dragItem = profile
+                    isHandleDragging = true
+                    updateCursor()
+                    return NSItemProvider(object: profile.name as NSString)
+                }
+                .onChange(of: dragItem?.id) { _, newValue in
+                    if (newValue != profile.id || newValue == nil) && isHandleDragging {
+                        isHandleDragging = false
+                        updateCursor()
+                    }
+                }
+                .onDisappear { resetCursor() }
         }
     }
 
@@ -517,6 +514,59 @@ private struct ProfileManagerRow: View {
         isHandleDragging = false
         NSCursor.arrow.set()
     }
+}
+
+// MARK: - Unavailable Section Header with description and toggle
+private struct UnavailableSectionHeader: View {
+    @Binding var showUnavailable: Bool
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var availableWidth: CGFloat = 0
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            // Title same font size as toggle and primary color
+            Text("Unavailable Profiles")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundColor(Theme.textColor(for: colorScheme))
+
+            ZStack(alignment: .leading) {
+                Color.clear
+                    .frame(height: 0)
+                    .background(
+                        GeometryReader { proxy in
+                            Color.clear.preference(key: AvailableWidthKey.self, value: proxy.size.width)
+                        }
+                    )
+
+                HStack(alignment: .lastTextBaseline) {
+                    Text("Profiles may be unavailable if their saved monitor arrangement doesn't match your current displays (e.g., different vertical alignment top/center/bottom) or if some saved monitors are missing or renamed.")
+                        .font(.system(size: 12))
+                        .foregroundColor(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(width: max(0, availableWidth * 0.8), alignment: .leading)
+
+                    Spacer(minLength: 8)
+
+                    Button(action: { withAnimation(.easeInOut(duration: 0.18)) { showUnavailable.toggle() } }) {
+                        HStack(spacing: 4) {
+                            Image(systemName: showUnavailable ? "chevron.up" : "chevron.down")
+                            Text(showUnavailable ? "Hide" : "Show")
+                        }
+                        .font(.system(size: 12, weight: .medium))
+                    }
+                    .buttonStyle(.plain)
+                    .alignmentGuide(.lastTextBaseline) { d in d[.bottom] }
+                }
+            }
+            .onPreferenceChange(AvailableWidthKey.self) { availableWidth = $0 }
+        }
+        .padding(.horizontal, 4)
+    }
+}
+
+private struct AvailableWidthKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
 
 private struct ProfileDragPlaceholder: View {
