@@ -102,6 +102,24 @@ final class ProfileListViewController: ObservableObject {
         }
     }
 
+    // MARK: - External refresh hook
+    /// Call when the Settings window regains focus to force a UI refresh of
+    /// compatibility-dependent lists and ensure the active profile remains valid.
+    func refreshCompatibilityOnFocus() {
+        // Trigger a profiles publish so SwiftUI recomputes availability groupings
+        // (available vs unavailable) based on current screen orientation/state.
+        store.reloadProfiles()
+
+        // Also refresh connection flags for in-memory copies used by views that rely on isConnected
+        // without persisting any geometry changes.
+        updateMonitorStatus()
+
+        // After the store emits and views refresh, ensure the active profile is still compatible.
+        DispatchQueue.main.async { [weak self] in
+            self?.enforceActiveProfileCompatibility()
+        }
+    }
+
     // MARK: - Profile Management
     func createProfile() {
         guard store.profiles.count < maxProfiles else { return }

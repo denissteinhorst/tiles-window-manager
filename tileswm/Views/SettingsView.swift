@@ -77,6 +77,7 @@ struct SettingsView: View {
         } message: {
             Text(alertMessage)
         }
+        // When the window appears or regains focus, recompute profile compatibility and enforce active profile fallback
         .confirmationDialog(
             "This action will delete all settings, profiles, and debug data.",
             isPresented: $showWipeDatabaseConfirmation,
@@ -88,6 +89,8 @@ struct SettingsView: View {
         .onAppear {
             previousDebugState = globalStore.global.isAdvancedDebugEnabled
             SettingsViewController.currentSelectedTab = selectedTab
+            // Initial refresh to ensure content reflects current monitor orientation
+            profileController.refreshCompatibilityOnFocus()
         }
         .onReceive(NotificationCenter.default.publisher(for: .switchSettingsTab)) { notification in
             guard let raw = notification.userInfo?["tab"] as? String,
@@ -98,6 +101,10 @@ struct SettingsView: View {
         }
         .onChange(of: selectedTab) { _, newValue in
             SettingsViewController.currentSelectedTab = newValue
+            if newValue == .profiles {
+                // Switching into Profiles should also refresh availability
+                profileController.refreshCompatibilityOnFocus()
+            }
         }
         .onChange(of: globalStore.global.isAdvancedDebugEnabled) { _, newValue in
             if !previousDebugState && newValue {
@@ -109,6 +116,20 @@ struct SettingsView: View {
                 showRestartModal = true
             }
             previousDebugState = newValue
+        }
+        // Observe app/window activation to rerun compatibility checks when Settings gains focus again
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            profileController.refreshCompatibilityOnFocus()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { notif in
+            // Ensure this is the settings window before refreshing
+            if let window = notif.object as? NSWindow, window.title == Theme.Window.settings.title {
+                profileController.refreshCompatibilityOnFocus()
+            }
+        }
+        // Respond to screen configuration changes (orientation/resolution/display add/remove)
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in
+            profileController.refreshCompatibilityOnFocus()
         }
     }
 
