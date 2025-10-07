@@ -41,6 +41,14 @@ final class ProfileStore: ObservableObject {
         loadProfilesFromDatabase()
     }
 
+    /// Publish a no-op change to force SwiftUI views that depend on `profiles`
+    /// to recompute derived state (like compatibility) without touching the database.
+    func notifyProfilesInvalidated() {
+        DispatchQueue.main.async {
+            self.profiles = self.profiles
+        }
+    }
+
     @discardableResult
     func createProfile(_ profile: Profile) -> Bool {
         var newProfile = profile

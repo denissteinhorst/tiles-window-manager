@@ -11,6 +11,8 @@ final class ProfileListViewController: ObservableObject {
     private var monitorCheckTimer: Timer?
     private var lastKnownMonitorState: Set<String> = []
     private var cancellables = Set<AnyCancellable>()
+    private var pendingFocusRefresh: DispatchWorkItem?
+    private var lastScreenSignature: String?
 
     @Published private(set) var profiles: [Profile] = []
     @Published private(set) var activeProfileId: UUID?
@@ -106,18 +108,36 @@ final class ProfileListViewController: ObservableObject {
     /// Call when the Settings window regains focus to force a UI refresh of
     /// compatibility-dependent lists and ensure the active profile remains valid.
     func refreshCompatibilityOnFocus() {
-        // Trigger a profiles publish so SwiftUI recomputes availability groupings
-        // (available vs unavailable) based on current screen orientation/state.
-        store.reloadProfiles()
+        // Debounce to avoid thrashing on rapid focus/parameter changes
+        pendingFocusRefresh?.cancel()
+        let workItem = DispatchWorkItem { [weak self] in
+            guard let self else { return }
 
-        // Also refresh connection flags for in-memory copies used by views that rely on isConnected
-        // without persisting any geometry changes.
-        updateMonitorStatus()
+            // Compute a lightweight screen signature (names + frames)
+            let screens = NSScreen.screens
+            let signature = screens
+                .sorted { $0.localizedName < $1.localizedName }
+                .map { s in
+                    let f = s.frame
+                    return "\(s.localizedName):\(Int(f.origin.x)),\(Int(f.origin.y)),\(Int(f.size.width))x\(Int(f.size.height))"
+                }
+                .joined(separator: "|")
 
-        // After the store emits and views refresh, ensure the active profile is still compatible.
-        DispatchQueue.main.async { [weak self] in
-            self?.enforceActiveProfileCompatibility()
+            // Skip if nothing changed since last refresh
+            if self.lastScreenSignature == signature { return }
+            self.lastScreenSignature = signature
+
+            // Cheap publish to force recompute in SwiftUI without DB hit
+            self.store.notifyProfilesInvalidated()
+
+            // Update connection flags used by UI
+            self.updateMonitorStatus()
+
+            // Ensure active profile remains valid
+            self.enforceActiveProfileCompatibility()
         }
+        pendingFocusRefresh = workItem
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08, execute: workItem)
     }
 
     // MARK: - Profile Management

@@ -538,7 +538,7 @@ private struct UnavailableSectionHeader: View {
                     )
 
                 HStack(alignment: .lastTextBaseline) {
-                    Text("Profiles may be unavailable if their saved monitor arrangement doesn't match your current displays (e.g., different vertical alignment top/center/bottom or left/right order), or if some saved monitors are missing or renamed.")
+                    Text("Profiles may be unavailable if their saved monitor arrangement doesn't precisely match your current displays, or if some saved monitors are missing or renamed.")
                         .font(.system(size: 12))
                         .foregroundColor(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
