@@ -19,7 +19,6 @@ class BackupService {
             var monitors: [Monitor]
             var name: String
             var order: Int
-            var accentColorPreference: AccentColorPreference?
             var overlayOpacity: Double?
             var tileOverlayOpacity: Double?
         }
@@ -159,7 +158,6 @@ class BackupService {
                             monitors: bp.monitors,
                             isActive: bp.isActive,
                             order: bp.order,
-                            accentColorPreference: bp.accentColorPreference ?? appSettings.accentColorPreference,
                             overlayOpacity: bp.overlayOpacity ?? appSettings.overlayOpacity,
                             tileOverlayOpacity: bp.tileOverlayOpacity ?? appSettings.tileOverlayOpacity
                         )
@@ -215,7 +213,6 @@ class BackupService {
                 monitors: p.monitors,
                 name: p.name,
                 order: p.order,
-                accentColorPreference: p.accentColorPreference,
                 overlayOpacity: p.overlayOpacity,
                 tileOverlayOpacity: p.tileOverlayOpacity
             )

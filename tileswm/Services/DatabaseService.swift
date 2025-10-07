@@ -23,7 +23,7 @@ enum DatabaseServiceError: Error {
 final class DatabaseService {
     static let shared = DatabaseService()
 
-    private enum SchemaVersion: Int64 { case v1 = 1, v2 = 2, v3 = 3, v4 = 4 }
+    private enum SchemaVersion: Int64 { case v1 = 1, v2 = 2, v3 = 3, v4 = 4, v5 = 5 }
 
     private let fileManager = FileManager.default
     private let writerQueue = DispatchQueue(label: "dev.steinhorst.tileswm.db.writer", qos: .userInitiated)
@@ -62,7 +62,6 @@ final class DatabaseService {
     private let profileName = Expression<String>("name")
     private let profileOrder = Expression<Int>("display_order")
     private let profileIsActive = Expression<Bool>("is_active")
-    private let profileAccent = Expression<String>("accent_color_preference")
     private let profileOverlay = Expression<Double>("overlay_opacity")
     private let profileTileOverlay = Expression<Double>("tile_overlay_opacity")
 
@@ -210,14 +209,12 @@ final class DatabaseService {
                 var profilesById: [UUID: Profile] = [:]
                 for row in try db.prepare(profilesTable.order(profileOrder.asc)) {
                     guard let uuid = UUID(uuidString: row[profileId]) else { continue }
-                    let accent = AccentColorPreference(rawValue: row[profileAccent]) ?? DefaultConfiguration.accentColorPreference
                     let profile = Profile(
                         id: uuid,
                         name: row[profileName],
                         monitors: [],
                         isActive: row[profileIsActive],
                         order: row[profileOrder],
-                        accentColorPreference: accent,
                         overlayOpacity: row[profileOverlay],
                         tileOverlayOpacity: row[profileTileOverlay]
                     )
@@ -291,7 +288,6 @@ final class DatabaseService {
                         profileName <- profile.name,
                         profileOrder <- profile.order,
                         profileIsActive <- profile.isActive,
-                        profileAccent <- profile.accentColorPreference.rawValue,
                         profileOverlay <- profile.overlayOpacity,
                         profileTileOverlay <- profile.tileOverlayOpacity
                     ))
@@ -312,7 +308,6 @@ final class DatabaseService {
                         profileName <- profile.name,
                         profileOrder <- profile.order,
                         profileIsActive <- profile.isActive,
-                        profileAccent <- profile.accentColorPreference.rawValue,
                         profileOverlay <- profile.overlayOpacity,
                         profileTileOverlay <- profile.tileOverlayOpacity
                     )) > 0 else {
@@ -358,21 +353,7 @@ final class DatabaseService {
         NotificationCenter.default.post(name: .databaseProfilesDidChange, object: nil)
     }
 
-    func updateAllProfileAccents(to preference: AccentColorPreference) throws {
-        try writerQueue.sync {
-            try pool.withWriter { db in
-                try db.transaction {
-                    try db.run(profilesTable.update(profileAccent <- preference.rawValue))
-                }
-            }
-        }
-        recordDebugEvent(
-            source: "DatabaseService",
-            message: "Updated all profile accent preferences to \(preference.rawValue)",
-            group: "Profiles"
-        )
-        NotificationCenter.default.post(name: .databaseProfilesDidChange, object: nil)
-    }
+    // Removed: per-profile accent preference is global-only from schema v5.
 
     func setActiveProfile(_ id: UUID?) throws {
         try writerQueue.sync {
@@ -506,7 +487,6 @@ final class DatabaseService {
                             profileName <- profile.name,
                             profileOrder <- profile.order,
                             profileIsActive <- profile.isActive,
-                            profileAccent <- profile.accentColorPreference.rawValue,
                             profileOverlay <- profile.overlayOpacity,
                             profileTileOverlay <- profile.tileOverlayOpacity
                         ))
@@ -576,6 +556,12 @@ final class DatabaseService {
                     currentVersion = SchemaVersion.v4.rawValue
                     try db.run("PRAGMA user_version = \(SchemaVersion.v4.rawValue)")
                 }
+                // v5: Remove per-profile accent_color_preference; it is a global-only setting now.
+                if currentVersion < SchemaVersion.v5.rawValue {
+                    try migrateSchemaToV5_RemoveProfileAccent(using: db)
+                    currentVersion = SchemaVersion.v5.rawValue
+                    try db.run("PRAGMA user_version = \(SchemaVersion.v5.rawValue)")
+                }
             }
         }
     }
@@ -604,7 +590,6 @@ final class DatabaseService {
             table.column(profileName)
             table.column(profileOrder)
             table.column(profileIsActive)
-            table.column(profileAccent)
             table.column(profileOverlay)
             table.column(profileTileOverlay)
         })
@@ -729,6 +714,53 @@ final class DatabaseService {
 
     try db.run("DROP TABLE settings")
     try db.run("ALTER TABLE settings_temp_v3 RENAME TO settings")
+    }
+
+    // v5 migration: rebuild profiles table without accent_color_preference column
+    private func migrateSchemaToV5_RemoveProfileAccent(using db: Connection) throws {
+        var hasProfileAccent = false
+        for row in try db.prepare("PRAGMA table_info(profiles)") {
+            if let name = row[1] as? String, name == "accent_color_preference" {
+                hasProfileAccent = true
+                break
+            }
+        }
+        guard hasProfileAccent else { return }
+
+        let tempProfiles = Table("profiles_temp_v5")
+        try db.run(tempProfiles.create { table in
+            table.column(profileId, primaryKey: true)
+            table.column(profileName)
+            table.column(profileOrder)
+            table.column(profileIsActive)
+            table.column(profileOverlay)
+            table.column(profileTileOverlay)
+        })
+
+        try db.run(
+            """
+            INSERT INTO profiles_temp_v5 (
+                id,
+                name,
+                display_order,
+                is_active,
+                overlay_opacity,
+                tile_overlay_opacity
+            )
+            SELECT
+                id,
+                name,
+                display_order,
+                is_active,
+                overlay_opacity,
+                tile_overlay_opacity
+            FROM profiles
+            """
+        )
+
+        try db.run("DROP TABLE profiles")
+        try db.run("ALTER TABLE profiles_temp_v5 RENAME TO profiles")
+        try db.run(profilesTable.createIndex(profileIsActive, ifNotExists: true))
     }
 
     /// Remove all existing profiles as they may contain global coordinates. This is a one-time cleanup.

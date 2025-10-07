@@ -283,15 +283,11 @@ final class GlobalStore: ObservableObject {
 	}
 
 	private func updateSettings(andPersist updated: AppSettings) {
-		let previousAccent = settings.accentColorPreference
 		guard updated != settings else { return }
 		settings = updated
 		applySettingsToGlobal(updated)
 		debugStore.isDebugEnabled = updated.isAdvancedDebugEnabled
 		colorStore.updateAccentColor(for: updated.accentColorPreference)
-		if previousAccent != updated.accentColorPreference {
-			ProfileStore.shared.applyAccentPreferenceToAllProfiles(updated.accentColorPreference)
-		}
 
 		do {
 			try database.persist(settings: updated)

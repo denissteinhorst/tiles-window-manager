@@ -209,7 +209,6 @@ struct SettingsView: View {
             var updated = profile
             updated.overlayOpacity = DefaultConfiguration.overlayOpacity
             updated.tileOverlayOpacity = DefaultConfiguration.tileOverlayOpacity
-            updated.accentColorPreference = DefaultConfiguration.accentColorPreference
             profileStore.updateProfile(updated)
         }
 

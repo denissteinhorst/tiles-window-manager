@@ -4,7 +4,7 @@ import AppKit
 class ColorStore: ObservableObject {
     static let shared = ColorStore()
 
-    // Published accent color derived from active profile preference
+    // Published accent color derived from global settings
     @Published var accentColor: Color = Color.accentColor
     // NSColor counterpart for AppKit drawing contexts (sliders, custom cells)
     @Published var accentNSColor: NSColor = NSColor.controlAccentColor
@@ -45,8 +45,8 @@ class ColorStore: ObservableObject {
             // Refresh dynamic system references
             let sys = NSColor.controlAccentColor
             self.systemColor = Color(sys)
-            // Only update published accent if current profile preference is .system
-            if ProfileStore.shared.activeProfile?.accentColorPreference == .system {
+            // Only update published accent if global preference is .system
+            if GlobalStore.shared.settings.accentColorPreference == .system {
                 self.accentNSColor = sys
                 self.accentColor = Color(sys)
             }
@@ -92,7 +92,8 @@ class ColorStore: ObservableObject {
     }
 
     func applyActiveProfile(_ profile: Profile?) {
-        updateAccentColor(for: profile?.accentColorPreference ?? .system)
+        // Kept for call sites; now uses global setting only
+        updateAccentColor(for: GlobalStore.shared.settings.accentColorPreference)
     }
 }
 

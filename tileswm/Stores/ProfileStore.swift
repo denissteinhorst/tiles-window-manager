@@ -53,7 +53,6 @@ final class ProfileStore: ObservableObject {
     func createProfile(_ profile: Profile) -> Bool {
         var newProfile = profile
         newProfile.order = (profiles.map { $0.order }.max() ?? -1) + 1
-        newProfile.accentColorPreference = globalStore.settings.accentColorPreference
         newProfile.overlayOpacity = globalStore.settings.overlayOpacity
         newProfile.tileOverlayOpacity = globalStore.settings.tileOverlayOpacity
 
@@ -124,36 +123,7 @@ final class ProfileStore: ObservableObject {
         }
     }
 
-    func applyAccentPreferenceToAllProfiles(_ preference: AccentColorPreference) {
-        workerQueue.async { [weak self] in
-            guard let self else { return }
-            do {
-                try self.database.updateAllProfileAccents(to: preference)
-                DispatchQueue.main.async {
-                    self.profiles = self.profiles.map { profile in
-                        var mutable = profile
-                        mutable.accentColorPreference = preference
-                        return mutable
-                    }
-                    if var active = self.activeProfile {
-                        active.accentColorPreference = preference
-                        self.activeProfile = active
-                    }
-                    if var current = self.currentProfile {
-                        current.accentColorPreference = preference
-                        self.currentProfile = current
-                    }
-                }
-            } catch {
-                DispatchQueue.main.async { self.showError = true }
-                self.debugStore.addMessage(
-                    source: "ProfileStore",
-                    message: "Failed to propagate accent preference: \(error.localizedDescription)",
-                    group: "Error"
-                )
-            }
-        }
-    }
+    // Removed: accent color preference is global-only from schema v5; profiles no longer carry this field.
 
     func moveProfile(fromOffsets: IndexSet, toOffset: Int) {
         var ordered = profiles.sorted { $0.order < $1.order }
