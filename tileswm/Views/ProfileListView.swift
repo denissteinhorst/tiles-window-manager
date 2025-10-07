@@ -11,9 +11,12 @@ struct ProfileListView: View {
     @State private var pendingReorderWorkItem: DispatchWorkItem?
     @State private var pendingReorderSlotIndex: Int?
     private let reorderDebounceInterval: TimeInterval = 0.12
+    @State private var showUnavailable: Bool = false
 
     var body: some View {
-        let orderedProfiles = profileStore.profiles.sorted { $0.order < $1.order }
+    let orderedProfiles = profileStore.profiles.sorted { $0.order < $1.order }
+    let availableIndices: [Int] = orderedProfiles.enumerated().compactMap { (idx, p) in isProfileOrientationCompatible(p).compatible ? idx : nil }
+    let unavailableIndices: [Int] = orderedProfiles.enumerated().compactMap { (idx, p) in !isProfileOrientationCompatible(p).compatible ? idx : nil }
 
         return ScrollViewReader { proxy in
             ScrollView {
@@ -21,10 +24,15 @@ struct ProfileListView: View {
                     if profileStore.profiles.isEmpty {
                         EmptyStateView()
                     } else {
-                        ForEach(orderedProfiles.indices, id: \.self) { index in
-                            let profile = orderedProfiles[index]
+                        // Header: Profiles + Add button
+                        headerRow(title: "Profiles", trailing: AnyView(addProfileButton))
 
-                            dropSlotView(for: index, orderedProfiles: orderedProfiles, proxy: proxy)
+                        // Available profiles list (with drag/drop slots mapped to global indices)
+                        ForEach(availableIndices.indices, id: \.self) { i in
+                            let globalIndex = availableIndices[i]
+                            let profile = orderedProfiles[globalIndex]
+
+                            dropSlotView(for: globalIndex, orderedProfiles: orderedProfiles, proxy: proxy)
 
                             ProfileRowView(
                                 profile: profile,
@@ -40,15 +48,46 @@ struct ProfileListView: View {
                             .scaleEffect(dragItem?.id == profile.id && isDragging ? 0.985 : 1)
                             .animation(.spring(response: 0.28, dampingFraction: 0.85), value: dragItem?.id == profile.id && isDragging)
 
-                            if index < orderedProfiles.count - 1 {
+                            // Divider only within available-visible rows
+                            if i < availableIndices.count - 1 {
                                 Divider()
                                     .padding(.top, -4)
                                     .padding(.bottom, 4)
                             }
                         }
+                        // Final drop slot after last available item (maps to its next global index)
+                        if let lastGlobal = availableIndices.last {
+                            dropSlotView(for: lastGlobal + 1, orderedProfiles: orderedProfiles, proxy: proxy)
+                        }
 
-                        if !orderedProfiles.isEmpty {
-                            dropSlotView(for: orderedProfiles.count, orderedProfiles: orderedProfiles, proxy: proxy)
+                        // Header: Unavailable Profiles + Show/Hide toggle
+                        if !unavailableIndices.isEmpty {
+                            headerRow(title: "Unavailable Profiles", trailing: AnyView(toggleUnavailableButton))
+                            if showUnavailable {
+                                ForEach(unavailableIndices.indices, id: \.self) { i in
+                                    let globalIndex = unavailableIndices[i]
+                                    let profile = orderedProfiles[globalIndex]
+
+                                    // Read-only rows (no drop slots)
+                                    ProfileRowView(
+                                        profile: profile,
+                                        onEdit: { _ in },
+                                        onDelete: profileController.deleteProfile,
+                                        controller: profileController,
+                                        autoEdit: false,
+                                        dragItem: $dragItem,
+                                        isDragging: $isDragging
+                                    )
+                                    .id(profile.id)
+                                    .opacity(0.55)
+
+                                    if i < unavailableIndices.count - 1 {
+                                        Divider()
+                                            .padding(.top, -4)
+                                            .padding(.bottom, 4)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -71,6 +110,42 @@ struct ProfileListView: View {
                 dragOverSlotIndex = nil
             }
         }
+    }
+
+    // MARK: - Section headers & controls
+    @ViewBuilder
+    private func headerRow(title: String, trailing: AnyView) -> some View {
+        HStack {
+            Text(title)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundColor(.secondary)
+            Spacer()
+            trailing
+        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 6)
+    }
+
+    private var addProfileButton: some View {
+        Button(action: { profileController.createProfile() }) {
+            HStack(spacing: 4) {
+                Image(systemName: "plus.circle")
+                Text("Add Profile")
+            }
+            .font(.system(size: 11, weight: .medium))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var toggleUnavailableButton: some View {
+        Button(action: { withAnimation(.easeInOut(duration: 0.18)) { showUnavailable.toggle() } }) {
+            HStack(spacing: 4) {
+                Image(systemName: showUnavailable ? "chevron.up" : "chevron.down")
+                Text(showUnavailable ? "Hide" : "Show")
+            }
+            .font(.system(size: 11, weight: .medium))
+        }
+        .buttonStyle(.plain)
     }
 
     @ViewBuilder
