@@ -529,6 +529,7 @@ class TileUtils {
         // Prefer NSScreen by localizedName to obtain AppKit global frame (bottom-left origin)
         if let screen = NSScreen.screens.first(where: { $0.localizedName == monitor.device }) {
             let frame = screen.frame // bottom-left origin in points
+            let menuBarHeight = getMacOsTaskbarHeight(forMonitor: screen.localizedName)
             let localWidth = CGFloat(tile.endX - tile.startX)
             let localHeight = CGFloat(tile.endY - tile.startY)
             let localX = CGFloat(tile.startX)
@@ -536,7 +537,8 @@ class TileUtils {
             // Convert tile's top-left local Y to bottom-left local Y using monitor's local height
             let localYBottom = frame.height - (localYTop + localHeight)
             let x = frame.origin.x + localX - padding
-            let y = frame.origin.y + localYBottom - padding
+            // Align with editor/overlay view which excludes the menu bar area by shifting down by menuBarHeight
+            let y = frame.origin.y + localYBottom - padding - max(0, menuBarHeight)
             return NSRect(x: x,
                           y: y,
                           width: localWidth + (padding * 2),

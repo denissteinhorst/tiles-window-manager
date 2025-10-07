@@ -314,10 +314,18 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
             override var canBecomeMain: Bool { return true }
         }
 
+        // Use the same visible area as the editor: exclude the menu bar height for this screen
         let screenFrame = screen.frame
+        let menuBarHeight = getMacOsTaskbarHeight(forMonitor: screen.localizedName)
+        let adjustedFrame = NSRect(
+            x: screenFrame.origin.x,
+            y: screenFrame.origin.y,
+            width: screenFrame.size.width,
+            height: screenFrame.size.height - max(0, menuBarHeight)
+        )
 
         let panel = KeyablePanel(
-            contentRect: screenFrame,  // Use full screen frame
+            contentRect: adjustedFrame,
             styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView],
             backing: .buffered,
             defer: true
@@ -334,8 +342,8 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
         panel.isMovable = false
         panel.hidesOnDeactivate = false
 
-        // Explicitly set the frame to the screen's full frame
-        panel.setFrame(screenFrame, display: true)
+        // Explicitly set the frame to the adjusted frame (excluding menu bar)
+        panel.setFrame(adjustedFrame, display: true)
 
         return panel
     }
@@ -394,8 +402,16 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
         let windowController = NSWindowController(window: window)
         self.windowControllers.append(windowController)
 
-        // For overlay, use full frame of the target screen under the cursor at creation time
-        window.setFrame(screen.frame, display: true)
+        // For overlay, match editor's visible area by excluding the menu bar on this screen
+        let screenFrame = screen.frame
+        let menuBarHeight = getMacOsTaskbarHeight(forMonitor: screen.localizedName)
+        let adjusted = NSRect(
+            x: screenFrame.origin.x,
+            y: screenFrame.origin.y,
+            width: screenFrame.size.width,
+            height: screenFrame.size.height - max(0, menuBarHeight)
+        )
+        window.setFrame(adjusted, display: true)
 
         windowController.showWindow(nil)
         window.orderFrontRegardless()
