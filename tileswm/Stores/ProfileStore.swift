@@ -64,11 +64,12 @@ final class ProfileStore: ObservableObject {
     }
 
     func updateProfile(_ profile: Profile) {
+        // Preserve saved monitor geometry (width/height/frame) and only persist exactly what caller provides.
+        // This prevents mini previews from shifting to match the current physical screen orientation automatically.
         workerQueue.async { [weak self] in
             guard let self else { return }
-            let adjusted = self.updateMonitorFrames(profile)
             do {
-                try self.database.updateProfile(adjusted)
+                try self.database.updateProfile(profile)
             } catch {
                 DispatchQueue.main.async { self.showError = true }
                 self.debugStore.addMessage(
@@ -207,17 +208,9 @@ final class ProfileStore: ObservableObject {
         }
     }
 
-    private func updateMonitorFrames(_ profile: Profile) -> Profile {
-        var updatedProfile = profile
-        let screens = NSScreen.screens
-        for (index, monitor) in updatedProfile.monitors.enumerated() {
-            if let matchingScreen = screens.first(where: { $0.localizedName == monitor.device }) {
-                updatedProfile.monitors[index].frameX = matchingScreen.frame.minX
-                updatedProfile.monitors[index].frameY = matchingScreen.frame.minY
-            }
-        }
-        return updatedProfile
-    }
+    // Preserve stored frames as-is to reflect the profile's saved geometry.
+    // Connection status is handled elsewhere (setMonitorConnectionState).
+    private func updateMonitorFrames(_ profile: Profile) -> Profile { profile }
 
     @objc private func handleDatabaseProfilesChange() {
         loadProfilesFromDatabase()

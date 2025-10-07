@@ -257,8 +257,9 @@ struct ProfileRowView: View {
                 // Drag handle with explicit gesture handling - ONLY this should allow dragging
                 DragHandle(profile: profile, dragItem: $dragItem, isDragging: $isDragging)
 
+                let compatibility = isProfileOrientationCompatible(profile)
                 Image(systemName: profile.isActive ? "circle.fill" : "circle")
-                    .foregroundColor(Theme.textColor(for: colorScheme))
+                    .foregroundColor(compatibility.compatible ? Theme.textColor(for: colorScheme) : .secondary)
                     .frame(width: 18, height: 18)
 
                 if isEditing {
@@ -266,12 +267,26 @@ struct ProfileRowView: View {
                         submitProfileName()
                     }
                 } else {
+                    // Show disabled state if orientation mismatches current displays
                     Text(profile.name)
                         .font(.system(size: 13, weight: .medium))
                         .frame(maxHeight: 24, alignment: .center)
                         .onTapGesture(count: 2) {
                             editingName = profile.name
                             isEditing = true
+                        }
+                        .foregroundColor(compatibility.compatible ? Theme.textColor(for: colorScheme) : .secondary)
+                        .help(compatibility.compatible ? "" : (compatibility.reason ?? "Disabled due to different display alignment"))
+                        .overlay(alignment: .trailing) {
+                            if !compatibility.compatible {
+                                HStack(spacing: 4) {
+                                    Image(systemName: "exclamationmark.triangle.fill")
+                                        .foregroundColor(.secondary)
+                                    Text("Not available")
+                                        .font(.system(size: 10, weight: .regular))
+                                        .foregroundColor(.secondary)
+                                }
+                            }
                         }
                 }
 
@@ -311,13 +326,15 @@ struct ProfileRowView: View {
         .padding(.bottom, 12)
         .contentShape(Rectangle())
         .onTapGesture {
-            if isSelectable && !isDragging {
+            // Block selection if orientation is incompatible
+            let compatibility = isProfileOrientationCompatible(profile)
+            if isSelectable && compatibility.compatible && !isDragging {
                 controller.setActiveProfile(profile)
             }
         }
-        // Dim view if not selectable.
-        .opacity(isSelectable ? 1 : 0.50)
-        .onHoverShowPointer()
+    // Dim view if not selectable or incompatible.
+    .opacity(isSelectable && isProfileOrientationCompatible(profile).compatible ? 1 : 0.45)
+    .onHover { _ in }
         .onAppear {
             if autoEdit {
                 isEditing = true

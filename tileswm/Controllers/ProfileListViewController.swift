@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 import IOKit.graphics
 import Foundation
 import Combine
@@ -33,6 +34,8 @@ final class ProfileListViewController: ObservableObject {
                 } else if let first = self.profiles.first(where: { $0.isActive }) {
                     self.activeProfileId = first.id
                 }
+                // Ensure active profile remains orientation-compatible
+                self.enforceActiveProfileCompatibility()
                 self.objectWillChange.send()
             }
             .store(in: &cancellables)
@@ -53,15 +56,18 @@ final class ProfileListViewController: ObservableObject {
            let uuid = UUID(uuidString: savedProfileId),
            let savedProfile = profiles.first(where: { $0.id == uuid }) {
             setActiveProfile(savedProfile)
+            enforceActiveProfileCompatibility()
         } else if let legacyValue = UserDefaults.standard.string(forKey: "activeProfileName") { // legacy (stored ID under wrong key previously)
             // Try interpreting legacy value first as UUID, else as a real name
             if let uuid = UUID(uuidString: legacyValue), let legacyProfile = profiles.first(where: { $0.id == uuid }) {
                 // Migrate to new key
                 UserDefaults.standard.set(uuid.uuidString, forKey: "activeProfileId")
                 setActiveProfile(legacyProfile)
+                enforceActiveProfileCompatibility()
             } else if let byName = profiles.first(where: { $0.name == legacyValue }) {
                 UserDefaults.standard.set(byName.id.uuidString, forKey: "activeProfileId")
                 setActiveProfile(byName)
+                enforceActiveProfileCompatibility()
             } else {
                 ensureActiveProfile()
             }
@@ -71,9 +77,28 @@ final class ProfileListViewController: ObservableObject {
     }
 
     private func ensureActiveProfile() {
-        // If no profile is active and we have profiles, activate the first one
-        if (!profiles.contains(where: { $0.isActive }) && !profiles.isEmpty) {
-            setActiveProfile(profiles[0])
+        // If no profile is active and we have profiles, activate the first compatible one by order
+        guard !profiles.isEmpty else { return }
+        if !profiles.contains(where: { $0.isActive }) {
+            if let firstCompatible = profiles.sorted(by: { $0.order < $1.order }).first(where: { isProfileOrientationCompatible($0).compatible }) {
+                setActiveProfile(firstCompatible)
+            }
+        }
+    }
+
+    private func enforceActiveProfileCompatibility() {
+        guard !profiles.isEmpty else { return }
+        if let active = store.getActiveProfile() {
+            let compat = isProfileOrientationCompatible(active)
+            if !compat.compatible {
+                if let replacement = profiles.sorted(by: { $0.order < $1.order }).first(where: { isProfileOrientationCompatible($0).compatible }) {
+                    setActiveProfile(replacement)
+                } else {
+                    setActiveProfile(nil)
+                }
+            }
+        } else if let firstCompatible = profiles.sorted(by: { $0.order < $1.order }).first(where: { isProfileOrientationCompatible($0).compatible }) {
+            setActiveProfile(firstCompatible)
         }
     }
 
@@ -123,6 +148,12 @@ final class ProfileListViewController: ObservableObject {
             guard let self else { return }
             self.activeProfileId = profile?.id
             if let profile {
+                // Prevent activating incompatible profiles
+                let compat = isProfileOrientationCompatible(profile)
+                guard compat.compatible else {
+                    NSSound.beep()
+                    return
+                }
                 self.store.setActiveProfile(profile)
                 UserDefaults.standard.set(profile.id.uuidString, forKey: "activeProfileId")
                 ColorStore.shared.applyActiveProfile(profile)
@@ -151,17 +182,18 @@ final class ProfileListViewController: ObservableObject {
 
     // MARK: - Monitor Management
     func updateMonitorStatus() {
-        // Always update monitor connection states even when tray menu is opened.
-        profiles.forEach { profile in
-            var updatedProfile = profile
-            updatedProfile.monitors = setMonitorConnectionState(profile.monitors)
-            store.updateProfile(updatedProfile)
+        // Update connection state in-memory only; do not persist geometry updates here.
+        let refreshed = profiles.map { profile -> Profile in
+            var p = profile
+            p.monitors = setMonitorConnectionState(p.monitors)
+            return p
         }
+        self.profiles = refreshed
     }
 
     func startMonitorChecking() {
         monitorCheckTimer?.invalidate()
-        monitorCheckTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
+        monitorCheckTimer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { [weak self] _ in
             self?.updateMonitorStatus()
         }
     }

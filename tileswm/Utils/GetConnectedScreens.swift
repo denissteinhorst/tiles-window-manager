@@ -6,7 +6,9 @@ func getConnectedScreens() -> [Monitor] {
         return Monitor(
             device: screen.localizedName,
             totalWidth: frame.width,
-            totalHeight: frame.height
+            totalHeight: frame.height,
+            frameX: frame.minX,
+            frameY: frame.minY
         )
     }
 }

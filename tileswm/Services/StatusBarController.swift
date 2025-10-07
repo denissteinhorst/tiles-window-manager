@@ -99,7 +99,13 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             item.action = #selector(selectProfile(_:))
             item.target = self
             item.representedObject = profile.id
-            item.toolTip = profile.monitors.isEmpty ? "No monitors configured" : nil
+            let compat = isProfileOrientationCompatible(profile)
+            item.isEnabled = compat.compatible
+            if !compat.compatible {
+                item.toolTip = compat.reason
+            } else if profile.monitors.isEmpty {
+                item.toolTip = "No monitors configured"
+            }
 
             // Build attributed title with a right-aligned "Active" label when selected
             let paragraph = NSMutableParagraphStyle()
@@ -118,6 +124,12 @@ final class StatusBarController: NSObject, NSMenuDelegate {
                     .paragraphStyle: paragraph
                 ])
                 title.append(spacer)
+            }
+            if !compat.compatible {
+                // Dim text for disabled state
+                title.addAttributes([
+                    .foregroundColor: NSColor.disabledControlTextColor
+                ], range: NSRange(location: 0, length: title.length))
             }
             item.attributedTitle = title
             // Ensure state = off so no checkmark column is reserved
@@ -187,7 +199,8 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     func menuWillOpen(_ menu: NSMenu) {
         // Ensure menu is always up-to-date just before opening
         rebuildMenu()
-        profileController.updateMonitorStatus()
+    // Only refresh connection status if needed; avoid mutating saved geometry on open
+    // profileController.updateMonitorStatus()
     }
     func menuDidClose(_ menu: NSMenu) {
         profileController.finalizeEdits()
