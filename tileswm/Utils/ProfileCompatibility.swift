@@ -44,6 +44,28 @@ private func profileFrameInfo(_ profile: Profile) -> [String: CGRect] {
     return map
 }
 
+/// Compare relative left-to-right ordering of monitors by their horizontal centers.
+/// Returns true if, for all clearly separable pairs, the ordering sign matches between saved and current.
+private func horizontalOrderingMatches(saved: [String: CGRect], current: [String: CGRect], names: Set<String>, eps: CGFloat = 3.0) -> Bool {
+    let list = Array(names)
+    guard list.count >= 2 else { return true }
+    for i in 0..<(list.count - 1) {
+        for j in (i + 1)..<list.count {
+            let a = list[i], b = list[j]
+            guard let sA = saved[a], let sB = saved[b], let cA = current[a], let cB = current[b] else { continue }
+            let sdx = sA.midX - sB.midX
+            let cdx = cA.midX - cB.midX
+            // Only compare if both have a clear horizontal separation beyond epsilon to avoid ties
+            if abs(sdx) > eps && abs(cdx) > eps {
+                let sLeftToRight = sdx < 0
+                let cLeftToRight = cdx < 0
+                if sLeftToRight != cLeftToRight { return false }
+            }
+        }
+    }
+    return true
+}
+
 /// Determine if a profile's saved multi-monitor vertical alignment (top/bottom/center) matches the current setup.
 /// Only monitors present now (matching by localizedName) are considered. Single-monitor profiles are always compatible.
 /// Returns false when anchors differ to prevent accidental activation of mismatched arrangements.
@@ -55,6 +77,11 @@ func isProfileOrientationCompatible(_ profile: Profile) -> (compatible: Bool, re
     if commonNames.count <= 1 { return (true, nil) }
     let savedFrames = commonNames.compactMap { name in savedByName[name].map { MonitorFrameInfo(name: name, frame: $0) } }
     let currentFrames = commonNames.compactMap { name in currentByName[name].map { MonitorFrameInfo(name: name, frame: $0) } }
+
+    // First ensure left/right order consistency. If monitors have been swapped horizontally, mark as incompatible.
+    if !horizontalOrderingMatches(saved: savedByName, current: currentByName, names: commonNames) {
+        return (false, "Disabled due to different display order")
+    }
 
     // Compute vertical anchors in AppKit coordinates (bottom-left origin)
     let savedAnchor = verticalAnchor(for: savedFrames)
