@@ -7,7 +7,7 @@ import Combine
 final class ProfileListViewController: ObservableObject {
     static let shared = ProfileListViewController()
     private let store = ProfileStore.shared
-    private let maxProfiles = 8  // maximum number of profiles user can create
+    private let maxProfiles = 99  // maximum number of profiles user can create
     private var monitorCheckTimer: Timer?
     private var lastKnownMonitorState: Set<String> = []
     private var cancellables = Set<AnyCancellable>()
