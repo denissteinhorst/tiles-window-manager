@@ -558,6 +558,8 @@ class TileUtils {
             globalRect = runtimeMonitor.localToGlobal(rectLocal)
         }
         var pos = globalRect.origin
+        // Apply menu bar height offset so AX window Y aligns with tile editor/overlay coordinates
+        pos.y += getMacOsTaskbarHeight(forMonitor: monitorName)
         var sizeCg = globalRect.size
         let axPos = AXValueCreate(.cgPoint, &pos)!
         let axSize = AXValueCreate(.cgSize, &sizeCg)!

@@ -980,11 +980,15 @@ class WindowManager {
            let runtimeMonitor = MonitorManager.shared.monitor(withID: monitorID) {
             let global = runtimeMonitor.localToGlobal(CGRect(x: x, y: y, width: width, height: height))
             x = global.minX; y = global.minY; width = global.width; height = global.height
+            // Adjust Y by menu bar height to account for editor-local coordinates excluding the menu bar region
+            let menuBarHeight = getMacOsTaskbarHeight(forMonitor: currentMonitor.device)
+            y += menuBarHeight
         } else if let activeProfile = activeProfile,
                   let currentMonitor = activeProfile.monitors.first(where: { $0.device == state.currentMonitorName }) {
             // Fallback using stored frame offsets (top-left spaces)
             x = currentMonitor.frameX + x
-            y = currentMonitor.frameY + y
+            // Include menu bar height to align with visible area used by tiles
+            y = currentMonitor.frameY + y + getMacOsTaskbarHeight(forMonitor: currentMonitor.device)
         }
 
         debugStore.addMessage(
