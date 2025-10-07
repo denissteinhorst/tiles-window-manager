@@ -111,6 +111,10 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             let paragraph = NSMutableParagraphStyle()
             paragraph.tabStops = [NSTextTab(textAlignment: .right, location: 260)]
             paragraph.defaultTabInterval = 260
+            // Create a variant for enabled items that nudges text 1pt to the right
+            let enabledParagraph = paragraph.mutableCopy() as! NSMutableParagraphStyle
+            enabledParagraph.firstLineHeadIndent = 1
+            enabledParagraph.headIndent = 1
 
             let title = NSMutableAttributedString(string: profile.name, attributes: [
                 .font: NSFont.systemFont(ofSize: 13),
@@ -130,7 +134,10 @@ final class StatusBarController: NSObject, NSMenuDelegate {
                 item.action = #selector(selectProfile(_:))
                 item.target = self
                 item.isEnabled = true
-                item.attributedTitle = title
+                // Apply the 1pt indent to nudge enabled items slightly to the right
+                let adjusted = NSMutableAttributedString(attributedString: title)
+                adjusted.addAttributes([.paragraphStyle: enabledParagraph], range: NSRange(location: 0, length: adjusted.length))
+                item.attributedTitle = adjusted
             } else {
                 // Dim the text and use a custom view so the menu does not highlight on hover.
                 title.addAttributes([
@@ -246,7 +253,7 @@ private extension StatusBarController {
 private final class DisabledMenuItemView: NSView {
     private let label = NSTextField(labelWithString: "")
     // Left padding tuned to align disabled (view-based) items with standard menu items.
-    private let padding = NSEdgeInsets(top: 4, left: 14, bottom: 4, right: 8)
+    private let padding = NSEdgeInsets(top: 4, left: 13, bottom: 4, right: 8)
 
     init(attributedText: NSAttributedString, toolTip: String?) {
         // Provide an initial non-zero size so NSMenu can derive a row height even if it ignores intrinsic size.
