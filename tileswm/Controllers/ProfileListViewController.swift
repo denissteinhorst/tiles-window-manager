@@ -30,6 +30,17 @@ final class ProfileListViewController: ObservableObject {
             activeProfileId = nil
         }
 
+        // React to system display changes globally (plug/unplug, resolution/orientation changes)
+        // so we can re-evaluate profile compatibility and auto-pick the best matching profile
+        // even when the Settings window isn't open.
+        NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                // Use the same debounced logic used by Settings focus refresh.
+                self?.refreshCompatibilityOnFocus()
+            }
+            .store(in: &cancellables)
+
         // Observe store changes
         store.$profiles
             .receive(on: DispatchQueue.main)
@@ -95,18 +106,37 @@ final class ProfileListViewController: ObservableObject {
 
     private func enforceActiveProfileCompatibility() {
         guard !profiles.isEmpty else { return }
-        if let active = store.getActiveProfile() {
+
+        // Determine the best compatible profile according to priority:
+        // 1) Highest monitor count
+        // 2) Then lowest order (first in list)
+        func bestCompatibleProfile() -> Profile? {
+            profiles
+                .filter { isProfileOrientationCompatible($0).compatible }
+                .sorted { lhs, rhs in
+                    if lhs.monitors.count != rhs.monitors.count {
+                        return lhs.monitors.count > rhs.monitors.count
+                    }
+                    return lhs.order < rhs.order
+                }
+                .first
+        }
+
+        let active = store.getActiveProfile()
+        let best = bestCompatibleProfile()
+
+        if let active = active {
             let compat = isProfileOrientationCompatible(active)
             if !compat.compatible {
-                if let replacement = profiles.sorted(by: { $0.order < $1.order }).first(where: { isProfileOrientationCompatible($0).compatible }) {
-                    setActiveProfile(replacement)
-                } else {
-                    // Explicitly clear active profile when none are compatible
-                    setActiveProfile(nil)
-                }
+                // Active no longer compatible -> switch to best compatible if any, else clear
+                if let best { setActiveProfile(best) } else { setActiveProfile(nil) }
+            } else if let best = best, best.id != active.id, best.monitors.count > active.monitors.count {
+                // Active is compatible but a higher-priority profile exists now (e.g., monitors reconnected)
+                setActiveProfile(best)
             }
-        } else if let firstCompatible = profiles.sorted(by: { $0.order < $1.order }).first(where: { isProfileOrientationCompatible($0).compatible }) {
-            setActiveProfile(firstCompatible)
+        } else if let best = best {
+            // No active profile -> set best compatible
+            setActiveProfile(best)
         }
     }
 
