@@ -1,5 +1,6 @@
 import SwiftUI
 import UniformTypeIdentifiers
+import AppKit
 
 struct ProfilesView: View {
     @ObservedObject var controller: ProfileListViewController
@@ -272,7 +273,8 @@ private struct ProfileManagerRow: View {
     }
 
     var body: some View {
-        let isSelectable = profile.monitors.allSatisfy { $0.isConnected }
+        // Selectable when every saved monitor has at least an exact-name or resolution-only match among current screens
+        let isSelectable = profile.monitors.map { matchStatus(for: $0) }.allSatisfy { $0 != .missing }
         let compatibility = isProfileOrientationCompatible(profile)
         HStack(alignment: .center, spacing: 12) {
             // Drag handle (burger icon) with proper macOS hand cursor behavior
@@ -324,13 +326,17 @@ private struct ProfileManagerRow: View {
                 if !profile.monitors.isEmpty {
                     VStack(alignment: .leading, spacing: 2) {
                         ForEach(Array(profile.monitors.enumerated()), id: \.element.device) { index, monitor in
+                            let status = matchStatus(for: monitor)
                             HStack(spacing: 6) {
                                 Text("🟢Monitor \(index + 1):")
                                     .fontWeight(.medium)
                                 Text(monitor.device)
+                                Text(resolutionText(for: monitor))
+                                    .foregroundColor(.secondary)
                                 Circle()
-                                    .fill(monitor.isConnected ? Color.green : Color.red)
-                                    .frame(width: 5, height: 5)
+                                    .fill(color(for: status))
+                                    .frame(width: 6, height: 6)
+                                    .help(statusHelpText(status: status, monitor: monitor))
                             }
                             .font(.system(size: 10))
                             .foregroundColor(.secondary.opacity(isUnavailable ? 0.9 : 1))
@@ -474,6 +480,47 @@ private struct ProfileManagerRow: View {
     private func commitDeletion() {
         cancelDeletion()
         controller.deleteProfile(profile)
+    }
+
+    // MARK: - Monitor matching helpers
+    private enum MatchStatus { case exact, resolutionOnly, missing }
+
+    private func matchStatus(for monitor: Monitor) -> MatchStatus {
+        let screens = NSScreen.screens
+        // Exact name match
+        if screens.contains(where: { $0.localizedName == monitor.device }) {
+            return .exact
+        }
+        // Resolution-only match within tiny epsilon
+        let epsilon: CGFloat = 0.5
+        if screens.contains(where: { scr in
+            let f = scr.frame
+            return abs(f.width - monitor.totalWidth) < epsilon && abs(f.height - monitor.totalHeight) < epsilon
+        }) { return .resolutionOnly }
+        return .missing
+    }
+
+    private func resolutionText(for monitor: Monitor) -> String {
+        "( \(Int(monitor.totalWidth)) x \(Int(monitor.totalHeight)) )"
+    }
+
+    private func statusHelpText(status: MatchStatus, monitor: Monitor) -> String {
+        switch status {
+        case .exact:
+            return "Connected: matches ‘\(monitor.device)’"
+        case .resolutionOnly:
+            return "Connected: same resolution (name differs)"
+        case .missing:
+            return "Not connected: no display matches by name or resolution"
+        }
+    }
+
+    private func color(for status: MatchStatus) -> Color {
+        switch status {
+        case .exact: return .green
+        case .resolutionOnly: return .yellow
+        case .missing: return .red
+        }
     }
 
     private func addFlagMonitor() {

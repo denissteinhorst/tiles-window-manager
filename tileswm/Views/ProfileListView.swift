@@ -1,5 +1,6 @@
 import SwiftUI
 import UniformTypeIdentifiers
+import AppKit
 
 struct ProfileListView: View {
     @StateObject private var profileController = ProfileListViewController.shared
@@ -316,7 +317,8 @@ struct ProfileRowView: View {
     }
 
     var body: some View {
-        let isSelectable = profile.monitors.allSatisfy { $0.isConnected }
+        // A profile is selectable if every saved monitor has at least an exact-name or resolution-only match among current screens
+        let isSelectable = profile.monitors.map { matchStatus(for: $0) }.allSatisfy { $0 != .missing }
         VStack(alignment: .leading, spacing: 6) {
             // Main row with aligned elements
             HStack(spacing: Theme.Padding.horizontal) {
@@ -356,13 +358,17 @@ struct ProfileRowView: View {
             if !profile.monitors.isEmpty {
                 VStack(alignment: .leading, spacing: 2) {
                     ForEach(Array(profile.monitors.enumerated()), id: \.element.device) { index, monitor in
+                            let status = matchStatus(for: monitor)
                             HStack(spacing: 6) {
                                 Text("🟢Monitor \(index + 1):")
                                     .fontWeight(.medium)
                                 Text(monitor.device)
-                            Circle()
-                                .fill(monitor.isConnected ? Color.green : Color.red)
-                                .frame(width: 3, height: 3)
+                                Text("\(resolutionText(for: monitor))")
+                                    .foregroundColor(.secondary)
+                                Circle()
+                                    .fill(color(for: status))
+                                    .frame(width: 6, height: 6)
+                                    .help(statusHelpText(status: status, monitor: monitor))
                         }
                         .font(.system(size: 11))
                         .foregroundColor(isUnavailable ? .secondary : .secondary)
@@ -495,7 +501,52 @@ struct ProfileRowView: View {
         controller.updateProfile(updatedProfile)
         isEditing = false
     }
+
+    // MARK: - Matching helpers
+    private enum MatchStatus { case exact, resolutionOnly, missing }
+
+    private func matchStatus(for monitor: Monitor) -> MatchStatus {
+        let screens = NSScreen.screens
+        // Exact name match
+        if screens.contains(where: { $0.localizedName == monitor.device }) {
+            return .exact
+        }
+        // Resolution-only match (within a tiny epsilon to avoid float issues)
+        let epsilon: CGFloat = 0.5
+        if screens.contains(where: { scr in
+            let f = scr.frame
+            return abs(f.width - monitor.totalWidth) < epsilon && abs(f.height - monitor.totalHeight) < epsilon
+        }) {
+            return .resolutionOnly
+        }
+        return .missing
+    }
+
+    private func resolutionText(for monitor: Monitor) -> String {
+        "( \(Int(monitor.totalWidth)) x \(Int(monitor.totalHeight)) )"
+    }
+
+    private func statusHelpText(status: MatchStatus, monitor: Monitor) -> String {
+        switch status {
+        case .exact:
+            return "Connected: matches ‘\(monitor.device)’"
+        case .resolutionOnly:
+            return "Connected: same resolution (name differs)"
+        case .missing:
+            return "Not connected: no display matches by name or resolution"
+        }
+    }
+
+    private func color(for status: MatchStatus) -> Color {
+        switch status {
+        case .exact: return .green
+        case .resolutionOnly: return .yellow
+        case .missing: return .red
+        }
+    }
+
 }
+
 
 // MARK: - Drop Delegate for profile reordering
 
