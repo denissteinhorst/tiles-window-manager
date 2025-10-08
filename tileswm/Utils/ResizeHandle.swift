@@ -3,6 +3,7 @@ import AppKit
 
 struct ResizeHandle: View {
     @Environment(\.colorScheme) private var colorScheme
+    @ObservedObject private var colorStore = ColorStore.shared
     let color: Color
     let corner: Corner
     let onResize: ((CGPoint) -> Void)?
@@ -57,7 +58,7 @@ struct ResizeHandle: View {
                 .frame(width: 16, height: 16)
                 .background(
                     Circle()
-                        .fill(Color.accentColor.opacity(0.15))
+            .fill(colorStore.accentColor.opacity(0.15))
                         .scaleEffect(isResizing ? 1.1 : 0.9)
                         .opacity(0.7)
                         .blur(radius: 0.5)
@@ -137,6 +138,7 @@ struct EdgeResizeHandle: View {
     let onStart: (() -> Void)?
     let onEnd: (() -> Void)?
     @State private var isResizing: Bool = false
+    @ObservedObject private var colorStore = ColorStore.shared
 
     var body: some View {
         let visualThickness: CGFloat = thickness
@@ -175,7 +177,7 @@ struct EdgeResizeHandle: View {
                 .frame(width: visualSize.width, height: visualSize.height)
                 .overlay(
                     RoundedRectangle(cornerRadius: 0)
-                        .stroke(Color.accentColor.opacity(isResizing ? 0.9 : 0.3), lineWidth: 1)
+                        .stroke(colorStore.accentColor.opacity(isResizing ? 0.9 : 0.3), lineWidth: 1)
                 )
         }
         .gesture(

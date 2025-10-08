@@ -69,12 +69,19 @@ struct ProfileEditorView: View {
             ZStack {
                 // Background and other elements (move them to the back)
                 ZStack {
-                    // Determine overlay opacity from profile (default 0.25)
+                    // Determine overlay opacity from profile
+                    // EditorViewBrightness (profile.overlayOpacity) with multiplier x2 in editor,
+                    // and raw value in overlay mode. Values are clamped to 0...1.
                     let currentOverlayOpacity: Double = {
-                        if isOverlayMode, let profile = windowController.updatedProfile {
-                            return min(max(profile.overlayOpacity, 0.0), 1.0)
+                        guard let profile = windowController.updatedProfile else {
+                            return isOverlayMode ? 0.25 : 0.75
                         }
-                        return isOverlayMode ? 0.25 : 0.75
+                        let base = profile.overlayOpacity
+                        if isOverlayMode {
+                            return min(max(base, 0.0), 1.0)
+                        } else {
+                            return min(max(base * 2.5, 0.0), 1.0)
+                        }
                     }()
                     Color(NSColor.windowBackgroundColor)
                         .opacity(currentOverlayOpacity)

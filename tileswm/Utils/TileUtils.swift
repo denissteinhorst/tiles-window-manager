@@ -289,12 +289,13 @@ class TileUtils {
             if let currentMonitor = currentMonitor,
                currentMonitor.device == monitor.device {
                 ForEach(monitor.tiles.sorted(by: { $0.zIndex < $1.zIndex })) { tile in
+                    let effectiveTileOpacity = isOverlayMode ? profile.tileOverlayOpacity : (profile.tileOverlayOpacity * 0.5)
                     generateTileView(
                         tile: tile,
                         monitor: monitor,
                         menuBarHeight: menuBarHeight,
                         isOverlayMode: isOverlayMode,
-                        tileOverlayOpacity: profile.tileOverlayOpacity,
+                        tileOverlayOpacity: effectiveTileOpacity,
                         highlightedTileId: highlightedTileId,
                         onPositionChanged: { newStart, newEnd in
                             onTileUpdate(tile, newStart, newEnd)
