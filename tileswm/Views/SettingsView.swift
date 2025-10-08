@@ -27,6 +27,7 @@ struct SettingsView: View {
     @State private var previousDebugState: Bool = false
     @State private var showWipeProfilesModal = false
     @State private var showWipeDatabaseConfirmation = false
+    @State private var escKeyMonitor: Any?
 
     private let preferredInitialTab: SettingsTab?
 
@@ -107,6 +108,30 @@ struct SettingsView: View {
             SettingsViewController.currentSelectedTab = selectedTab
             // Initial refresh to ensure content reflects current monitor orientation
             profileController.refreshCompatibilityOnFocus()
+            // Install ESC interceptor to close overlay modals instead of the window
+            if escKeyMonitor == nil {
+                escKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+                    // ESC keyCode = 53
+                    if event.keyCode == 53 {
+                        if showAutoMapModal {
+                            showAutoMapModal = false
+                            return nil // consume
+                        }
+                        if showRestartModal {
+                            // Mirror Cancel button behavior for Debug modal
+                            GlobalStore.shared.updateDebugState(false)
+                            DebugStore.shared.addMessage(
+                                source: "SettingsView",
+                                message: "Debug mode activation cancelled via ESC",
+                                group: "Informal"
+                            )
+                            showRestartModal = false
+                            return nil // consume
+                        }
+                    }
+                    return event
+                }
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: .switchSettingsTab)) { notification in
             guard let raw = notification.userInfo?["tab"] as? String,
@@ -149,6 +174,9 @@ struct SettingsView: View {
             if let window = notif.object as? NSWindow, window.title == Theme.Window.settings.title {
                 profileController.refreshCompatibilityOnFocus()
             }
+        }
+        .onDisappear {
+            if let m = escKeyMonitor { NSEvent.removeMonitor(m); escKeyMonitor = nil }
         }
         // Respond to screen configuration changes (orientation/resolution/display add/remove)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in

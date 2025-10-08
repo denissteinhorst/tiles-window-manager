@@ -14,10 +14,10 @@ struct AutoMappingModal: View {
                     .font(.system(size: 40))
                     .foregroundColor(ColorStore.shared.accentColor)
 
-                Text("Create Profile from Current Windows")
+                Text("🟢New Profile with Auto-Mapping")
                     .font(.headline)
 
-                Text("Arrange all windows on each monitor exactly how you want them in the new profile. When you're ready, click Generate to capture tiles from the current layout.")
+                Text("🟢Arrange your windows on each monitor as desired, then click \"Generate Tiles\" to capture them. The TilesWM window will be ignored.")
                     .multilineTextAlignment(.center)
                     .foregroundColor(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -27,17 +27,18 @@ struct AutoMappingModal: View {
                     Button {
                         onGenerate()
                     } label: {
-                        Text("Generate my Tiles")
+                        Text("🟢Generate Tiles")
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
+                    .tint(ColorStore.shared.accentColor)
                     .controlSize(.large)
                     .keyboardShortcut(.return, modifiers: [])
 
                     Button {
                         onCancel()
                     } label: {
-                        Text("Cancel")
+                        Text("🟢Cancel")
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.bordered)
@@ -47,14 +48,16 @@ struct AutoMappingModal: View {
 
                 Divider()
 
-                Text("Note: Auto-mapped profiles may need minor alignment tweaks. You can fine-tune tiles later in the Profile Editor.")
+                Text("🟢Note: Auto-mapped profiles may need minor alignment tweaks. You can fine-tune tiles later in the Profile Editor.")
                     .font(.caption)
                     .foregroundColor(.secondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 6)
             }
-            .padding(24)
+            .padding(.horizontal, 24)
+            .padding(.top, 32)
+            .padding(.bottom, 24)
             .background(
                 RoundedRectangle(cornerRadius: 12)
                     .fill(Color(NSColor.windowBackgroundColor))

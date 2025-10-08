@@ -23,7 +23,7 @@ struct SettingsDebugModal: View {
             VStack(spacing: 20) {
                 Image(systemName: "arrow.triangle.2.circlepath")
                     .font(.system(size: 40))
-                    .foregroundColor(.blue)
+                    .foregroundColor(ColorStore.shared.accentColor)
 
                 Text("🟢Debug-Mode Activation")
                     .font(.headline)
@@ -48,6 +48,7 @@ struct SettingsDebugModal: View {
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
+                    .tint(ColorStore.shared.accentColor)
                     .controlSize(.large)
                     .keyboardShortcut(.return, modifiers: [])
 
