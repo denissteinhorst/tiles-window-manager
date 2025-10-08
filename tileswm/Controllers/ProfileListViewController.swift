@@ -173,6 +173,34 @@ final class ProfileListViewController: ObservableObject {
         }
     }
 
+    /// Create a profile auto-filled with tiles derived from the current on-screen windows.
+    func createAutoMappedProfile() {
+        guard store.profiles.count < maxProfiles else { return }
+        finalizeEdits()
+
+        // Build a profile using the snapshot service
+        guard let profile = WindowSnapshotService.shared.buildAutoMappedProfile() else {
+            // No windows found or an error occurred — do nothing, keep UX quiet
+            return
+        }
+
+        if store.createProfile(profile) {
+            newProfileId = profile.id
+
+            // Activation heuristic: if no active profile exists, or the current one is nil/incompatible, try activating the new one.
+            let currentActive = store.getActiveProfile()
+            if currentActive == nil {
+                let compat = isProfileOrientationCompatible(profile)
+                if compat.compatible { setActiveProfile(profile) }
+            }
+
+            // Clear new-profile marker after a short delay to let UI auto-focus the name field
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+                self?.newProfileId = nil
+            }
+        }
+    }
+
     // MARK: - Reordering
     func moveProfile(fromOffsets: IndexSet, toOffset: Int) {
         store.moveProfile(fromOffsets: fromOffsets, toOffset: toOffset)

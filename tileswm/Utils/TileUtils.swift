@@ -576,11 +576,12 @@ class TileUtils {
             let localHeight = CGFloat(tile.endY - tile.startY)
             let localX = CGFloat(tile.startX)
             let localYTop = CGFloat(tile.startY)
-            // Convert tile's top-left local Y to bottom-left local Y using monitor's local height
-            let localYBottom = frame.height - (localYTop + localHeight)
+            // Tiles are defined in a coordinate system where Y=0 is the top of the VISIBLE area (below the menu bar).
+            // Convert to AppKit bottom-left coordinates by subtracting from the visible height (frame.height - menuBarHeight).
+            let visibleHeight = frame.height - menuBarHeight
+            let localYBottom = visibleHeight - (localYTop + localHeight)
             let x = frame.origin.x + localX - padding
-            // Align with editor/overlay view which excludes the menu bar area by shifting down by menuBarHeight
-            let y = frame.origin.y + localYBottom - padding - max(0, menuBarHeight)
+            let y = frame.origin.y + localYBottom - padding
             return NSRect(x: x,
                           y: y,
                           width: localWidth + (padding * 2),
@@ -599,9 +600,7 @@ class TileUtils {
            let runtimeMonitor = MonitorManager.shared.monitor(withID: monitorID) {
             globalRect = runtimeMonitor.localToGlobal(rectLocal)
         }
-        var pos = globalRect.origin
-        // Apply menu bar height offset so AX window Y aligns with tile editor/overlay coordinates
-        pos.y += getMacOsTaskbarHeight(forMonitor: monitorName)
+    var pos = globalRect.origin
         var sizeCg = globalRect.size
         let axPos = AXValueCreate(.cgPoint, &pos)!
         let axSize = AXValueCreate(.cgSize, &sizeCg)!

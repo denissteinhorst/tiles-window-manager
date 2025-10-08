@@ -38,6 +38,17 @@ struct ProfilesView: View {
             Text("🟢Profiles")
                 .font(.headline).bold()
             Spacer()
+            Button(action: { controller.createAutoMappedProfile() }) {
+                HStack(spacing: 6) {
+                    Image(systemName: "plus.square.on.square")
+                    Text("🟢Add Profile (Auto Mapping)")
+                }
+                .contentShape(Rectangle())
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("🟢Add Profile (Auto Mapping)")
+            }
+            .keyboardShortcut(.init("n"), modifiers: [.command, .option])
+            .help("🟢Create a profile from current window positions – ⌥⌘N")
             Button(action: beginDeferredAddProfile) {
                 HStack(spacing: 6) {
                     // Swap the plus icon for a progress ring while adding; keeps button width stable.
