@@ -569,10 +569,7 @@ private struct UnavailableSectionHeader: View {
     }
 }
 
-private struct AvailableWidthKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
-}
+// Uses shared AvailableWidthKey from Utils/PreferenceKeys.swift
 
 private struct ProfileDragPlaceholder: View {
     var body: some View {

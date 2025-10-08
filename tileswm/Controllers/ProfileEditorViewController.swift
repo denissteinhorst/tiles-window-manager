@@ -143,6 +143,10 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
             // Reset state first
             resetWindowState()
 
+            // Regular window must not react to global active profile changes
+            globalStoreCancellable?.cancel()
+            globalStoreCancellable = nil
+
             ProfileEditorViewController.isRegularWindowOpen = true
             self.profileController = controller
             WindowObserver.shared.setEnabled(false)
@@ -526,6 +530,9 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
     func resetWindowState() {
         ProfileEditorViewController.isRegularWindowOpen = false
         ProfileEditorViewController.isOverlayWindowOpen = false
+        // Cancel any global observation so regular editor doesn't get overridden
+        globalStoreCancellable?.cancel()
+        globalStoreCancellable = nil
         windowControllers.removeAll()
         profileController = nil
         settingsViews.removeAll()

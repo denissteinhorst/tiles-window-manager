@@ -24,8 +24,8 @@ struct ProfileListView: View {
                     if profileStore.profiles.isEmpty {
                         EmptyStateView()
                     } else {
-                        // Header: Profiles + Add button
-                        headerRow(title: "Profiles", trailing: AnyView(addProfileButton))
+                        // Header only (add button is handled in ProfilesView)
+                        headerRow(title: "Profiles", trailing: AnyView(EmptyView()))
 
                         // Available profiles list (with drag/drop slots mapped to global indices)
                         ForEach(availableIndices.indices, id: \.self) { i in
@@ -136,27 +136,7 @@ struct ProfileListView: View {
         .padding(.vertical, 6)
     }
 
-    private var addProfileButton: some View {
-        Button(action: { profileController.createProfile() }) {
-            HStack(spacing: 4) {
-                Image(systemName: "plus.circle")
-                Text("Add Profile")
-            }
-            .font(.system(size: 11, weight: .medium))
-        }
-        .buttonStyle(.plain)
-    }
-
-    private var toggleUnavailableButton: some View {
-        Button(action: { showUnavailable.toggle() }) {
-            HStack(spacing: 4) {
-                Image(systemName: showUnavailable ? "chevron.up" : "chevron.down")
-                Text(showUnavailable ? "Hide" : "Show")
-            }
-            .font(.system(size: 11, weight: .medium))
-        }
-        .buttonStyle(.plain)
-    }
+    // toggleUnavailableButton removed; section uses its own inline button
 
     @ViewBuilder
     private func dropSlotView(for slotIndex: Int, orderedProfiles: [Profile], proxy: ScrollViewProxy) -> some View {
@@ -519,128 +499,9 @@ struct ProfileRowView: View {
 
 // MARK: - Drop Delegate for profile reordering
 
-private struct ProfileDropDelegate: DropDelegate {
-    let slotIndex: Int
-    @Binding var current: Profile?
-    @Binding var dragOverSlotIndex: Int?
-    var autoScroll: (Int) -> Void = { _ in }
-    var scheduleReorder: (Profile, Int) -> Void
-    var commitReorder: (Profile, Int) -> Void
-    var cancelPendingReorder: (Int?) -> Void
+// Legacy ProfileDropDelegate removed in favor of slot-based drop delegate above
 
-    func dropEntered(info: DropInfo) {
-        guard let current = current else { return }
-        if dragOverSlotIndex != slotIndex {
-            dragOverSlotIndex = slotIndex
-            scheduleReorder(current, slotIndex)
-            autoScroll(slotIndex)
-        }
-    }
-
-    func validateDrop(info: DropInfo) -> Bool { true }
-
-    func performDrop(info: DropInfo) -> Bool {
-        guard let current = current else {
-            cancelPendingReorder(nil)
-            dragOverSlotIndex = nil
-            return false
-        }
-
-        cancelPendingReorder(nil)
-        commitReorder(current, slotIndex)
-        dragOverSlotIndex = nil
-        self.current = nil
-        autoScroll(slotIndex)
-        return true
-    }
-
-    func dropExited(info: DropInfo) {
-        if dragOverSlotIndex == slotIndex {
-            dragOverSlotIndex = nil
-        }
-        cancelPendingReorder(slotIndex)
-    }
-
-}
-
-struct EditableProfileNameView: View {
-    @Binding var text: String
-    @Environment(\.colorScheme) private var colorScheme
-    let onSubmit: () -> Void
-
-    var body: some View {
-        CustomTextField(text: $text, onSubmit: onSubmit)
-            .frame(height: 24)
-    }
-}
-
-struct CustomTextField: NSViewRepresentable {
-    @Binding var text: String
-    let onSubmit: () -> Void
-
-    func makeNSView(context: Context) -> NSTextField {
-        let textField = NSTextField()
-        textField.stringValue = text
-        textField.delegate = context.coordinator
-        textField.font = .systemFont(ofSize: 13, weight: .medium)
-        textField.isBordered = false
-        textField.drawsBackground = false
-        textField.focusRingType = .none
-
-        // More reliable focus and selection handling
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-            guard let window = textField.window else { return }
-            window.makeFirstResponder(textField)
-            if let editor = textField.currentEditor() {
-                editor.selectAll(nil)
-            }
-        }
-
-        return textField
-    }
-
-    func updateNSView(_ nsView: NSTextField, context: Context) {
-        if nsView.stringValue != text {
-            nsView.stringValue = text
-        }
-    }
-
-    func makeCoordinator() -> Coordinator {
-        Coordinator(text: $text, onSubmit: onSubmit)
-    }
-
-    class Coordinator: NSObject, NSTextFieldDelegate {
-        var text: Binding<String>
-        let onSubmit: () -> Void
-
-        init(text: Binding<String>, onSubmit: @escaping () -> Void) {
-            self.text = text
-            self.onSubmit = onSubmit
-            super.init()
-        }
-
-        func controlTextDidChange(_ obj: Notification) {
-            guard let textField = obj.object as? NSTextField else { return }
-            text.wrappedValue = textField.stringValue
-        }
-
-        func controlTextDidEndEditing(_ obj: Notification) {
-            DispatchQueue.main.async { [weak self] in
-                self?.onSubmit()
-            }
-        }
-
-        func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
-            if commandSelector == #selector(NSResponder.insertNewline(_:)) {
-                DispatchQueue.main.async { [weak self] in
-                    self?.onSubmit()
-                }
-                return true
-            }
-            return false
-        }
-    }
-}
+// EditableProfileNameView moved to Views/Components/EditableProfileNameView.swift
 
 struct EmptyStateView: View {
     @Environment(\.colorScheme) private var colorScheme
@@ -801,9 +662,4 @@ private struct UnavailableSectionHeader: View {
 }
 
 // Preference key to read available width for 80% description constraint
-private struct AvailableWidthKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = nextValue()
-    }
-}
+// Uses shared AvailableWidthKey from Utils/PreferenceKeys.swift
