@@ -38,7 +38,7 @@ struct ProfilesView: View {
             Text("🟢Profiles")
                 .font(.headline).bold()
             Spacer()
-            Button(action: { controller.createAutoMappedProfile() }) {
+            Button(action: { AutoMappingFlowController.shared.begin() }) {
                 HStack(spacing: 6) {
                     Image(systemName: "plus.square.on.square")
                     Text("🟢Add Profile (Auto Mapping)")

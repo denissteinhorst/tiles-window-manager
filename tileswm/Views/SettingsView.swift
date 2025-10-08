@@ -5,6 +5,7 @@ import Combine
 // Notification to allow external components to switch the settings tab even when the window is already open
 extension Notification.Name {
     static let switchSettingsTab = Notification.Name("SwitchSettingsTab")
+    static let showAutoMappingModal = Notification.Name("ShowAutoMappingModal")
     // Fired when the user presses the Reset Settings button so dependent
     // UI components (like color preference sliders) can immediately update
     // their local @State values without waiting for store propagation.
@@ -22,6 +23,7 @@ struct SettingsView: View {
     @State private var alertTitle = ""
     @State private var selectedTab: SettingsTab
     @State private var showRestartModal = false
+    @State private var showAutoMapModal = false
     @State private var previousDebugState: Bool = false
     @State private var showWipeProfilesModal = false
     @State private var showWipeDatabaseConfirmation = false
@@ -65,6 +67,20 @@ struct SettingsView: View {
             if showRestartModal {
                 SettingsDebugModal(globalStore: globalStore, showModal: $showRestartModal)
             }
+            if showAutoMapModal {
+                AutoMappingModal(
+                    onGenerate: {
+                        ProfileListViewController.shared.createAutoMappedProfile()
+                        showAutoMapModal = false
+                        // Ensure Profiles tab remains active and visible
+                        SettingsViewController.shared.ensureTab(.profiles)
+                    },
+                    onCancel: {
+                        showAutoMapModal = false
+                        SettingsViewController.shared.ensureTab(.profiles)
+                    }
+                )
+            }
             if showWipeProfilesModal {
                 WipeProfilesModal(showModal: $showWipeProfilesModal) {
                     performWipeProfiles()
@@ -97,6 +113,13 @@ struct SettingsView: View {
                   let target = SettingsTab(rawValue: raw) else { return }
             if selectedTab != target {
                 selectedTab = target
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .showAutoMappingModal)) { notification in
+            if let hide = notification.userInfo?["hide"] as? Bool, hide {
+                showAutoMapModal = false
+            } else {
+                showAutoMapModal = true
             }
         }
         .onChange(of: selectedTab) { _, newValue in
