@@ -21,8 +21,10 @@ final class ProfileListViewController: ObservableObject {
 
     private init() {
         profiles = store.profiles.sorted { $0.order < $1.order }
-        if let initialActive = store.getActiveProfile() ?? profiles.first(where: { $0.isActive }) ?? profiles.first {
+        if let initialActive = store.getActiveProfile() ?? profiles.first(where: { $0.isActive }) {
             activeProfileId = initialActive.id
+        } else {
+            activeProfileId = nil
         }
 
         // Observe store changes
@@ -96,6 +98,7 @@ final class ProfileListViewController: ObservableObject {
                 if let replacement = profiles.sorted(by: { $0.order < $1.order }).first(where: { isProfileOrientationCompatible($0).compatible }) {
                     setActiveProfile(replacement)
                 } else {
+                    // Explicitly clear active profile when none are compatible
                     setActiveProfile(nil)
                 }
             }
@@ -155,8 +158,14 @@ final class ProfileListViewController: ObservableObject {
 
         if store.createProfile(newProfile) {
             newProfileId = newProfile.id
+            // If there is currently no active profile (e.g., after an orientation change)
+            // and the newly created profile matches the current monitor arrangement,
+            // activate it immediately for a smooth experience.
             if isFirstProfile {
                 setActiveProfile(newProfile)
+            } else if store.getActiveProfile() == nil {
+                let compat = isProfileOrientationCompatible(newProfile)
+                if compat.compatible { setActiveProfile(newProfile) }
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
                 self?.newProfileId = nil
@@ -184,7 +193,6 @@ final class ProfileListViewController: ObservableObject {
     func setActiveProfile(_ profile: Profile?) {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
-            self.activeProfileId = profile?.id
             if let profile {
                 // Prevent activating incompatible profiles
                 let compat = isProfileOrientationCompatible(profile)
@@ -192,10 +200,12 @@ final class ProfileListViewController: ObservableObject {
                     NSSound.beep()
                     return
                 }
+                self.activeProfileId = profile.id
                 self.store.setActiveProfile(profile)
                 UserDefaults.standard.set(profile.id.uuidString, forKey: "activeProfileId")
                 ColorStore.shared.applyActiveProfile(profile)
             } else {
+                self.activeProfileId = nil
                 self.store.setActiveProfile(nil)
                 UserDefaults.standard.removeObject(forKey: "activeProfileId")
             }

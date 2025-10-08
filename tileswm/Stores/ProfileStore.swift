@@ -154,23 +154,19 @@ final class ProfileStore: ObservableObject {
                 let fetched = try self.database.fetchProfiles()
                 let normalized = fetched.sorted { $0.order < $1.order }
                 DispatchQueue.main.async {
-                    var adjustedProfiles = normalized
-                    if let existingIndex = adjustedProfiles.firstIndex(where: { $0.isActive }) {
-                        let active = adjustedProfiles[existingIndex]
-                        self.profiles = adjustedProfiles
+                    // Never auto-activate a profile here. Load exactly what's in the DB and
+                    // let higher-level controllers decide on compatibility and activation.
+                    // This avoids a deactivate/reactivate loop when no compatible profile exists
+                    // (e.g., after a monitor orientation change).
+                    let adjustedProfiles = normalized
+
+                    self.profiles = adjustedProfiles
+
+                    if let active = adjustedProfiles.first(where: { $0.isActive }) {
                         self.activeProfile = active
                         self.currentProfile = active
                         ColorStore.shared.applyActiveProfile(active)
-                    } else if !adjustedProfiles.isEmpty {
-                        adjustedProfiles[0].isActive = true
-                        let active = adjustedProfiles[0]
-                        self.profiles = adjustedProfiles
-                        self.activeProfile = active
-                        self.currentProfile = active
-                        ColorStore.shared.applyActiveProfile(active)
-                        self.setActiveProfile(active)
                     } else {
-                        self.profiles = []
                         self.activeProfile = nil
                         self.currentProfile = nil
                     }
