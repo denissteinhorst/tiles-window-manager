@@ -11,7 +11,7 @@ struct ProfileEditorView: View {
     // Bind this editor instance to a specific monitor when present
     private let targetMonitor: Monitor?
 
-    @State private var isEditingName = false
+    // Name is display-only in the editor; editing is disabled
     @State private var dragStart: CGPoint?
     @State private var currentDragPosition: CGPoint?
     @State private var isMouseInView = true
@@ -137,8 +137,11 @@ struct ProfileEditorView: View {
                     // Profile name VStack
                     VStack(spacing: 20) {
                         if let profile = windowController.updatedProfile {
-                            profileNameView(profile: profile)
+                            Text(profile.name)
+                                .font(.system(size: 40, weight: .bold))
+                                .foregroundColor(Color.primary.opacity(0.5))
                                 .opacity(isOverlayMode ? 0.5 : 1.0)
+                                .allowsHitTesting(false) // prevent interactions
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -212,35 +215,5 @@ struct ProfileEditorView: View {
         .zIndex(1000) // Increase z-index even more
     }
 
-    @ViewBuilder
-    private func profileNameView(profile: Profile) -> some View {
-        Group {
-            if isEditingName {
-                TextField("Profile Name", text: Binding(
-                    get: { profile.name },
-                    set: { windowController.validateAndUpdateProfileName($0, for: profile) }
-                ))
-                .font(.system(size: 40, weight: .bold))
-                .multilineTextAlignment(.center)
-                .textFieldStyle(PlainTextFieldStyle())
-                .foregroundColor(Color.primary.opacity(0.5))
-                .onSubmit {
-                    isEditingName = false
-                    windowController.updateProfileAndSave()
-                }
-                .onChange(of: isEditingName) { oldValue, newValue in
-                    if !newValue {
-                        windowController.updateProfileAndSave()
-                    }
-                }
-            } else {
-                Text(profile.name)
-                    .font(.system(size: 40, weight: .bold))
-                    .foregroundColor(Color.primary.opacity(0.5))
-                    .onTapGesture {
-                        isEditingName = true
-                    }
-            }
-        }
-    }
+    // Removed editable name view; name is display-only in the editor
 }
