@@ -61,27 +61,37 @@ final class WindowSnapshotService {
 
             let zIndex = totalCount - idx // higher for more frontmost
 
-            // Determine the single best-overlap monitor (no splitting across monitors)
-            var best: (monitor: MonitorCoordinateSystem.Monitor, inter: CGRect)? = nil
+            // Determine the single best-overlap monitor (no splitting across monitors) using pixel-space intersection
+            var best: (monitor: MonitorCoordinateSystem.Monitor, interPx: CGRect)? = nil
             for m in runtimeMonitors {
-                let inter = windowRectGlobal.intersection(m.frameInGlobal)
-                if inter.isNull || inter.isEmpty { continue }
-                let area = inter.width * inter.height
-                if area <= 0 { continue }
+                let boundsPx = CGDisplayBounds(m.id)
+                let interPx = windowRectGlobal.intersection(boundsPx)
+                if interPx.isNull || interPx.isEmpty { continue }
+                let areaPx = interPx.width * interPx.height
+                if areaPx <= 0 { continue }
                 if let currentBest = best {
-                    let bestArea = currentBest.inter.width * currentBest.inter.height
-                    if area > bestArea { best = (m, inter) }
+                    let bestAreaPx = currentBest.interPx.width * currentBest.interPx.height
+                    if areaPx > bestAreaPx { best = (m, interPx) }
                 } else {
-                    best = (m, inter)
+                    best = (m, interPx)
                 }
             }
 
             guard let chosen = best else { continue }
 
-            // Convert chosen intersection to local (TilesWM uses top-left local; MonitorManager
-            // globalToLocal returns top-left local). Then normalize into the editor's visible area
-            // by excluding the menu bar region on that screen, and re-basing Y to the visible area's top.
-            let local = chosen.monitor.globalToLocal(chosen.inter)
+            // Convert chosen pixel intersection into LOCAL POINTS for the chosen monitor.
+            // Use effective per-axis points-per-pixel to handle scaled modes (points != pixels/scale).
+            let boundsPx = CGDisplayBounds(chosen.monitor.id)
+            guard let screen = NSScreen.screens.first(where: { $0.localizedName == chosen.monitor.name }) else { continue }
+            let framePts = screen.frame.size
+            let sx = framePts.width / max(boundsPx.width, 1)
+            let sy = framePts.height / max(boundsPx.height, 1)
+            let local = CGRect(
+                x: (chosen.interPx.origin.x - boundsPx.origin.x) * sx,
+                y: (chosen.interPx.origin.y - boundsPx.origin.y) * sy,
+                width: chosen.interPx.size.width * sx,
+                height: chosen.interPx.size.height * sy
+            )
             let bounds = chosen.monitor.boundsInLocal
             // First clamp to the monitor's full local bounds to avoid precision issues
             let clampedFull = CGRect(
@@ -116,12 +126,17 @@ final class WindowSnapshotService {
 
             let w = max(0, Int(normalized.width.rounded()))
             let h = max(0, Int(normalized.height.rounded()))
-            let sx = Int(normalized.minX.rounded())
-            let sy = Int(normalized.minY.rounded())
-            let sizeStr = "\(w)x\(h) (\(sx):\(sy))"
+            let ix = Int(normalized.minX.rounded())
+            let iy = Int(normalized.minY.rounded())
+            let sizeStr = "\(w)x\(h) (\(ix):\(iy))"
 
             let tile = Tile(startX: startX, startY: startY, endX: endX, endY: endY, zIndex: zIndex, size: sizeStr)
             tilesByMonitor[chosen.monitor.name, default: []].append(tile)
+            debugStore.addMessage(
+                source: "WindowSnapshotService",
+                message: "Mapped window -> monitor=\(chosen.monitor.name) local=(x: \(Int(startX)), y: \(Int(startY)), w: \(Int(normalized.width)), h: \(Int(normalized.height))) monitorFramePts=(w: \(Int(chosen.monitor.boundsInLocal.width)), h: \(Int(chosen.monitor.boundsInLocal.height)))",
+                group: "Debug"
+            )
             processed += 1
         }
 

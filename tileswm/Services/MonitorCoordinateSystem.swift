@@ -13,7 +13,7 @@ enum MonitorCoordinateSystem {
         let name: String
         /// Backing scale factor (pixels per point)
         let scaleFactor: CGFloat
-        /// Global frame in macOS global coordinate space (origin may be negative)
+        /// Global frame in macOS global coordinate space in POINTS (origin may be negative)
         let frameInGlobal: CGRect
         /// Local bounds (origin 0,0; size in points)
         let boundsInLocal: CGRect
@@ -83,27 +83,24 @@ final class MonitorManager: ObservableObject {
             guard let idNumber = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else { continue }
             let displayID = CGDirectDisplayID(truncating: idNumber)
 
-            // Use CGDisplayBounds (pixels) then convert to points using backing scale factor.
+            // Use CGDisplayBounds (pixels) and convert to points using backing scale factor.
+            // This maintains a top-left oriented global space that matches CGWindow bounds.
             let boundsPx = CGDisplayBounds(displayID)
-
-            // Calculate logical size in points using pixels/scale.
-            let pixelWidth = CGFloat(CGDisplayPixelsWide(displayID))
-            let pixelHeight = CGFloat(CGDisplayPixelsHigh(displayID))
             let scale = screen.backingScaleFactor
-            let localSize = CGSize(width: pixelWidth / max(scale, 1),
-                                   height: pixelHeight / max(scale, 1))
+            let localSize = screen.frame.size // use AppKit points for local bounds (handles scaled modes)
 
-            // Convert global frame to points by dividing by scale
-            let globalBounds = CGRect(x: boundsPx.origin.x / max(scale, 1),
-                                      y: boundsPx.origin.y / max(scale, 1),
-                                      width: boundsPx.size.width / max(scale, 1),
-                                      height: boundsPx.size.height / max(scale, 1))
+            let globalBoundsPts = CGRect(
+                x: boundsPx.origin.x / max(scale, 1),
+                y: boundsPx.origin.y / max(scale, 1),
+                width: boundsPx.size.width / max(scale, 1),
+                height: boundsPx.size.height / max(scale, 1)
+            )
 
             let monitor = MonitorCoordinateSystem.Monitor(
                 id: displayID,
                 name: screen.localizedName,
                 scaleFactor: scale,
-                frameInGlobal: globalBounds,
+                frameInGlobal: globalBoundsPts,
                 boundsInLocal: CGRect(origin: .zero, size: localSize)
             )
             result.append(monitor)
