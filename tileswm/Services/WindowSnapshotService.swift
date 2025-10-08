@@ -130,6 +130,23 @@ final class WindowSnapshotService {
             return nil
         }
 
+        // Reassign zIndex per monitor based on window area:
+        //  - Larger windows => lower zIndex (drawn underneath)
+        //  - Smaller windows => higher zIndex (drawn above)
+        // Tie-breaker: original zIndex ascending (so front-most ends up later, thus higher final zIndex among equals)
+        for (name, tiles) in tilesByMonitor {
+            var sorted = tiles.sorted { a, b in
+                let areaA = (a.endX - a.startX) * (a.endY - a.startY)
+                let areaB = (b.endX - b.startX) * (b.endY - b.startY)
+                if areaA != areaB { return areaA > areaB } // larger first
+                return a.zIndex < b.zIndex // original back-to-front order (smaller first)
+            }
+            for idx in sorted.indices {
+                sorted[idx].zIndex = idx
+            }
+            tilesByMonitor[name] = sorted
+        }
+
         // Build Profile monitors from the current connected screens (Profile.Model)
         var profileMonitors = getConnectedScreens()
         for i in 0..<profileMonitors.count {
