@@ -44,48 +44,91 @@ private func pairwiseRelation(_ a: CGRect, _ b: CGRect) -> (HRelation, VRelation
     return (h, v)
 }
 
-/// Precise arrangement match: all pairwise relations must be identical between saved and current geometry.
-private func pairwiseArrangementMatches(saved: [String: CGRect], current: [String: CGRect], names: Set<String>) -> Bool {
-    let list = Array(names)
-    guard list.count >= 2 else { return true }
-    for i in 0..<(list.count - 1) {
-        for j in (i + 1)..<list.count {
-            let a = list[i], b = list[j]
-            guard let sA = saved[a], let sB = saved[b], let cA = current[a], let cB = current[b] else { continue }
-            let sRel = pairwiseRelation(sA, sB)
-            let cRel = pairwiseRelation(cA, cB)
+/// Precise arrangement match for an ordered list of corresponding saved/current rects.
+private func pairwiseArrangementMatches(_ pairs: [(saved: CGRect, current: CGRect)]) -> Bool {
+    guard pairs.count >= 2 else { return true }
+    for i in 0..<(pairs.count - 1) {
+        for j in (i + 1)..<pairs.count {
+            let sRel = pairwiseRelation(pairs[i].saved, pairs[j].saved)
+            let cRel = pairwiseRelation(pairs[i].current, pairs[j].current)
             if sRel != cRel { return false }
         }
     }
     return true
 }
 
+@inline(__always)
+private func approxEqual(_ a: CGFloat, _ b: CGFloat, eps: CGFloat = 0.5) -> Bool { abs(a - b) < eps }
+
+private func resolutionMatches(screen: NSScreen, monitor: Monitor, eps: CGFloat = 0.5) -> Bool {
+    let f = screen.frame
+    return approxEqual(f.width, monitor.totalWidth, eps: eps) && approxEqual(f.height, monitor.totalHeight, eps: eps)
+}
+
 /// Determine if a profile's saved multi-monitor arrangement matches the current setup precisely.
-/// Only monitors present now (matching by localizedName) are considered. Single-monitor profiles are always compatible.
-/// Returns false when any pairwise relation (left/right/center or above/below/center) differs.
+/// A profile is compatible only when:
+/// - The number of connected displays equals the number saved in the profile, and
+/// - Each profile monitor can be matched one-to-one to a connected display with the same resolution, and
+/// - For multiple monitors, the pairwise arrangement (left/right/center and above/below/center) matches exactly.
 func isProfileOrientationCompatible(_ profile: Profile) -> (compatible: Bool, reason: String?) {
-    // First, check if each saved monitor is at least represented by an exact-name match or a resolution-only match.
-    // If any saved monitor has neither, the profile is unavailable.
     let screens = NSScreen.screens
     let epsilon: CGFloat = 0.5
+
+    // Enforce exact monitor count match
+    if screens.count != profile.monitors.count {
+        return (false, "🟢Disabled: requires \(profile.monitors.count) display(s), found \(screens.count)")
+    }
+
+    // Prepare saved rects and candidate screens by resolution
+    let savedRects: [CGRect] = profile.monitors.map { m in
+        CGRect(x: m.frameX, y: m.frameY, width: m.totalWidth, height: m.totalHeight)
+    }
+
+    // Early feasibility check: every monitor must have at least one resolution-matching screen
     for m in profile.monitors {
-        let hasExact = screens.contains { $0.localizedName == m.device }
-        let hasResolution = screens.contains { scr in
-            let f = scr.frame
-            return abs(f.width - m.totalWidth) < epsilon && abs(f.height - m.totalHeight) < epsilon
-        }
-        if !hasExact && !hasResolution { // missing entirely
-            return (false, "🟢Disabled: no connected display matches saved monitor ‘\(m.device)’ by name or resolution")
+        if !screens.contains(where: { resolutionMatches(screen: $0, monitor: m, eps: epsilon) }) {
+            return (false, "🟢Disabled: no connected display matches saved resolution (\(Int(m.totalWidth))×\(Int(m.totalHeight))) for ‘\(m.device)’")
         }
     }
 
-    // If we have two or more exact-name matches, enforce precise pairwise arrangement among those exact matches only.
-    let currentByName = screenFrameInfo()
-    let savedByName = profileFrameInfo(profile)
-    let commonNames = Set(savedByName.keys).intersection(currentByName.keys)
-    if commonNames.count <= 1 { return (true, nil) }
-    let matches = pairwiseArrangementMatches(saved: savedByName, current: currentByName, names: commonNames)
-    return matches ? (true, nil) : (false, "🟢Disabled due to different arrangement among matched displays")
+    // Backtracking search for a one-to-one mapping by resolution that also preserves arrangement
+    let candidates: [[NSScreen]] = profile.monitors.map { m in
+        screens.filter { resolutionMatches(screen: $0, monitor: m, eps: epsilon) }
+    }
+
+    // Order monitors by least candidates first to prune search quickly
+    let indices = candidates.indices.sorted { candidates[$0].count < candidates[$1].count }
+    var used = Set<ObjectIdentifier>()
+    var currentMapping = Array<NSScreen?>(repeating: nil, count: profile.monitors.count)
+
+    func dfs(_ k: Int) -> Bool {
+        if k == indices.count {
+            // Build pairs in original monitor order and validate arrangement
+            var pairs: [(saved: CGRect, current: CGRect)] = []
+            for (idx, m) in profile.monitors.enumerated() {
+                guard let scr = currentMapping[idx] else { return false }
+                pairs.append((saved: savedRects[idx], current: scr.frame))
+            }
+            return pairwiseArrangementMatches(pairs)
+        }
+
+        let monitorIdx = indices[k]
+        for scr in candidates[monitorIdx] {
+            let oid = ObjectIdentifier(scr)
+            if used.contains(oid) { continue }
+            used.insert(oid)
+            currentMapping[monitorIdx] = scr
+
+            if dfs(k + 1) { return true }
+
+            currentMapping[monitorIdx] = nil
+            used.remove(oid)
+        }
+        return false
+    }
+
+    let ok = dfs(0)
+    return ok ? (true, nil) : (false, "🟢Disabled due to different arrangement among connected displays")
 }
 
 // Optional helper to classify a monitor against current setup; useful for UI
@@ -93,11 +136,10 @@ enum MonitorAvailabilityStatus { case exact, resolutionOnly, missing }
 
 func monitorAvailabilityStatus(for monitor: Monitor) -> MonitorAvailabilityStatus {
     let screens = NSScreen.screens
-    if screens.contains(where: { $0.localizedName == monitor.device }) { return .exact }
     let epsilon: CGFloat = 0.5
     if screens.contains(where: { scr in
-        let f = scr.frame
-        return abs(f.width - monitor.totalWidth) < epsilon && abs(f.height - monitor.totalHeight) < epsilon
-    }) { return .resolutionOnly }
+        scr.localizedName == monitor.device && resolutionMatches(screen: scr, monitor: monitor, eps: epsilon)
+    }) { return .exact }
+    if screens.contains(where: { scr in resolutionMatches(screen: scr, monitor: monitor, eps: epsilon) }) { return .resolutionOnly }
     return .missing
 }

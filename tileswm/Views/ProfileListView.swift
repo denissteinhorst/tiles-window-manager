@@ -507,18 +507,17 @@ struct ProfileRowView: View {
 
     private func matchStatus(for monitor: Monitor) -> MatchStatus {
         let screens = NSScreen.screens
-        // Exact name match
-        if screens.contains(where: { $0.localizedName == monitor.device }) {
-            return .exact
-        }
-        // Resolution-only match (within a tiny epsilon to avoid float issues)
         let epsilon: CGFloat = 0.5
+        // Exact requires both same name and same resolution (within epsilon)
+        if screens.contains(where: { scr in
+            let f = scr.frame
+            return scr.localizedName == monitor.device && abs(f.width - monitor.totalWidth) < epsilon && abs(f.height - monitor.totalHeight) < epsilon
+        }) { return .exact }
+        // Resolution-only match (name differs)
         if screens.contains(where: { scr in
             let f = scr.frame
             return abs(f.width - monitor.totalWidth) < epsilon && abs(f.height - monitor.totalHeight) < epsilon
-        }) {
-            return .resolutionOnly
-        }
+        }) { return .resolutionOnly }
         return .missing
     }
 
@@ -529,7 +528,7 @@ struct ProfileRowView: View {
     private func statusHelpText(status: MatchStatus, monitor: Monitor) -> String {
         switch status {
         case .exact:
-            return "Connected: matches ‘\(monitor.device)’"
+            return "Connected: name and resolution match (\(monitor.device))"
         case .resolutionOnly:
             return "Connected: same resolution (name differs)"
         case .missing:
@@ -680,7 +679,7 @@ private struct UnavailableSectionHeader: View {
                     )
 
                 HStack(alignment: .lastTextBaseline) {
-                    Text("🟢Profiles may be unavailable if their saved monitor arrangement doesn't match your current displays, for example differing vertical alignment (top/center/bottom) or missing/renamed monitors.")
+                    Text("🟢Profiles may be unavailable if the number of connected displays differs from the profile, resolutions don't match, or the saved monitor arrangement (left/right/top/center/bottom) differs. Renamed or missing monitors can also disable a profile.")
                         .font(.system(size: 11))
                         .foregroundColor(.secondary)
                         .lineLimit(nil)
