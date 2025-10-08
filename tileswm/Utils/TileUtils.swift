@@ -252,6 +252,41 @@ class TileUtils {
         return updatedProfile
     }
 
+    static func duplicateTile(tile: Tile, on monitor: Monitor, in profile: Profile) -> Profile {
+        var updatedProfile = profile
+        guard let monitorIndex = updatedProfile.monitors.firstIndex(where: { $0.device == monitor.device }) else { return profile }
+        var tiles = updatedProfile.monitors[monitorIndex].tiles
+        let nextZ = tiles.count
+    // Slight offset (now doubled: 48pt right and 48pt down), clamped into monitor bounds and min size preserved
+    let dx: CGFloat = 48
+    let dy: CGFloat = 48
+        var startX = max(0, CGFloat(tile.startX) + dx)
+        var startY = max(0, CGFloat(tile.startY) + dy)
+    let endX = min(CGFloat(monitor.totalWidth), CGFloat(tile.endX) + dx)
+    let endY = min(CGFloat(monitor.totalHeight), CGFloat(tile.endY) + dy)
+        var width = max(150, endX - startX)
+        var height = max(150, endY - startY)
+        // Ensure duplicated tile fits within bounds after min-size enforcement
+        width = min(width, CGFloat(monitor.totalWidth) - startX)
+        height = min(height, CGFloat(monitor.totalHeight) - startY)
+        // If still negative due to extreme offset, clamp start
+        if width < 150 { startX = max(0, CGFloat(monitor.totalWidth) - 150); width = 150 }
+        if height < 150 { startY = max(0, CGFloat(monitor.totalHeight) - 150); height = 150 }
+
+        let dup = Tile(
+            id: UUID(),
+            startX: Double(startX),
+            startY: Double(startY),
+            endX: Double(startX + width),
+            endY: Double(startY + height),
+            zIndex: nextZ,
+            size: "\(Int(width))×\(Int(height))"
+        )
+        tiles.append(dup)
+        updatedProfile.monitors[monitorIndex].tiles = tiles
+        return updatedProfile
+    }
+
     static func handleTileDragEnd(start: CGPoint?, end: CGPoint?, profile: Profile, currentMonitor: Monitor, menuBarHeight: CGFloat) -> Profile? {
         guard let start = start,
               let end = end else {
@@ -262,7 +297,7 @@ class TileUtils {
         return success ? updatedProfile : nil
     }
 
-    static func generateTileView(tile: Tile, monitor: Monitor, menuBarHeight: CGFloat, isOverlayMode: Bool = false, tileOverlayOpacity: Double? = nil, highlightedTileId: UUID? = nil, onPositionChanged: @escaping (CGPoint, CGPoint) -> Void, onDelete: @escaping () -> Void) -> TilePreviewView {
+    static func generateTileView(tile: Tile, monitor: Monitor, menuBarHeight: CGFloat, isOverlayMode: Bool = false, tileOverlayOpacity: Double? = nil, highlightedTileId: UUID? = nil, onPositionChanged: @escaping (CGPoint, CGPoint) -> Void, onDelete: @escaping () -> Void, onDuplicate: @escaping () -> Void) -> TilePreviewView {
         let viewStart = CGPoint(x: tile.startX, y: tile.startY)
         let viewEnd = CGPoint(x: tile.endX, y: tile.endY)
 
@@ -279,12 +314,13 @@ class TileUtils {
             allTiles: monitor.tiles,
             onPositionChanged: onPositionChanged,
             onDelete: onDelete,
+            onDuplicate: onDuplicate,
             tileFillOpacity: tileOverlayOpacity
         )
     }
 
     @ViewBuilder
-    static func tilesForMonitor(_ monitor: Monitor, currentMonitor: Monitor?, profile: Profile, menuBarHeight: CGFloat, isOverlayMode: Bool = false, highlightedTileId: UUID? = nil, onTileUpdate: @escaping (Tile, CGPoint, CGPoint) -> Void, onTileDelete: @escaping (Tile, Monitor) -> Void) -> some View {
+    static func tilesForMonitor(_ monitor: Monitor, currentMonitor: Monitor?, profile: Profile, menuBarHeight: CGFloat, isOverlayMode: Bool = false, highlightedTileId: UUID? = nil, onTileUpdate: @escaping (Tile, CGPoint, CGPoint) -> Void, onTileDelete: @escaping (Tile, Monitor) -> Void, onTileDuplicate: @escaping (Tile, Monitor) -> Void) -> some View {
         Group {
             if let currentMonitor = currentMonitor,
                currentMonitor.device == monitor.device {
@@ -300,9 +336,8 @@ class TileUtils {
                         onPositionChanged: { newStart, newEnd in
                             onTileUpdate(tile, newStart, newEnd)
                         },
-                        onDelete: {
-                            onTileDelete(tile, monitor)
-                        }
+                        onDelete: { onTileDelete(tile, monitor) },
+                        onDuplicate: { if !isOverlayMode { onTileDuplicate(tile, monitor) } }
                     )
                 }
             }
@@ -390,6 +425,12 @@ class TileUtils {
                         from: monitor,
                         windowController: windowController
                     )
+                },
+                onTileDuplicate: { tile, monitor in
+                    // Duplicate and persist through the controller
+                    guard let profile = windowController.updatedProfile else { return }
+                    let updated = duplicateTile(tile: tile, on: monitor, in: profile)
+                    windowController.updateProfile(updated)
                 }
             )
         }

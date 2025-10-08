@@ -15,6 +15,7 @@ struct TilePreviewView: View {
     var allTiles: [Tile] = []
     var onPositionChanged: ((CGPoint, CGPoint) -> Void)?
     var onDelete: (() -> Void)?
+    var onDuplicate: (() -> Void)?
 
     @State private var dragOffset: CGSize = .zero
     @State private var resizeOffset: CGSize = .zero
@@ -57,6 +58,7 @@ struct TilePreviewView: View {
         allTiles: [Tile] = [],
         onPositionChanged: ((CGPoint, CGPoint) -> Void)? = nil,
         onDelete: (() -> Void)? = nil,
+        onDuplicate: (() -> Void)? = nil,
         tileFillOpacity: Double? = nil
     ) {
         self.startPoint = startPoint
@@ -72,6 +74,7 @@ struct TilePreviewView: View {
     self.allTiles = allTiles
         self.onPositionChanged = onPositionChanged
     self.onDelete = onDelete
+    self.onDuplicate = onDuplicate
     self.tileFillOpacity = tileFillOpacity
 
         // Remove the drawing mode setup from initializer to avoid view update errors
@@ -186,7 +189,7 @@ struct TilePreviewView: View {
                 Circle()
                     .stroke(color, lineWidth: 1.5)
                     .frame(width: 12, height: 12)
-                    .padding(.top, 3)
+                    .padding(.top, 0)
                     .padding(.bottom, 2)
                     .padding(.leading, 2)
 
@@ -195,18 +198,18 @@ struct TilePreviewView: View {
                     .stroke(Theme.dangerColor, lineWidth: 1.5)
                     .frame(width: 12, height: 12)
                     .rotationEffect(.degrees(-90))
-                    .padding(.top, 3)
+                    .padding(.top, 0)
                     .padding(.bottom, 2)
                     .padding(.leading, 2)
 
             } else {
                 Image(systemName: "trash")
-                    .font(.system(size: 12, weight: .bold))
+                    .font(.system(size: 14, weight: .regular))
                     .foregroundColor(isCommandKeyPressed ? Theme.dangerColor : color)
                     .onHoverShowPointer()
             }
         }
-                .padding(.top, 4)
+        // Removed extra top padding for better vertical alignment
         .gesture(
             TapGesture()
                 .modifiers(.command)
@@ -240,6 +243,22 @@ struct TilePreviewView: View {
                 isDeletionActive = false
                 fillProgress = 0
             }
+        }
+    }
+
+    // Custom, wider drag handle glyph for better visual balance and affordance
+    private struct DragHandleGlyph: View {
+        var color: Color
+        var width: CGFloat = 22
+        var height: CGFloat = 12
+        var barThickness: CGFloat = 2
+        var body: some View {
+            VStack(spacing: 2) {
+                Capsule().fill(color).frame(width: width, height: barThickness)
+                Capsule().fill(color).frame(width: width, height: barThickness)
+                Capsule().fill(color).frame(width: width, height: barThickness)
+            }
+            .frame(width: width, height: height)
         }
     }
 
@@ -342,6 +361,7 @@ struct TilePreviewView: View {
 
                 // Only show icons if not undersized during preview and not in overlay mode
                 if !(isPreview && isUndersized) && !isOverlayMode {
+                    let tileInset: CGFloat = 6 // uniform distance from stroke for top controls and bottom dimensions
                     if Int(rect.width) <= 150 && Int(rect.height) <= 150 {
                         // Only show exclamation mark when undersized
                         dimensionsView(rect: rect)
@@ -350,12 +370,19 @@ struct TilePreviewView: View {
                         // Normal layout for valid size
                         VStack(alignment: .center, spacing: 4) {
                             // Icons row
-                            HStack(spacing: 12) {
-                                Image(systemName: "line.3.horizontal")
-                                    .font(.system(size: 16, weight: .bold))
+                            HStack(spacing: 10) {
+                                // Duplicate button (consistent bounding box)
+                                Image(systemName: "plus.square.on.square")
+                                    .font(.system(size: 12, weight: .regular))
                                     .foregroundColor(textColor)
-                                    .padding(.horizontal, 8)
-                                    .background(Color.clear)
+                                    .frame(width: 15, height: 15)
+                                    .contentShape(Rectangle())
+                                    .onHoverShowPointer()
+                                    .onTapGesture { onDuplicate?() }
+                                // Wider custom drag handle glyph
+                                DragHandleGlyph(color: textColor, width: 19, height: 9, barThickness: 2)
+                                    .frame(width: 19, height: 15)
+                                    .contentShape(Rectangle())
                                     .gesture(
                                         DragGesture(minimumDistance: 1, coordinateSpace: .global)
                                             .onChanged { value in
@@ -411,22 +438,50 @@ struct TilePreviewView: View {
 
                                 if !isPreview {
                                     deleteButton(color: textColor)
+                                        .frame(width: 15, height: 15)
+                                        .contentShape(Rectangle())
                                 }
                             }
-
-                            // Dimensions row
-                            dimensionsView(rect: rect)
-                                .padding(.horizontal, 8)
-                                .padding(.bottom, 4)
+                            .padding(.vertical, 6)
+                            .padding(.horizontal, 11)
+                            .background(
+                                Capsule().fill(Color.black.opacity(0.22))
+                            )
+                            .overlay(
+                                Capsule().stroke(textColor.opacity(0.25), lineWidth: 0.5)
+                            )
+                            .shadow(color: .black.opacity(0.25), radius: 1, y: 1)
                         }
                         .frame(width: rect.width) // Make VStack full width of tile
-                        .offset(x: rect.minX + dragOffset.width, y: rect.minY + dragOffset.height + 8)
+                        .offset(x: rect.minX + dragOffset.width, y: rect.minY + dragOffset.height + tileInset)
                         .onAppear {
                             NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { event in
                                 isCommandKeyPressed = event.modifierFlags.contains(.command)
                                 return event
                             }
                         }
+
+                        // Dimensions row relocated to bottom of tile with subtle background
+                        ZStack(alignment: .bottom) {
+                            VStack(spacing: 0) {
+                                Spacer(minLength: 0)
+                                dimensionsView(rect: rect)
+                                    .padding(.vertical, 5)
+                                    .padding(.horizontal, 11)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                            .fill(Color.black.opacity(0.22))
+                                    )
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                            .stroke(textColor.opacity(0.25), lineWidth: 0.5)
+                                    )
+                                    .shadow(color: .black.opacity(0.25), radius: 1, y: 1)
+                                    .padding(.bottom, tileInset)
+                            }
+                        }
+                        .frame(width: rect.width, height: rect.height)
+                        .offset(x: rect.minX + dragOffset.width, y: rect.minY + dragOffset.height)
                     }
                 }
 
@@ -625,8 +680,8 @@ struct TilePreviewView: View {
     }
 
     private func highlightBackgroundOpacity() -> Double {
-        // Editor mode retains previous ~50% fill when highlighted
-        guard isOverlayMode else { return 0.505 * opacity }
+        // Editor mode now reduces highlight by 50% for better legibility
+        guard isOverlayMode else { return 0.2525 * opacity }
         let s = sliderValue()
         let base: Double = 0.075
         let value = base + (1.0 - base) * s
