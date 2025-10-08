@@ -307,7 +307,6 @@ final class DatabaseService {
                     guard try db.run(filter.update(
                         profileName <- profile.name,
                         profileOrder <- profile.order,
-                        profileIsActive <- profile.isActive,
                         profileOverlay <- profile.overlayOpacity,
                         profileTileOverlay <- profile.tileOverlayOpacity
                     )) > 0 else {

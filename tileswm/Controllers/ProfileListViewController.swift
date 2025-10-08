@@ -13,6 +13,9 @@ final class ProfileListViewController: ObservableObject {
     private var cancellables = Set<AnyCancellable>()
     private var pendingFocusRefresh: DispatchWorkItem?
     private var lastScreenSignature: String?
+    // Cooldown to prevent rapid re-triggering of Auto-Mapping profile creation
+    private var lastAutoMapCreation: Date = .distantPast
+    private let autoMapCooldown: TimeInterval = 0.12
 
     @Published private(set) var profiles: [Profile] = []
     @Published private(set) var activeProfileId: UUID?
@@ -176,6 +179,11 @@ final class ProfileListViewController: ObservableObject {
     /// Create a profile auto-filled with tiles derived from the current on-screen windows.
     func createAutoMappedProfile() {
         guard store.profiles.count < maxProfiles else { return }
+
+        // Prevent rapid duplicate creations (double-clicks) within a short window
+        let now = Date()
+        if now.timeIntervalSince(lastAutoMapCreation) < autoMapCooldown { return }
+        lastAutoMapCreation = now
         finalizeEdits()
 
         // Build a profile using the snapshot service
@@ -187,12 +195,10 @@ final class ProfileListViewController: ObservableObject {
         if store.createProfile(profile) {
             newProfileId = profile.id
 
-            // Activation heuristic: if no active profile exists, or the current one is nil/incompatible, try activating the new one.
-            let currentActive = store.getActiveProfile()
-            if currentActive == nil {
-                let compat = isProfileOrientationCompatible(profile)
-                if compat.compatible { setActiveProfile(profile) }
-            }
+            // Always activate the newly created auto-mapped profile (if compatible),
+            // so it's selected and ready for immediate use/renaming.
+            let compat = isProfileOrientationCompatible(profile)
+            if compat.compatible { setActiveProfile(profile) }
 
             // Clear new-profile marker after a short delay to let UI auto-focus the name field
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
