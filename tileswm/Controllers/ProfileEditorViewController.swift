@@ -13,6 +13,8 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
     private var menuBarHeightByMonitorId: [String: CGFloat] = [:]
     private var cancellables = Set<AnyCancellable>()
     private var globalStoreCancellable: AnyCancellable?
+    private var persistDebounceWorkItem: DispatchWorkItem?
+    private let persistDebounceInterval: TimeInterval = 0.08 // ~12.5 fps commit rate during gestures
 
     @Published private(set) var updatedProfile: Profile?
     @Published var shouldDismiss: Bool = false
@@ -70,8 +72,36 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
             NSLog("Failed to update profile: no profile controller")
             return
         }
+        // Always update local state immediately for UI responsiveness
         updatedProfile = profile
-        profileController.updateProfile(profile)
+        // During interactive gestures, debounce database writes to keep UI smooth
+        if ProfileEditorViewController.isPerformingTileOperation {
+            scheduleDebouncedPersist(profile, controller: profileController)
+        } else {
+            profileController.updateProfile(profile)
+        }
+    }
+
+    private func scheduleDebouncedPersist(_ profile: Profile, controller: ProfileListViewController) {
+        persistDebounceWorkItem?.cancel()
+        let work = DispatchWorkItem { [weak self, weak controller] in
+            guard let self, let controller else { return }
+            if let latest = self.updatedProfile {
+                controller.updateProfile(latest)
+            } else {
+                controller.updateProfile(profile)
+            }
+        }
+        persistDebounceWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + persistDebounceInterval, execute: work)
+    }
+
+    func flushDebouncedUpdate() {
+        persistDebounceWorkItem?.cancel()
+        persistDebounceWorkItem = nil
+        if let profile = updatedProfile, let controller = profileController {
+            controller.updateProfile(profile)
+        }
     }
 
     func updateProfileAndSave() {
@@ -569,6 +599,8 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
         isPerformingTileOperation = false
         lockedHighlightTileId = nil
         // Don't re-enable here - let the window close handler do it
+        // Ensure the last in-flight changes are persisted immediately
+        ProfileEditorViewController.shared.flushDebouncedUpdate()
     }
 
     // Focus the editor window located at the current mouse location (fallback to first window)
