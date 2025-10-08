@@ -105,7 +105,7 @@ func isProfileOrientationCompatible(_ profile: Profile) -> (compatible: Bool, re
         if k == indices.count {
             // Build pairs in original monitor order and validate arrangement
             var pairs: [(saved: CGRect, current: CGRect)] = []
-            for (idx, m) in profile.monitors.enumerated() {
+            for idx in profile.monitors.indices {
                 guard let scr = currentMapping[idx] else { return false }
                 pairs.append((saved: savedRects[idx], current: scr.frame))
             }
