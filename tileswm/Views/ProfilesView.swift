@@ -51,11 +51,11 @@ struct ProfilesView: View {
                 }
                 .contentShape(Rectangle())
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Add Profile")
+                .accessibilityLabel("🟢Add Profile")
             }
             .disabled(isAddInProgress)
             .keyboardShortcut(.init("n"), modifiers: [.command])
-            .help(isAddInProgress ? "Preparing to add profile…" : "🟢Click to add (hold disabled while animating) – ⌘N for instant add")
+            .help(isAddInProgress ? "🟢Preparing to add profile…" : "🟢Click to add (hold disabled while animating) – ⌘N for instant add")
         }
         .padding(.horizontal, 4)
     }
@@ -371,7 +371,7 @@ private struct ProfileManagerRow: View {
             .frame(width: 24, height: 24)
             .padding(.leading, 2)
             .contentShape(Rectangle())
-            .help(isUnavailable ? "Reordering disabled for unavailable profile" : "🟢Drag to reorder profiles")
+            .help(isUnavailable ? "🟢Reordering disabled for unavailable profile" : "🟢Drag to reorder profiles")
             .onHover { inside in
                 isHandleHover = inside
                 updateCursor()
@@ -430,7 +430,7 @@ private struct ProfileManagerRow: View {
                 if isDeletionActive { cancelDeletion() }
             }
         }, perform: {})
-        .help(isCommandKeyPressed ? "Delete instantly" : "Hold mouse button to delete (or hold ⌘ and click)")
+        .help(isCommandKeyPressed ? "🟢Delete instantly" : "🟢Hold mouse button to delete (or hold ⌘ and click)")
     }
 
     // MARK: - Actions
@@ -524,7 +524,7 @@ private struct UnavailableSectionHeader: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             // Title same font size as toggle and primary color
-            Text("Unavailable Profiles")
+            Text("🟢Unavailable Profiles")
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundColor(Theme.textColor(for: colorScheme))
 
@@ -538,7 +538,7 @@ private struct UnavailableSectionHeader: View {
                     )
 
                 HStack(alignment: .lastTextBaseline) {
-                    Text("Profiles may be unavailable if their saved monitor arrangement doesn't precisely match your current displays, or if some saved monitors are missing or renamed.")
+                    Text("🟢Profiles may be unavailable if their saved monitor arrangement doesn't precisely match your current displays, or if some saved monitors are missing or renamed.")
                         .font(.system(size: 12))
                         .foregroundColor(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -549,7 +549,7 @@ private struct UnavailableSectionHeader: View {
                     Button(action: { showUnavailable.toggle() }) {
                         HStack(spacing: 4) {
                             Image(systemName: showUnavailable ? "chevron.up" : "chevron.down")
-                            Text(showUnavailable ? "Hide" : "Show")
+                            Text(showUnavailable ? "🟢Hide" : "🟢Show")
                         }
                         .font(.system(size: 12, weight: .medium))
                     }
