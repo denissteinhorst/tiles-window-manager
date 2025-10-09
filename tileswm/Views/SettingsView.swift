@@ -26,7 +26,7 @@ struct SettingsView: View {
     @State private var showAutoMapModal = false
     @State private var previousDebugState: Bool = false
     @State private var showWipeProfilesModal = false
-    @State private var showWipeDatabaseConfirmation = false
+    @State private var showWipeDatabaseModal = false
     @State private var escKeyMonitor: Any?
 
     private let preferredInitialTab: SettingsTab?
@@ -87,6 +87,11 @@ struct SettingsView: View {
                     performWipeProfiles()
                 }
             }
+            if showWipeDatabaseModal {
+                WipeDatabaseModal(showModal: $showWipeDatabaseModal) {
+                    handleWipeDatabase()
+                }
+            }
         }
         .background(Color(NSColor.windowBackgroundColor))
         .alert(alertTitle, isPresented: $showAlert) {
@@ -95,14 +100,6 @@ struct SettingsView: View {
             Text(alertMessage)
         }
         // When the window appears or regains focus, recompute profile compatibility and enforce active profile fallback
-        .confirmationDialog(
-            "This action will delete all settings, profiles, and debug data.",
-            isPresented: $showWipeDatabaseConfirmation,
-            titleVisibility: .visible
-        ) {
-            Button("Wipe Database", role: .destructive) { handleWipeDatabase() }
-            Button("Cancel", role: .cancel) { }
-        }
         .onAppear {
             previousDebugState = globalStore.global.isAdvancedDebugEnabled
             SettingsViewController.currentSelectedTab = selectedTab
@@ -126,6 +123,14 @@ struct SettingsView: View {
                                 group: "Informal"
                             )
                             showRestartModal = false
+                            return nil // consume
+                        }
+                        if showWipeProfilesModal {
+                            showWipeProfilesModal = false
+                            return nil // consume
+                        }
+                        if showWipeDatabaseModal {
+                            showWipeDatabaseModal = false
                             return nil // consume
                         }
                     }
@@ -229,7 +234,7 @@ struct SettingsView: View {
                         .onHoverShowPointer()
                     Button("🟢Reset profiles data") { showWipeProfilesModal = true }
                         .onHoverShowPointer()
-                    Button("🟢Wipe database") { showWipeDatabaseConfirmation = true }
+                    Button("🟢Wipe database") { showWipeDatabaseModal = true }
                         .onHoverShowPointer()
                     Spacer()
                     Button {
@@ -289,6 +294,7 @@ struct SettingsView: View {
     }
 
     private func handleWipeDatabase() {
+        showWipeDatabaseModal = false
         do {
             try DatabaseService.shared.wipeDatabase()
             ColorStore.shared.updateAccentColor(for: DefaultConfiguration.accentColorPreference)

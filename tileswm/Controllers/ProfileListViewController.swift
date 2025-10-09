@@ -7,6 +7,7 @@ import Combine
 final class ProfileListViewController: ObservableObject {
     static let shared = ProfileListViewController()
     private let store = ProfileStore.shared
+    private let debugStore = DebugStore.shared
     private let maxProfiles = 99  // maximum number of profiles user can create
     private var monitorCheckTimer: Timer?
     private var lastKnownMonitorState: Set<String> = []
@@ -279,6 +280,24 @@ final class ProfileListViewController: ObservableObject {
     func updateProfile(_ updatedProfile: Profile) {
         // Ensure we're on the main thread for all UI updates
         store.updateProfile(updatedProfile)
+    }
+
+    func resetProfile(_ profile: Profile) {
+        var updated = profile
+        updated.monitors = getConnectedScreens()
+        updated.overlayOpacity = DefaultConfiguration.overlayOpacity
+        updated.tileOverlayOpacity = DefaultConfiguration.tileOverlayOpacity
+        updateProfile(updated)
+
+        if profile.id == activeProfileId {
+            ColorStore.shared.applyActiveProfile(updated)
+        }
+
+        debugStore.addMessage(
+            source: "ProfileListViewController",
+            message: "Profile ‘\(profile.name)’ reset to match current monitors",
+            group: "Profiles"
+        )
     }
 
     // MARK: - Profile Cycling
