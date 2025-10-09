@@ -20,7 +20,7 @@ struct BackupView: View {
             let verticalPadding: CGFloat = 32 // matches outer .padding(.vertical, 16)
             let interSectionSpacing: CGFloat = 16
             let computedHeight = geometry.size.height - nonJsonHeight - interSectionSpacing - verticalPadding
-            let jsonHeight = nonJsonHeight == 0 ? 365 : max(computedHeight, 200)
+            let jsonHeight = nonJsonHeight == 0 ? 150 : max(computedHeight, 200)
 
             VStack(spacing: 16) {
                 // Group the two top sections and measure combined height once
@@ -66,7 +66,7 @@ struct BackupView: View {
                     }
                     .onHoverShowPointer()
                 }
-                Text("🟢Lorem ipsum dolor sit amet, consectetur adipiscing elit")
+                Text("🟢Export your current profiles and settings to a backup file for safekeeping.")
                     .font(.footnote)
                     .foregroundColor(.gray)
             }
@@ -85,7 +85,7 @@ struct BackupView: View {
                     Button("🟢Import Backup...") { handleRestore() }
                         .onHoverShowPointer()
                 }
-                Text("🟢Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua")
+                Text("🟢Import a previously exported backup to restore your profiles and settings \n(e.g., \"tileswm-backup-YYYY-MM-DD-HH-mm-ss.json\").")
                     .font(.footnote)
                     .foregroundColor(.gray)
             }
@@ -98,7 +98,7 @@ struct BackupView: View {
     private func jsonSection(height: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 8) {
-                Text("🟢Backup JSON")
+                Text("🟢Backup Preview")
                     .font(.headline)
                 Text("🟢Raw backup payload (profiles + settings) in formatted JSON")
                     .font(.footnote)
