@@ -30,7 +30,19 @@ struct DebugViewGlobalsObserver: View {
         mirror.children.forEach { child in
             if let label = child.label {
                 let formattedLabel = formatPropertyLabel(label)
-                var value = formatPropertyValue(child.value)
+                var value: String
+                if label == "currentActiveProfile" {
+                    // Show the profile name instead of the UUID, if available
+                    if let raw = unwrapOptional(child.value) as? String,
+                       let uuid = UUID(uuidString: raw),
+                       let profile = ProfileStore.shared.readProfile(byId: uuid) {
+                        value = profile.name
+                    } else {
+                        value = "none"
+                    }
+                } else {
+                    value = formatPropertyValue(child.value)
+                }
                 if label == "debounceDelay" {
                     if let remaining = debounceCountdownRemaining {
                         value += String(format: " (%.2f)", max(remaining, 0.0))
@@ -45,6 +57,13 @@ struct DebugViewGlobalsObserver: View {
         props.append(Property(title: "Database Path", value: databasePath, isCopyable: true))
 
         return props.sorted { $0.title < $1.title }
+    }
+
+    // Unwrap Optional values reflected via Mirror
+    private func unwrapOptional(_ any: Any) -> Any? {
+        let mirror = Mirror(reflecting: any)
+        guard mirror.displayStyle == .optional else { return any }
+        return mirror.children.first?.value
     }
 
     var body: some View {
@@ -124,7 +143,8 @@ struct DebugViewGlobalsObserver: View {
         }
         switch value {
         case let optionalString as Optional<String>:
-            return optionalString ?? "none"
+            let v = optionalString ?? ""
+            return v.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "none" : v
         case is Bool:
             return String(describing: value)
         case let displayable as CustomStringConvertible:

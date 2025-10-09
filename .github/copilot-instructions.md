@@ -141,7 +141,6 @@ tileswm/
 │   ├── Language.swift                  # Language and localization preference model
 │   ├── Monitor.swift                   # Monitor/display configuration and properties
 │   ├── Profile.swift                   # Tiling profile configuration and metadata
-│   ├── SystemInfo.swift                # System information and hardware details model
 │   ├── Tab.swift                       # Tab/workspace organization model (SettingsTab enum)
 │   ├── Tile.swift                      # Individual window tile position and size data
 │   └── UtilityKey.swift                # Keyboard shortcut and utility key definitions
@@ -171,7 +170,6 @@ tileswm/
 │   ├── GetMacOsTaskbarHeight.swift     # Determines macOS menu bar height for calculations
 │   ├── GetProfileInfo.swift            # Extracts metadata from profile configurations
 │   ├── GetScreenResolution.swift       # Obtains screen resolution and display properties
-│   ├── GetSystemInfo.swift             # Collects comprehensive system information
 │   ├── HairlineBorder.swift            # Creates thin border UI elements for visual separation
 │   ├── HexToColor.swift                # Converts hexadecimal color codes to SwiftUI colors
 │   ├── IsValidBackupFilename.swift     # Validates backup file naming conventions

@@ -166,9 +166,13 @@ final class ProfileStore: ObservableObject {
                         self.activeProfile = active
                         self.currentProfile = active
                         ColorStore.shared.applyActiveProfile(active)
+                        // Keep global in sync so DebugView shows the current active profile
+                        self.globalStore.updateActiveProfile(active.id.uuidString)
                     } else {
                         self.activeProfile = nil
                         self.currentProfile = nil
+                        // Clear global active profile reference
+                        self.globalStore.updateActiveProfile(nil)
                     }
                 }
             } catch {
