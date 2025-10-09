@@ -1189,18 +1189,35 @@ class WindowManager {
                     message: "Preconditions are met",
                     group: "Informal"
                 )
-                // Capture current focused window immediately to reuse after drag (sandbox reliability)
                 // Reset drag-context flags
                 wasDraggingSelfWindow = false
-                activeDraggingAXWindow = captureCurrentFocusedAXWindow()
+
+                // Start matching and show overlay IMMEDIATELY to avoid UI delay
                 startTileMatching()
                 showEditorViewAsTransparentOverlay()
-                // Small delay to allow focus handoff (especially right after closing editor),
-                // then re-check capture if we accidentally grabbed self
+
+                // Capture focused window asynchronously so slow AX queries (e.g., Electron)
+                // don't block overlay presentation
+                DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                    guard let self = self else { return }
+                    let captured = self.captureCurrentFocusedAXWindow()
+                    DispatchQueue.main.async { [weak self] in
+                        self?.activeDraggingAXWindow = captured
+                    }
+                }
+
+                // Small delayed revalidation in case focus just changed (e.g., after closing editor)
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
                     guard let self = self else { return }
                     if self.activeDraggingAXWindow == nil || self.wasDraggingSelfWindow {
-                        self.activeDraggingAXWindow = self.captureCurrentFocusedAXWindow()
+                        // Try again off the main thread
+                        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                            guard let self = self else { return }
+                            let recaptured = self.captureCurrentFocusedAXWindow()
+                            DispatchQueue.main.async { [weak self] in
+                                self?.activeDraggingAXWindow = recaptured
+                            }
+                        }
                     }
                 }
             }

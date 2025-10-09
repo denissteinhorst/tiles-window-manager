@@ -362,14 +362,15 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
             contentRect: adjustedFrame,
             styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView],
             backing: .buffered,
-            defer: true
+            defer: false // don't defer to reduce first-show latency
         )
 
     // For overlay, we keep ignoresMouseEvents = true, but still set content
     panel.contentViewController = controller
         panel.backgroundColor = .clear
         panel.isOpaque = false
-        panel.level = .floating
+    // Use a higher level so Electron/Layer-backed windows don't momentarily occlude the overlay
+    panel.level = .mainMenu
         panel.ignoresMouseEvents = true
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary]
         panel.hasShadow = false
@@ -447,8 +448,9 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
         )
         window.setFrame(adjusted, display: true)
 
-        windowController.showWindow(nil)
-        window.orderFrontRegardless()
+    windowController.showWindow(nil)
+    window.orderFrontRegardless()
+    window.makeKeyAndOrderFront(nil)
     }
 
     func windowWillClose(_ notification: Notification) {
