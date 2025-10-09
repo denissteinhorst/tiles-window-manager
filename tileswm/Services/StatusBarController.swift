@@ -1,6 +1,17 @@
 import AppKit
 import Combine
 
+// Unified right-side column alignment used across all menu rows.
+// This matches the visual column where the "Active" indicator ends (just before the divider).
+fileprivate let MenuRightColumnX: CGFloat = 280
+// Width reserved by NSMenu for the leading image column (icon) including native padding.
+// Using a constant keeps custom views and text-only items aligned with icon-bearing rows.
+fileprivate let MenuImageColumnWidth: CGFloat = 28
+// Width typically reserved by NSMenu for the state/checkmark column.
+fileprivate let MenuStateColumnWidth: CGFloat = 18
+// Additional text inset after the image column so right-aligned elements match AppKit's text start.
+fileprivate let MenuTextInsetAfterImage: CGFloat = 22
+
 /// Native status bar controller using a classic NSMenu (system decides placement & style).
 final class StatusBarController: NSObject, NSMenuDelegate {
     static let shared = StatusBarController()
@@ -10,6 +21,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private let profileStore = ProfileStore.shared
     private let globalStore = GlobalStore.shared
     private var cancellables = Set<AnyCancellable>()
+    // All right-aligned helpers (shortcuts, header link) should end at MenuRightColumnX.
 
     private override init() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -31,17 +43,11 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         let menu = NSMenu()
         menu.delegate = self
 
-        // Title / Header (attributed, no icon column impact)
-        let header = NSMenuItem()
-        let headerAttr = NSAttributedString(
-            string: "Tiles Window Manager",
-            attributes: [
-                .font: NSFont.systemFont(ofSize: 12, weight: .semibold)
-            ]
-        )
-        header.attributedTitle = headerAttr
-        header.isEnabled = false
-        menu.addItem(header)
+        // Title / Header: standard item with right-aligned external link icon, aligned to common right column
+    let header = NSMenuItem()
+    header.view = MenuHeaderView(title: "Tiles Window Manager", link: "https://www.steinhorst.dev/tileswm")
+    header.isEnabled = true
+    menu.addItem(header)
         menu.addItem(.separator())
 
         // Accessibility state section
@@ -55,14 +61,28 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             authorize.image = symbol("lock.open")
             menu.addItem(authorize)
             menu.addItem(.separator())
-            addAction(title: "🟢Quit TilesWM", iconSystemName: "xmark", selector: #selector(quitApp), to: menu)
+            addActionWithRightLabel(
+                title: "🟢Quit TilesWM",
+                rightLabel: "⌘Q",
+                iconSystemName: "xmark",
+                selector: #selector(quitApp),
+                to: menu
+            )
         } else {
             // 1. Profiles section (header + list)
             addProfilesSection(to: menu)
             // 2. Divider after profiles list
             menu.addItem(.separator())
-            // 3. Profile Manager
-            addAction(title: "🟢Profile Manager…", iconSystemName: "folder", selector: #selector(openProfileManager), to: menu)
+            // 3. Profile Manager (show current shortcut if defined)
+            let pmShortcut = globalStore.settings.profileManagerShortcut?.displayString
+            let pmHint = pmShortcut.map { spacedShortcut($0) }
+            addActionWithRightLabel(
+            title: "🟢Profile Manager",
+                rightLabel: pmHint,
+                iconSystemName: "folder",
+                selector: #selector(openProfileManager),
+                to: menu
+            )
             // 4. Settings
             addAction(title: "🟢Settings", iconSystemName: "gearshape", selector: #selector(openSettings), to: menu)
             // 5. About
@@ -73,8 +93,14 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             addAction(title: "🟢Test Alert", iconSystemName: "exclamationmark.triangle", selector: #selector(testAlert), to: menu)
             // 8. Divider
             menu.addItem(.separator())
-            // 9. Quit
-            addAction(title: "🟢Quit TilesWM", iconSystemName: "xmark", selector: #selector(quitApp), to: menu)
+            // 9. Quit (show informational shortcut hint)
+            addActionWithRightLabel(
+                title: "🟢Quit TilesWM",
+                rightLabel: "⌘ Q",
+                iconSystemName: "xmark",
+                selector: #selector(quitApp),
+                to: menu
+            )
         }
 
         statusItem.menu = menu
@@ -93,10 +119,21 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         )
         menu.addItem(headerItem)
 
-        // Use the raw stored order (insertion / persisted order) to match Profile Manager exactly
-        for profile in profileStore.profiles {
+    // Order profiles so that available ones show first, then unavailable, both preserving stored order
+        let ordered = profileStore.profiles.sorted { $0.order < $1.order }
+        let availableProfiles = ordered.filter { isProfileOrientationCompatible($0).compatible }
+        let unavailableProfiles = ordered.filter { !isProfileOrientationCompatible($0).compatible }
+
+        let displayProfiles: [Profile] = availableProfiles + unavailableProfiles
+
+        for profile in displayProfiles {
             let item = NSMenuItem()
             item.representedObject = profile.id
+            // Remove the extra left spacing only for active profiles by not reserving the image column.
+            // Keep the spacer for other profiles so their text aligns with icon-bearing rows.
+            if !profile.isActive {
+                item.image = spacerImage()
+            }
 
             let compat = isProfileOrientationCompatible(profile)
             let isEnabled = compat.compatible
@@ -104,27 +141,27 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             if !compat.compatible {
                 item.toolTip = compat.reason
             } else if profile.monitors.isEmpty {
-                item.toolTip = "No monitors configured"
+                item.toolTip = "🟢No monitors configured"
             }
 
-            // Build attributed title with a right-aligned "Active" label when selected
-            let paragraph = NSMutableParagraphStyle()
-            paragraph.tabStops = [NSTextTab(textAlignment: .right, location: 260)]
-            paragraph.defaultTabInterval = 260
-            // Create a variant for enabled items that nudges text 1pt to the right
-            let enabledParagraph = paragraph.mutableCopy() as! NSMutableParagraphStyle
-            enabledParagraph.firstLineHeadIndent = 1
-            enabledParagraph.headIndent = 1
+            // Build attributed title with a right-aligned "Active" label when selected.
+            // If this row doesn't reserve an image column (active profile), compensate so the right column
+            // lines up with icon-bearing rows and other right-aligned hints.
+            let usesImageColumn = !profile.isActive
+            let rightColumn = MenuRightColumnX + (usesImageColumn ? 0 : MenuImageColumnWidth)
+            let baseParagraph = NSMutableParagraphStyle()
+            baseParagraph.tabStops = [NSTextTab(textAlignment: .right, location: rightColumn)]
+            baseParagraph.defaultTabInterval = rightColumn
 
             let title = NSMutableAttributedString(string: profile.name, attributes: [
                 .font: NSFont.systemFont(ofSize: 13),
-                .paragraphStyle: paragraph
+                .paragraphStyle: baseParagraph
             ])
             if profile.isActive {
                 let spacer = NSAttributedString(string: "\t🟢Active", attributes: [
-                    .font: NSFont.systemFont(ofSize: 11, weight: .medium),
+                    .font: NSFont.systemFont(ofSize: 11, weight: .regular),
                     .foregroundColor: NSColor.secondaryLabelColor,
-                    .paragraphStyle: paragraph
+                    .paragraphStyle: baseParagraph
                 ])
                 title.append(spacer)
             }
@@ -134,10 +171,8 @@ final class StatusBarController: NSObject, NSMenuDelegate {
                 item.action = #selector(selectProfile(_:))
                 item.target = self
                 item.isEnabled = true
-                // Apply the 1pt indent to nudge enabled items slightly to the right
-                let adjusted = NSMutableAttributedString(attributedString: title)
-                adjusted.addAttributes([.paragraphStyle: enabledParagraph], range: NSRange(location: 0, length: adjusted.length))
-                item.attributedTitle = adjusted
+                // Keep the exact same paragraph style as other entries so the right column aligns perfectly.
+                item.attributedTitle = title
             } else {
                 // Dim the text and use a custom view so the menu does not highlight on hover.
                 title.addAttributes([
@@ -166,12 +201,64 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         menu.addItem(item)
     }
 
+    private func addActionWithRightLabel(title: String, rightLabel: String?, iconSystemName: String, selector: Selector, to menu: NSMenu) {
+        let item = NSMenuItem()
+        item.action = selector
+        item.target = self
+        let hasIcon = !iconSystemName.isEmpty
+        if hasIcon { item.image = symbol(iconSystemName) }
+
+        // Build an attributed title with a right-aligned muted label (like a shortcut hint)
+        let paragraph = NSMutableParagraphStyle()
+        // Always align to the unified column so shortcut hints end exactly at the divider like the "Active" indicator.
+        paragraph.tabStops = [NSTextTab(textAlignment: .right, location: MenuRightColumnX)]
+        paragraph.defaultTabInterval = MenuRightColumnX
+
+        let titleAttr = NSMutableAttributedString(
+            string: title,
+            attributes: [
+                .font: NSFont.systemFont(ofSize: 13),
+                .paragraphStyle: paragraph
+            ]
+        )
+        if let hint = rightLabel, !hint.isEmpty {
+            let hintAttr = NSAttributedString(
+                string: "\t\(hint)",
+                attributes: [
+                    .font: NSFont.systemFont(ofSize: 11, weight: .regular),
+                    .foregroundColor: NSColor.secondaryLabelColor,
+                    .paragraphStyle: paragraph
+                ]
+            )
+            titleAttr.append(hintAttr)
+        }
+        item.attributedTitle = titleAttr
+        menu.addItem(item)
+    }
+
+    // Insert spaces between characters of a shortcut display (e.g., "⌘⇧D" -> "⌘ ⇧ D").
+    private func spacedShortcut(_ s: String) -> String {
+        return s.map { String($0) }.joined(separator: " ")
+    }
+
     private func symbol(_ name: String) -> NSImage? {
         guard var img = NSImage(systemSymbolName: name, accessibilityDescription: nil) else { return nil }
         let config = NSImage.SymbolConfiguration(pointSize: 14, weight: .regular)
         if let configured = img.withSymbolConfiguration(config) { img = configured }
         img.isTemplate = true
         img.size = NSSize(width: 14, height: 14)
+        return img
+    }
+
+    // Transparent spacer image to reserve the standard icon column width for text-only rows.
+    private func spacerImage() -> NSImage {
+        let size = NSSize(width: 14, height: 14)
+        let img = NSImage(size: size)
+        img.lockFocus()
+        NSColor.clear.setFill()
+        NSBezierPath(rect: NSRect(origin: .zero, size: size)).fill()
+        img.unlockFocus()
+        img.isTemplate = true
         return img
     }
 
@@ -212,6 +299,12 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
     @objc private func requestAccessibility() {
         AccessibilityHelper.shared.requestAccessibilityPermissionAndOpenSettings()
+    }
+
+    @objc private func openWebsite() {
+        if let url = URL(string: "https://www.steinhorst.dev/tileswm") {
+            NSWorkspace.shared.open(url)
+        }
     }
 
     // MARK: - NSMenuDelegate
@@ -281,6 +374,32 @@ private final class DisabledMenuItemView: NSView {
 
     override var isFlipped: Bool { true }
 
+    override func viewDidMoveToSuperview() {
+        super.viewDidMoveToSuperview()
+        if let s = superview {
+            // Match the container width so our right-column math can hit the exact alignment.
+            frame = NSRect(x: 0, y: frame.origin.y, width: s.bounds.width, height: frame.height)
+            needsLayout = true
+            layoutSubtreeIfNeeded()
+        }
+    }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        // Recompute positions when the menu resizes.
+        needsLayout = true
+        layoutSubtreeIfNeeded()
+    }
+
+    override func viewWillDraw() {
+        super.viewWillDraw()
+        if let s = superview, frame.width != s.bounds.width {
+            frame = NSRect(x: 0, y: frame.origin.y, width: s.bounds.width, height: frame.height)
+            needsLayout = true
+            layoutSubtreeIfNeeded()
+        }
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         // Intentionally no hover/selection background
         super.draw(dirtyRect)
@@ -293,5 +412,101 @@ private final class DisabledMenuItemView: NSView {
         let h = max(0, bounds.height - padding.top - padding.bottom)
         // With flipped coordinates, position from top.
         label.frame = NSRect(x: padding.left, y: padding.top, width: w, height: h)
+    }
+}
+
+// MARK: - Header view with primary-colored title and trailing website button
+private final class MenuHeaderView: NSView {
+    private let titleField = NSTextField(labelWithString: "")
+    private let button = NSButton()
+    private let padding = NSEdgeInsets(top: 6, left: 10, bottom: 6, right: 10)
+    private let interItemSpacing: CGFloat = 8
+    private let targetURL: URL?
+
+    init(title: String, link: String) {
+        self.targetURL = URL(string: link)
+        super.init(frame: NSRect(x: 0, y: 0, width: 220, height: 26))
+        wantsLayer = false
+        // Allow the header view to expand to the full menu width so trailing content can align properly.
+        autoresizingMask = [.width]
+
+    // Title: primary color, regular weight for symmetry with helpers
+        titleField.stringValue = title
+    titleField.font = NSFont.systemFont(ofSize: 12, weight: .regular)
+        titleField.textColor = NSColor.labelColor
+        titleField.lineBreakMode = .byTruncatingTail
+        titleField.usesSingleLineMode = true
+        titleField.autoresizingMask = [.width]
+        addSubview(titleField)
+
+        // External website button
+        button.bezelStyle = .texturedRounded
+        button.image = NSImage(systemSymbolName: "arrow.up.right.square", accessibilityDescription: "Open Website")
+        if let img = button.image {
+            let cfg = NSImage.SymbolConfiguration(pointSize: 12, weight: .regular)
+            button.image = img.withSymbolConfiguration(cfg)
+        }
+        button.imagePosition = .imageOnly
+        button.isBordered = false
+        button.toolTip = "Open TilesWM website"
+        button.target = self
+        button.action = #selector(openLink)
+        // Keep the button pinned to the right when the menu resizes.
+        button.autoresizingMask = [.minXMargin]
+        addSubview(button)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    override var intrinsicContentSize: NSSize {
+        // Let the menu decide the full row width; provide only a height.
+        let textSize = titleField.intrinsicContentSize
+        let buttonSize = NSSize(width: 16, height: 16)
+        let height = max(24, max(textSize.height, buttonSize.height) + padding.top + padding.bottom)
+        return NSSize(width: NSView.noIntrinsicMetric, height: height)
+    }
+
+    override var fittingSize: NSSize { intrinsicContentSize }
+    override var isFlipped: Bool { true }
+
+    override func resizeSubviews(withOldSize oldSize: NSSize) {
+        super.resizeSubviews(withOldSize: oldSize)
+        // Ensure subviews are re-laid out when the header view width changes with the menu.
+        self.layoutSubtreeIfNeeded()
+    }
+
+    override func layout() {
+        super.layout()
+        let bounds = self.bounds
+        let buttonSize = NSSize(width: 16, height: 16)
+    // Align the header button with the same right column as other rows (hotkeys/Active indicator).
+    // Account for the state/checkmark and image columns plus the native text inset.
+    let contentLeftForRightColumn = padding.left + MenuStateColumnWidth + MenuImageColumnWidth + MenuTextInsetAfterImage
+        let desiredRightEdge = contentLeftForRightColumn + MenuRightColumnX
+        let rightEdgeLimit = bounds.maxX - padding.right
+        let rightEdge = min(desiredRightEdge, rightEdgeLimit)
+        let buttonX = rightEdge - buttonSize.width
+        let buttonY = padding.top
+        button.frame = NSRect(x: buttonX, y: buttonY, width: buttonSize.width, height: buttonSize.height)
+
+        // Title starts without the image-column padding to remove the leading space.
+        let titleX = padding.left
+        let titleWidth = max(0, buttonX - interItemSpacing - titleX)
+        let titleHeight = max(0, bounds.height - padding.top - padding.bottom)
+        titleField.frame = NSRect(x: titleX, y: padding.top, width: titleWidth, height: titleHeight)
+    }
+
+    @objc private func openLink() {
+        guard let url = targetURL else { return }
+        NSWorkspace.shared.open(url)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        super.mouseDown(with: event)
+        let location = convert(event.locationInWindow, from: nil)
+        if !button.frame.contains(location) {
+            openLink()
+        }
     }
 }

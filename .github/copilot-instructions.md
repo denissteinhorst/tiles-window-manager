@@ -59,6 +59,10 @@ TilesWM is a macOS menu bar application that provides dynamic window tiling func
 
 ## Development Guidelines
 
+### Project Conventions
+
+Always follow apple's [App Review Guidelines](app-review-guidelines.md) so we're compliant with the macOS ecosystem.
+
 ### Code Style & Patterns
 
 - **SwiftUI Declarative Syntax**: Use SwiftUI best practices with proper state management
