@@ -422,6 +422,8 @@ private final class MenuHeaderView: NSView {
     private let padding = NSEdgeInsets(top: 6, left: 10, bottom: 6, right: 10)
     private let interItemSpacing: CGFloat = 8
     private let targetURL: URL?
+    // Fine-tuning to align the header button a touch left for optical alignment with tab-stop content
+    private let rightEdgeNudge: CGFloat = -2
 
     init(title: String, link: String) {
         self.targetURL = URL(string: link)
@@ -485,7 +487,7 @@ private final class MenuHeaderView: NSView {
     let contentLeftForRightColumn = padding.left + MenuStateColumnWidth + MenuImageColumnWidth + MenuTextInsetAfterImage
         let desiredRightEdge = contentLeftForRightColumn + MenuRightColumnX
         let rightEdgeLimit = bounds.maxX - padding.right
-        let rightEdge = min(desiredRightEdge, rightEdgeLimit)
+        let rightEdge = min(desiredRightEdge, rightEdgeLimit) + rightEdgeNudge
         let buttonX = rightEdge - buttonSize.width
         let buttonY = padding.top
         button.frame = NSRect(x: buttonX, y: buttonY, width: buttonSize.width, height: buttonSize.height)
