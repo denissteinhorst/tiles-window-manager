@@ -43,13 +43,13 @@ struct Theme {
         static let settings = WindowConfig(
             width: 800,
             height: 800,
-            title: "Settings"
+            title: "🟢Settings"
         )
 
         static let about = WindowConfig(
             width: 320,
             height: 320,
-            title: "About"
+            title: "🟢About"
         )
     }
 }

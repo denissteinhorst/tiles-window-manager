@@ -45,11 +45,11 @@ class AppWindowManager {
         do {
             try SettingsViewController.shared.showWindow()
         } catch {
-            print("Error opening settings window: \(error)")
+            print("🟢Error opening settings window: \(error)")
 
             // Fallback approach - find and activate settings window directly
             for window in NSApplication.shared.windows {
-                if window.title == "Settings" {
+                if window.title == "🟢Settings" {
                     window.makeKeyAndOrderFront(nil)
                     NSApp.activate(ignoringOtherApps: true)
                     DispatchQueue.main.async {
