@@ -419,7 +419,8 @@ private final class DisabledMenuItemView: NSView {
 private final class MenuHeaderView: NSView {
     private let titleField = NSTextField(labelWithString: "")
     private let button = NSButton()
-    private let padding = NSEdgeInsets(top: 6, left: 10, bottom: 6, right: 10)
+    // Slightly larger bottom padding to avoid clipping glyph descenders (e.g., "g").
+    private let padding = NSEdgeInsets(top: 6, left: 10, bottom: 9, right: 10)
     private let interItemSpacing: CGFloat = 8
     private let targetURL: URL?
     // Fine-tuning to align the header button a touch left for optical alignment with tab-stop content
@@ -432,12 +433,19 @@ private final class MenuHeaderView: NSView {
         // Allow the header view to expand to the full menu width so trailing content can align properly.
         autoresizingMask = [.width]
 
-    // Title: primary color, regular weight for symmetry with helpers
+        // Title: match the primary menu font size so hierarchy feels balanced.
+        titleField.font = NSFont.systemFont(ofSize: 13, weight: .regular)
         titleField.stringValue = title
-    titleField.font = NSFont.systemFont(ofSize: 12, weight: .regular)
         titleField.textColor = NSColor.labelColor
         titleField.lineBreakMode = .byTruncatingTail
         titleField.usesSingleLineMode = true
+        titleField.cell?.usesSingleLineMode = true
+    titleField.cell?.lineBreakMode = .byTruncatingTail
+    titleField.cell?.truncatesLastVisibleLine = true
+        titleField.isBezeled = false
+        titleField.isBordered = false
+        titleField.drawsBackground = false
+        titleField.focusRingType = .none
         titleField.autoresizingMask = [.width]
         addSubview(titleField)
 
@@ -445,7 +453,7 @@ private final class MenuHeaderView: NSView {
         button.bezelStyle = .texturedRounded
         button.image = NSImage(systemSymbolName: "arrow.up.right.square", accessibilityDescription: "Open Website")
         if let img = button.image {
-            let cfg = NSImage.SymbolConfiguration(pointSize: 12, weight: .regular)
+            let cfg = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
             button.image = img.withSymbolConfiguration(cfg)
         }
         button.imagePosition = .imageOnly
@@ -462,10 +470,13 @@ private final class MenuHeaderView: NSView {
     required init?(coder: NSCoder) { nil }
 
     override var intrinsicContentSize: NSSize {
-        // Let the menu decide the full row width; provide only a height.
-        let textSize = titleField.intrinsicContentSize
+        // Let the menu decide the full row width; provide only a height. Ensure the row is tall enough for line height.
         let buttonSize = NSSize(width: 16, height: 16)
-        let height = max(24, max(textSize.height, buttonSize.height) + padding.top + padding.bottom)
+        let font = titleField.font ?? NSFont.systemFont(ofSize: 13)
+        let lineHeight = ceil(font.ascender - font.descender + font.leading)
+        let contentHeight = max(lineHeight, buttonSize.height)
+        // Add a small extra height buffer for safe descender rendering.
+        let height = max(28, contentHeight + padding.top + padding.bottom)
         return NSSize(width: NSView.noIntrinsicMetric, height: height)
     }
 
@@ -488,15 +499,20 @@ private final class MenuHeaderView: NSView {
         let desiredRightEdge = contentLeftForRightColumn + MenuRightColumnX
         let rightEdgeLimit = bounds.maxX - padding.right
         let rightEdge = min(desiredRightEdge, rightEdgeLimit) + rightEdgeNudge
-        let buttonX = rightEdge - buttonSize.width
-        let buttonY = padding.top
-        button.frame = NSRect(x: buttonX, y: buttonY, width: buttonSize.width, height: buttonSize.height)
+    let buttonX = rightEdge - buttonSize.width
+        let availableHeight = max(0, bounds.height - padding.top - padding.bottom)
+        let buttonVerticalArea = max(availableHeight, buttonSize.height)
+        let buttonY = padding.top + floor((buttonVerticalArea - buttonSize.height) / 2)
+    button.frame = NSRect(x: buttonX, y: buttonY, width: buttonSize.width, height: buttonSize.height)
 
         // Title starts without the image-column padding to remove the leading space.
         let titleX = padding.left
         let titleWidth = max(0, buttonX - interItemSpacing - titleX)
-        let titleHeight = max(0, bounds.height - padding.top - padding.bottom)
-        titleField.frame = NSRect(x: titleX, y: padding.top, width: titleWidth, height: titleHeight)
+        let font = titleField.font ?? NSFont.systemFont(ofSize: 13)
+        let lineHeight = ceil(font.ascender - font.descender + font.leading)
+        let verticalArea = max(availableHeight, lineHeight)
+        let centeredY = padding.top + floor((verticalArea - lineHeight) / 2)
+        titleField.frame = NSRect(x: titleX, y: centeredY, width: titleWidth, height: lineHeight).integral
     }
 
     @objc private func openLink() {
