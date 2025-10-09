@@ -1,7 +1,8 @@
 import AppKit
 
-// NOTE: We now enforce precise arrangement matching using exact pairwise relations.
-// No near-aligned tolerance or epsilon is used.
+// Alignment tolerance (in screen points) used when comparing monitor edges/centers.
+// Allows for minor rounding differences macOS may introduce when displays reconnect.
+private let alignmentEpsilon: CGFloat = 1.0
 
 private struct MonitorFrameInfo {
     let name: String
@@ -26,19 +27,19 @@ private func profileFrameInfo(_ profile: Profile) -> [String: CGRect] {
 private enum HRelation: Equatable { case leftAligned, rightAligned, centerAligned, leftOf, rightOf }
 private enum VRelation: Equatable { case topAligned, bottomAligned, centerAligned, above, below }
 
-private func pairwiseRelation(_ a: CGRect, _ b: CGRect) -> (HRelation, VRelation) {
+private func pairwiseRelation(_ a: CGRect, _ b: CGRect, eps: CGFloat = alignmentEpsilon) -> (HRelation, VRelation) {
     // Horizontal relation: exact edge/center alignments first, else ordering by centers
     let h: HRelation
-    if a.minX == b.minX { h = .leftAligned }
-    else if a.maxX == b.maxX { h = .rightAligned }
-    else if a.midX == b.midX { h = .centerAligned }
+    if approxEqual(a.minX, b.minX, eps: eps) { h = .leftAligned }
+    else if approxEqual(a.maxX, b.maxX, eps: eps) { h = .rightAligned }
+    else if approxEqual(a.midX, b.midX, eps: eps) { h = .centerAligned }
     else { h = (a.midX < b.midX) ? .leftOf : .rightOf }
 
     // Vertical relation: exact edge/center alignments first, else ordering by centers
     let v: VRelation
-    if a.maxY == b.maxY { v = .topAligned }
-    else if a.minY == b.minY { v = .bottomAligned }
-    else if a.midY == b.midY { v = .centerAligned }
+    if approxEqual(a.maxY, b.maxY, eps: eps) { v = .topAligned }
+    else if approxEqual(a.minY, b.minY, eps: eps) { v = .bottomAligned }
+    else if approxEqual(a.midY, b.midY, eps: eps) { v = .centerAligned }
     else { v = (a.midY > b.midY) ? .above : .below } // larger midY is visually higher in AppKit
 
     return (h, v)
