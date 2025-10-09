@@ -17,6 +17,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     static let shared = StatusBarController()
 
     private let statusItem: NSStatusItem
+    private let menu = NSMenu()
     private let profileController = ProfileListViewController.shared
     private let profileStore = ProfileStore.shared
     private let globalStore = GlobalStore.shared
@@ -26,6 +27,8 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private override init() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         super.init()
+        menu.delegate = self
+        statusItem.menu = menu
         configureStatusItem()
         rebuildMenu()
         observeProfileChanges()
@@ -40,8 +43,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     }
 
     private func rebuildMenu() {
-        let menu = NSMenu()
-        menu.delegate = self
+        menu.removeAllItems()
 
         // Title / Header: standard item with right-aligned external link icon, aligned to common right column
     let header = NSMenuItem()
@@ -103,6 +105,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             )
         }
 
+        // Ensure the status item references the refreshed menu instance (safe no-op after first assignment).
         statusItem.menu = menu
     }
 
