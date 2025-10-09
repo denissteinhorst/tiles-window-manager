@@ -105,7 +105,7 @@ class BackupService {
         }
         let payload = makeUnifiedPayload(profiles: exportProfiles)
         guard let jsonData = try? encoder().encode(payload),
-              let jsonString = String(data: jsonData, encoding: .utf8) else {
+              let rawJSONString = String(data: jsonData, encoding: .utf8) else {
             completion(false, "Backup Failed! Could not encode backup payload")
             self.debugStore.addMessage(
                 source: "BackupService",
@@ -114,6 +114,9 @@ class BackupService {
             )
             return
         }
+
+        // Normalize colon spacing to be right after the key (e.g., "key": value)
+        let jsonString = formatJSONString(rawJSONString)
 
         showSaveFileDialog(
             defaultFilename: generateBackupFilename(),
@@ -245,6 +248,19 @@ class BackupService {
         let enc = JSONEncoder()
         enc.outputFormatting = [.prettyPrinted, .sortedKeys]
         return enc
+    }
+
+    /// Ensures JSON uses "key": value formatting by removing any spaces before the colon.
+    /// Foundation's JSONEncoder(.prettyPrinted) emits "key" : value; this normalizes it.
+    func formatJSONString(_ string: String) -> String {
+        // Replace any whitespace between a closing quote and a colon
+        // pattern: "\s+: -> ":
+        if let regex = try? NSRegularExpression(pattern: #""\s+:"#) {
+            let range = NSRange(string.startIndex..., in: string)
+            return regex.stringByReplacingMatches(in: string, options: [], range: range, withTemplate: "\":")
+        }
+        // Fallback simple replacement for the common case
+        return string.replacingOccurrences(of: "\" :", with: "\":")
     }
 
     private func appSettings(from settings: BackupPayload.Settings) -> AppSettings {

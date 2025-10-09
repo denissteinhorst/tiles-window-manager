@@ -110,7 +110,7 @@ struct BackupView: View {
                 } else if let prettyJSON = previewJSON {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 0) {
-                            JSONSyntaxHighlightedText(jsonString: prettyJSON)
+                            Text(prettyJSON)
                                 .font(.system(size: 11, design: .monospaced))
                                 .textSelection(.enabled)
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -163,7 +163,7 @@ struct BackupView: View {
                 return
             }
             DispatchQueue.main.async {
-                self.previewJSON = string
+                self.previewJSON = BackupService.shared.formatJSONString(string)
                 self.isLoadingPreview = false
             }
         }
