@@ -516,11 +516,17 @@ private final class MenuHeaderView: NSView {
         let verticalArea = max(availableHeight, lineHeight)
         let centeredY = padding.top + floor((verticalArea - lineHeight) / 2)
         titleField.frame = NSRect(x: titleX, y: centeredY, width: titleWidth, height: lineHeight).integral
+        window?.invalidateCursorRects(for: self)
     }
 
     @objc private func openLink() {
         guard let url = targetURL else { return }
         NSWorkspace.shared.open(url)
+    }
+
+    override func resetCursorRects() {
+        super.resetCursorRects()
+        addCursorRect(button.frame, cursor: .pointingHand)
     }
 
     override func mouseDown(with event: NSEvent) {
