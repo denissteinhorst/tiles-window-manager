@@ -5,7 +5,7 @@ private let _debugStore_baseWindow = DebugStore.shared
 
 enum SettingsWindowMetrics {
     static let minHeight: CGFloat = 550
-    static let maxHeight: CGFloat = 1080
+    static let maxHeight: CGFloat = 1162
 }
 
 enum WindowType: String {
@@ -151,6 +151,11 @@ class BaseWindowController: NSObject, NSWindowDelegate {
 
     private func configureWindow(_ window: NSWindow, title: String) throws {
         window.configureAsTitlelessWindow(title: title)
+        // For the Settings window specifically, hide the zoom (green) button to avoid
+        // oversized states via standard zoom/fullscreen actions.
+        if windowType == .settings {
+            window.standardWindowButton(.zoomButton)?.isHidden = true
+        }
         let didRestore = restoreSettingsWindowState(for: window)
         if !didRestore {
             try centerWindowOnScreen(window)
@@ -211,10 +216,18 @@ class BaseWindowController: NSObject, NSWindowDelegate {
 
     func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
         // Lock width for settings window while allowing height adjustments
-        if let controller = windowController, let type = BaseWindowController.activeWindows.first(where: { $0.value === controller })?.key, type == .settings {
-            // Clamp height between min/max the window was configured with; keep existing width
-            let clampedHeight = min(max(frameSize.height, sender.minSize.height), sender.maxSize.height)
-            return NSSize(width: sender.frame.size.width, height: clampedHeight)
+        if windowType == .settings {
+            // Compute permitted max each time based on screen and hard cap
+            let screen = sender.screen ?? NSScreen.main
+            let minHeight = SettingsWindowMetrics.minHeight
+            var permittedMax = SettingsWindowMetrics.maxHeight
+            if let s = screen {
+                let menuBar = getMacOsTaskbarHeight(forMonitor: s.localizedName)
+                let availableHeight = max(0, s.frame.height - menuBar)
+                permittedMax = max(min(availableHeight, SettingsWindowMetrics.maxHeight), minHeight)
+            }
+            let targetHeight = min(max(frameSize.height, minHeight), permittedMax)
+            return NSSize(width: sender.frame.size.width, height: targetHeight)
         }
         return frameSize
     }
@@ -282,11 +295,31 @@ class BaseWindowController: NSObject, NSWindowDelegate {
             let menuBar = getMacOsTaskbarHeight(forMonitor: screen.localizedName)
             let availableHeight = max(0, screen.frame.height - menuBar)
             let permittedMax = max(min(availableHeight, SettingsWindowMetrics.maxHeight), minHeight)
+            // Apply both frame and content caps to be extra strict
             window.maxSize = NSSize(width: window.maxSize.width, height: permittedMax)
+            window.contentMaxSize = NSSize(width: window.contentMaxSize.width, height: permittedMax)
             return
         }
         let permittedMax = SettingsWindowMetrics.maxHeight
         window.maxSize = NSSize(width: window.maxSize.width, height: permittedMax)
+        window.contentMaxSize = NSSize(width: window.contentMaxSize.width, height: permittedMax)
+    }
+
+    // Ensure the system "zoom" behavior (double-click title bar or menu Zoom)
+    // does not exceed our max height for the Settings window.
+    func windowWillUseStandardFrame(_ window: NSWindow, defaultFrame newFrame: NSRect) -> NSRect {
+        guard windowType == .settings else { return newFrame }
+        let minHeight = SettingsWindowMetrics.minHeight
+        var permittedMax = SettingsWindowMetrics.maxHeight
+        if let s = window.screen ?? NSScreen.main {
+            let menuBar = getMacOsTaskbarHeight(forMonitor: s.localizedName)
+            let availableHeight = max(0, s.frame.height - menuBar)
+            permittedMax = max(min(availableHeight, SettingsWindowMetrics.maxHeight), minHeight)
+        }
+        var frame = newFrame
+        frame.size.width = window.frame.size.width // keep fixed width behavior
+        frame.size.height = min(max(newFrame.size.height, minHeight), permittedMax)
+        return frame
     }
 
     func windowDidMove(_ notification: Notification) {
