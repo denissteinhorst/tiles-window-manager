@@ -297,6 +297,7 @@ private struct ProfileManagerRow: View {
     var body: some View {
         let isSelectable = profile.monitors.map { matchStatus(for: $0) }.allSatisfy { $0 != .missing }
         let compatibility = isProfileOrientationCompatible(profile)
+        let applyHover = rowHovered && isAppActive && !profile.isActive
 
         HStack(alignment: .center, spacing: 12) {
             VStack(spacing: 6) {
@@ -338,7 +339,8 @@ private struct ProfileManagerRow: View {
                                 HStack(spacing: 8) {
                                     Image(systemName: "display")
                                         .font(.system(size: 11, weight: .regular))
-                                        .foregroundColor(.secondary.opacity(isUnavailable ? 0.9 : 1))
+                                        .foregroundColor(color(for: status).opacity(isUnavailable ? 0.85 : 1))
+                                        .help(statusHelpText(status: status, monitor: monitor))
 
                                     Text(monitor.device)
                                         .font(.system(size: 11, weight: .semibold))
@@ -352,11 +354,6 @@ private struct ProfileManagerRow: View {
                                         .font(.system(size: 11))
                                         .monospacedDigit()
                                         .foregroundColor(.secondary.opacity(isUnavailable ? 0.9 : 1))
-
-                                    Circle()
-                                        .fill(color(for: status))
-                                        .frame(width: 6, height: 6)
-                                        .help(statusHelpText(status: status, monitor: monitor))
                                 }
                             }
                         }
@@ -394,7 +391,6 @@ private struct ProfileManagerRow: View {
         .padding(.horizontal, 10)
         .background(
             ZStack {
-                let applyHover = rowHovered && isAppActive && !profile.isActive
                 // Base fill (neutral background; no accent tint for active)
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .fill(Color(nsColor: .windowBackgroundColor))
@@ -414,10 +410,10 @@ private struct ProfileManagerRow: View {
             }
         )
     .shadow(
-        color: Color.black.opacity((rowHovered && isAppActive && !profile.isActive) ? (colorScheme == .dark ? 0.35 : 0.10) : (colorScheme == .dark ? 0.25 : 0.06)),
-        radius: (rowHovered && isAppActive && !profile.isActive) ? 10 : 6,
+        color: Color.black.opacity(applyHover ? (colorScheme == .dark ? 0.35 : 0.10) : (colorScheme == .dark ? 0.25 : 0.06)),
+        radius: applyHover ? 10 : 6,
         x: 0,
-        y: (rowHovered && isAppActive && !profile.isActive) ? 6 : 3
+        y: applyHover ? 6 : 3
     )
         .opacity(isUnavailable ? 1 : ((isSelectable && compatibility.compatible) ? 1 : 0.45))
         .onTapGesture { if isSelectable && compatibility.compatible && !isUnavailable { controller.setActiveProfile(profile) } }
@@ -554,7 +550,7 @@ private struct ProfileManagerRow: View {
     private func color(for status: MatchStatus) -> Color {
         switch status {
         case .exact: return .green
-        case .resolutionOnly: return .yellow
+        case .resolutionOnly: return .orange
         case .missing: return .red
         }
     }
