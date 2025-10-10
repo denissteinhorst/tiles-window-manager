@@ -316,6 +316,17 @@ final class ProfileListViewController: ObservableObject {
         store.moveProfile(fromOffsets: fromOffsets, toOffset: toOffset)
     }
 
+    func moveProfile(_ profile: Profile, direction: Int) {
+        let ordered = profiles.sorted { $0.order < $1.order }
+        guard let currentIndex = ordered.firstIndex(where: { $0.id == profile.id }) else { return }
+
+        let targetIndex = currentIndex + direction
+        guard targetIndex >= 0, targetIndex < ordered.count else { return }
+
+        let toOffset = direction > 0 ? min(targetIndex + 1, ordered.count) : targetIndex
+        moveProfile(fromOffsets: IndexSet(integer: currentIndex), toOffset: toOffset)
+    }
+
     func deleteProfile(_ profile: Profile) {
         if profile.isActive {
             let remainingProfiles = profiles.filter { $0.id != profile.id }

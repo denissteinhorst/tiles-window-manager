@@ -1,5 +1,4 @@
 import SwiftUI
-import UniformTypeIdentifiers
 import AppKit
 
 struct ProfilesView: View {
@@ -11,9 +10,6 @@ struct ProfilesView: View {
     @State private var isAddInProgress = false
     @State private var addFillProgress: CGFloat = 0
     @State private var addTimer: Timer?
-    // Drag reorder state
-    @State private var dragItem: Profile? = nil
-    @State private var dragOverId: UUID? = nil
     // Unavailable section collapse toggle
     @State private var showUnavailable: Bool = false
 
@@ -89,34 +85,21 @@ struct ProfilesView: View {
                             let ordered = profileStore.profiles.sorted { $0.order < $1.order }
                             let available = ordered.filter { isProfileOrientationCompatible($0).compatible }
                             let unavailable = ordered.filter { !isProfileOrientationCompatible($0).compatible }
+                            let availableIndices: [Int] = available.compactMap { p in ordered.firstIndex(where: { $0.id == p.id }) }
 
-                            // Available Profiles (reorderable)
-                            ForEach(available) { profile in
-                                if dragOverId == profile.id && dragItem?.id != profile.id {
-                                    ProfileDragPlaceholder()
-                                        .transition(.opacity.combined(with: .scale))
-                                }
-
+                            // Available Profiles
+                            ForEach(Array(available.enumerated()), id: \.element.id) { index, profile in
                                 ProfileManagerRow(
                                     profile: profile,
                                     controller: controller,
                                     autoEdit: profile.id == controller.newProfileId,
-                                    dragItem: $dragItem,
-                                    dragOverId: $dragOverId,
+                                    canMoveUp: index > 0,
+                                    canMoveDown: index < available.count - 1,
+                                    onMoveUp: { moveProfileWithinSection(profile: profile, ordered: ordered, sectionIndices: availableIndices, sectionIndex: index, direction: -1) },
+                                    onMoveDown: { moveProfileWithinSection(profile: profile, ordered: ordered, sectionIndices: availableIndices, sectionIndex: index, direction: 1) },
                                     onRequestDuplicate: { duplicateProfile($0) }
                                 )
                                 .id(profile.id)
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 8)
-                                        .stroke(ColorStore.shared.accentColor.opacity(dragOverId == profile.id ? 0.55 : 0), lineWidth: 1)
-                                )
-                                .onDrop(of: [UTType.text], delegate: ProfileReorderDropDelegate(
-                                    target: profile,
-                                    profiles: ordered,
-                                    controller: controller,
-                                    dragItem: $dragItem,
-                                    dragOverId: $dragOverId
-                                ))
                             }
 
                             // Divider between available and unavailable sections
@@ -130,14 +113,17 @@ struct ProfilesView: View {
                                 UnavailableSectionHeader(showUnavailable: $showUnavailable)
 
                                 if showUnavailable {
+                                    let unavailableIndices: [Int] = unavailable.compactMap { p in ordered.firstIndex(where: { $0.id == p.id }) }
                                     VStack(spacing: 0) {
-                                        ForEach(unavailable) { profile in
+                                        ForEach(Array(unavailable.enumerated()), id: \.element.id) { index, profile in
                                             ProfileManagerRow(
                                                 profile: profile,
                                                 controller: controller,
                                                 autoEdit: false,
-                                                dragItem: $dragItem,
-                                                dragOverId: $dragOverId,
+                                                canMoveUp: index > 0,
+                                                canMoveDown: index < unavailable.count - 1,
+                                                onMoveUp: { moveProfileWithinSection(profile: profile, ordered: ordered, sectionIndices: unavailableIndices, sectionIndex: index, direction: -1) },
+                                                onMoveDown: { moveProfileWithinSection(profile: profile, ordered: ordered, sectionIndices: unavailableIndices, sectionIndex: index, direction: 1) },
                                                 isUnavailable: true,
                                                 onRequestDuplicate: { duplicateProfile($0) }
                                             )
@@ -149,7 +135,6 @@ struct ProfilesView: View {
                             }
                         }
                         .padding(.vertical, 4)
-                        .animation(nil, value: dragOverId)
                     }
                     .onChange(of: controller.newProfileId) { _, newValue in
                         guard let newId = newValue else { return }
@@ -176,6 +161,24 @@ struct ProfilesView: View {
 
     private func duplicateProfile(_ profile: Profile) {
         controller.duplicateProfile(profile)
+    }
+
+    @MainActor
+    private func moveProfileWithinSection(profile: Profile, ordered: [Profile], sectionIndices: [Int], sectionIndex: Int, direction: Int) {
+        let newSectionIndex = sectionIndex + direction
+        guard newSectionIndex >= 0, newSectionIndex < sectionIndices.count else { return }
+
+        guard let currentGlobalIndex = ordered.firstIndex(where: { $0.id == profile.id }) else { return }
+        let targetGlobalIndex = sectionIndices[newSectionIndex]
+
+        let toOffset = (targetGlobalIndex > currentGlobalIndex) ? targetGlobalIndex + 1 : targetGlobalIndex
+        controller.moveProfile(fromOffsets: IndexSet(integer: currentGlobalIndex), toOffset: toOffset)
+        performMoveFeedback()
+    }
+
+    @MainActor
+    private func performMoveFeedback() {
+        NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
     }
 
     // MARK: - Deferred Add Logic
@@ -252,8 +255,6 @@ struct ProfilesView: View {
 private struct ProfileManagerRow: View {
     let profile: Profile
     @ObservedObject var controller: ProfileListViewController
-    @Binding var dragItem: Profile?
-    @Binding var dragOverId: UUID?
     @Environment(\.colorScheme) private var colorScheme
     @State private var isAppActive: Bool = NSApplication.shared.isActive
     @State private var isEditing: Bool
@@ -263,51 +264,47 @@ private struct ProfileManagerRow: View {
     @State private var deleteTimer: Timer?
     @State private var isCommandKeyPressed = false
     let autoEdit: Bool
+    let canMoveUp: Bool
+    let canMoveDown: Bool
+    let onMoveUp: () -> Void
+    let onMoveDown: () -> Void
     var isUnavailable: Bool = false
     let onRequestDuplicate: (Profile) -> Void
-    @State private var isHandleHover = false
-    @State private var isHandleDragging = false
 
     init(profile: Profile,
          controller: ProfileListViewController,
          autoEdit: Bool,
-         dragItem: Binding<Profile?>,
-         dragOverId: Binding<UUID?>,
+         canMoveUp: Bool,
+         canMoveDown: Bool,
+         onMoveUp: @escaping () -> Void,
+         onMoveDown: @escaping () -> Void,
          isUnavailable: Bool = false,
          onRequestDuplicate: @escaping (Profile) -> Void) {
         self.profile = profile
         self.controller = controller
         self.autoEdit = autoEdit
+        self.canMoveUp = canMoveUp
+        self.canMoveDown = canMoveDown
+        self.onMoveUp = onMoveUp
+        self.onMoveDown = onMoveDown
         self.isUnavailable = isUnavailable
         self.onRequestDuplicate = onRequestDuplicate
-        _dragItem = dragItem
-        _dragOverId = dragOverId
         _editingName = State(initialValue: profile.name)
         _isEditing = State(initialValue: autoEdit)
     }
 
     var body: some View {
-        // Selectable when every saved monitor has at least an exact-name or resolution-only match among current screens
         let isSelectable = profile.monitors.map { matchStatus(for: $0) }.allSatisfy { $0 != .missing }
         let compatibility = isProfileOrientationCompatible(profile)
-        HStack(alignment: .center, spacing: 12) {
-            // Drag handle (burger icon) with proper macOS hand cursor behavior
-            dragHandleView()
 
-            // Dedicated preview column
-            MiniProfileTilesView(profileId: profile.id)
-                .frame(width: 90, height: 70)
-                .padding(6)
-                .background(
-                    RoundedRectangle(cornerRadius: 6)
-                        .fill(Color.secondary.opacity(0.05))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 6)
-                        .stroke(Color.secondary.opacity(0.15), lineWidth: 1)
-                )
+        HStack(alignment: .top, spacing: 12) {
+            VStack(spacing: 6) {
+                moveButton(systemName: "chevron.up", isEnabled: canMoveUp, action: onMoveUp, accessibilityLabel: "Move profile up")
+                moveButton(systemName: "chevron.down", isEnabled: canMoveDown, action: onMoveDown, accessibilityLabel: "Move profile down")
+            }
+            .padding(.top, 6)
 
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
                     if isEditing {
                         EditableProfileNameView(text: $editingName) { submitProfileName() }
@@ -345,7 +342,6 @@ private struct ProfileManagerRow: View {
                     }
                 }
 
-                // Monitor list with clearer separation
                 if !profile.monitors.isEmpty {
                     VStack(alignment: .leading, spacing: 2) {
                         ForEach(Array(profile.monitors.enumerated()), id: \.element.device) { index, monitor in
@@ -367,9 +363,8 @@ private struct ProfileManagerRow: View {
                     }
                 }
             }
-            .frame(maxHeight: .infinity, alignment: .center)
         }
-        .padding(.vertical, 12) // increased general padding between profiles
+        .padding(.vertical, 12)
         .padding(.horizontal, 10)
         .background(
             RoundedRectangle(cornerRadius: 8)
@@ -379,10 +374,8 @@ private struct ProfileManagerRow: View {
                         .stroke(profile.isActive ? (isAppActive ? ColorStore.shared.accentColor : Color.secondary.opacity(0.6)) : Color.gray.opacity(0.2), lineWidth: profile.isActive ? 1.2 : 1)
                 )
         )
-    .opacity(dragItem?.id == profile.id ? 0.35 : (isUnavailable ? 1 : ((isSelectable && compatibility.compatible) ? 1 : 0.45)))
-        .scaleEffect(dragItem?.id == profile.id ? 0.97 : 1)
-        .animation(.spring(response: 0.28, dampingFraction: 0.83), value: dragItem?.id == profile.id)
-    .onTapGesture { if isSelectable && compatibility.compatible && !isUnavailable { controller.setActiveProfile(profile) } }
+        .opacity(isUnavailable ? 1 : ((isSelectable && compatibility.compatible) ? 1 : 0.45))
+        .onTapGesture { if isSelectable && compatibility.compatible && !isUnavailable { controller.setActiveProfile(profile) } }
         .onAppear {
             addFlagMonitor()
             if autoEdit { isEditing = true }
@@ -396,46 +389,19 @@ private struct ProfileManagerRow: View {
         .onReceive(controller.$shouldFinalizeEdits) { finalize in
             if finalize && isEditing { submitProfileName() }
         }
-        .onDisappear {
-            if dragOverId == profile.id { dragOverId = nil }
-            resetCursor()
-        }
     }
 
-    // Conditionally attach onDrag without complex chained generics to help the compiler
     @ViewBuilder
-    private func dragHandleView() -> some View {
-        let base = Image(systemName: "line.3.horizontal")
-            .font(.system(size: 12, weight: .medium))
-            .foregroundColor(.secondary)
-            .frame(width: 24, height: 24)
-            .padding(.leading, 2)
-            .contentShape(Rectangle())
-            .help(isUnavailable ? "🟢Reordering disabled for unavailable profile" : "🟢Drag to reorder profiles")
-            .onHover { inside in
-                isHandleHover = inside
-                updateCursor()
-            }
-
-        if isUnavailable {
-            base
-                .onDisappear { resetCursor() }
-        } else {
-            base
-                .onDrag {
-                    dragItem = profile
-                    isHandleDragging = true
-                    updateCursor()
-                    return NSItemProvider(object: profile.name as NSString)
-                }
-                .onChange(of: dragItem?.id) { _, newValue in
-                    if (newValue != profile.id || newValue == nil) && isHandleDragging {
-                        isHandleDragging = false
-                        updateCursor()
-                    }
-                }
-                .onDisappear { resetCursor() }
+    private func moveButton(systemName: String, isEnabled: Bool, action: @escaping () -> Void, accessibilityLabel: String) -> some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: 12, weight: .regular))
+                .frame(width: 22, height: 22)
         }
+        .buttonStyle(.plain)
+        .disabled(!isEnabled)
+        .foregroundColor(isEnabled ? .secondary : Color.secondary.opacity(0.4))
+        .help(isEnabled ? accessibilityLabel : "Reorder not available")
     }
 
     private var deleteButton: some View {
@@ -576,24 +542,6 @@ private struct ProfileManagerRow: View {
             attemptDeferredFocus(triesRemaining: triesRemaining - 1)
         }
     }
-
-    // MARK: - Cursor Handling
-    private func updateCursor() {
-        // Use open hand on hover, closed hand while dragging, arrow otherwise.
-        if isHandleDragging {
-            NSCursor.closedHand.set()
-        } else if isHandleHover {
-            NSCursor.openHand.set()
-        } else {
-            NSCursor.arrow.set()
-        }
-    }
-
-    private func resetCursor() {
-        isHandleHover = false
-        isHandleDragging = false
-        NSCursor.arrow.set()
-    }
 }
 
 // MARK: - Unavailable Section Header with description and toggle
@@ -648,48 +596,4 @@ private struct UnavailableSectionHeader: View {
         }
         .padding(.horizontal, 4)
     }
-}
-
-// Uses shared AvailableWidthKey from Utils/PreferenceKeys.swift
-
-private struct ProfileDragPlaceholder: View {
-    var body: some View {
-        RoundedRectangle(cornerRadius: 8)
-            .strokeBorder(ColorStore.shared.accentColor.opacity(0.4), style: StrokeStyle(lineWidth: 1, dash: [6, 4]))
-            .background(
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(ColorStore.shared.accentColor.opacity(0.12))
-            )
-            .frame(height: 78)
-            .padding(.horizontal, 10)
-            .accessibilityHidden(true)
-    }
-}
-
-// MARK: - Reorder Drop Delegate
-private struct ProfileReorderDropDelegate: DropDelegate {
-    let target: Profile
-    let profiles: [Profile]
-    let controller: ProfileListViewController
-    @Binding var dragItem: Profile?
-    @Binding var dragOverId: UUID?
-
-    func dropEntered(info: DropInfo) {
-        guard let dragging = dragItem, dragging.id != target.id else { return }
-        // Only update highlight; actual reordering happens on performDrop to avoid jitter.
-        dragOverId = target.id
-    }
-
-    func performDrop(info: DropInfo) -> Bool {
-        defer { dragItem = nil; dragOverId = nil }
-        guard let dragging = dragItem, dragging.id != target.id else { return true }
-        // Use latest ordered list from controller to compute accurate indices
-        let ordered = controller.profiles.sorted { $0.order < $1.order }
-        guard let fromIndex = ordered.firstIndex(where: { $0.id == dragging.id }),
-              let toIndex = ordered.firstIndex(where: { $0.id == target.id }) else { return true }
-        controller.moveProfile(fromOffsets: IndexSet(integer: fromIndex), toOffset: toIndex > fromIndex ? toIndex + 1 : toIndex)
-        return true
-    }
-    func dropExited(info: DropInfo) { if dragOverId == target.id { dragOverId = nil } }
-    func validateDrop(info: DropInfo) -> Bool { true }
 }
