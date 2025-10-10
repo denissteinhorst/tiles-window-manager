@@ -263,6 +263,7 @@ private struct ProfileManagerRow: View {
     @State private var fillProgress: CGFloat = 0
     @State private var deleteTimer: Timer?
     @State private var isCommandKeyPressed = false
+    @State private var rowHovered: Bool = false
     let autoEdit: Bool
     let canMoveUp: Bool
     let canMoveDown: Bool
@@ -392,19 +393,40 @@ private struct ProfileManagerRow: View {
         .padding(.vertical, 12)
         .padding(.horizontal, 10)
         .background(
-            RoundedRectangle(cornerRadius: 8)
-                .fill(Color(nsColor: .windowBackgroundColor))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8)
-                        .stroke(profile.isActive ? (isAppActive ? ColorStore.shared.accentColor : Color.secondary.opacity(0.6)) : Color.gray.opacity(0.2), lineWidth: profile.isActive ? 1.2 : 1)
-                )
+            ZStack {
+                let applyHover = rowHovered && isAppActive && !profile.isActive
+                // Base fill (neutral background; no accent tint for active)
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Color(nsColor: .windowBackgroundColor))
+
+                // Hover highlight layer
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(applyHover ? Color.primary.opacity(colorScheme == .dark ? 0.06 : 0.035) : Color.clear)
+
+                // Border stroke (accent when active, slightly stronger on hover)
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .stroke(
+                        profile.isActive
+                        ? (isAppActive ? ColorStore.shared.accentColor : Color.secondary.opacity(0.6))
+                        : (applyHover ? Color.gray.opacity(0.35) : Color.gray.opacity(0.2)),
+                        lineWidth: profile.isActive ? 1.2 : 1
+                    )
+            }
         )
+    .shadow(
+        color: Color.black.opacity((rowHovered && isAppActive && !profile.isActive) ? (colorScheme == .dark ? 0.35 : 0.10) : (colorScheme == .dark ? 0.25 : 0.06)),
+        radius: (rowHovered && isAppActive && !profile.isActive) ? 10 : 6,
+        x: 0,
+        y: (rowHovered && isAppActive && !profile.isActive) ? 6 : 3
+    )
         .opacity(isUnavailable ? 1 : ((isSelectable && compatibility.compatible) ? 1 : 0.45))
         .onTapGesture { if isSelectable && compatibility.compatible && !isUnavailable { controller.setActiveProfile(profile) } }
         .onAppear {
             addFlagMonitor()
             if autoEdit { isEditing = true }
         }
+    .onHover { hovering in rowHovered = isAppActive ? hovering : false }
+        .animation(.easeInOut(duration: 0.12), value: rowHovered)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             isAppActive = true
         }
