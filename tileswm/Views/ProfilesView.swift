@@ -326,22 +326,32 @@ private struct ProfileManagerRow: View {
                     }
 
                     if !profile.monitors.isEmpty {
-                        VStack(alignment: .leading, spacing: 2) {
-                            ForEach(Array(profile.monitors.enumerated()), id: \.element.device) { index, monitor in
+                        VStack(alignment: .leading, spacing: 4) {
+                            ForEach(Array(profile.monitors.enumerated()), id: \.element.device) { _, monitor in
                                 let status = matchStatus(for: monitor)
-                                HStack(spacing: 6) {
-                                    Text("🟢Monitor \(index + 1):")
-                                        .fontWeight(.medium)
+                                HStack(spacing: 8) {
+                                    Image(systemName: "display")
+                                        .font(.system(size: 11, weight: .regular))
+                                        .foregroundColor(.secondary.opacity(isUnavailable ? 0.9 : 1))
+
                                     Text(monitor.device)
-                                    Text(resolutionText(for: monitor))
-                                        .foregroundColor(.secondary)
+                                        .font(.system(size: 11, weight: .semibold))
+                                        .foregroundColor(Theme.textColor(for: colorScheme).opacity(isUnavailable ? 0.9 : 1))
+
+                                    Text("·")
+                                        .font(.system(size: 11))
+                                        .foregroundColor(.secondary.opacity(isUnavailable ? 0.9 : 1))
+
+                                    Text("\(Int(monitor.totalWidth)) × \(Int(monitor.totalHeight))")
+                                        .font(.system(size: 11))
+                                        .monospacedDigit()
+                                        .foregroundColor(.secondary.opacity(isUnavailable ? 0.9 : 1))
+
                                     Circle()
                                         .fill(color(for: status))
                                         .frame(width: 6, height: 6)
                                         .help(statusHelpText(status: status, monitor: monitor))
                                 }
-                                .font(.system(size: 10))
-                                .foregroundColor(.secondary.opacity(isUnavailable ? 0.9 : 1))
                             }
                         }
                     }
