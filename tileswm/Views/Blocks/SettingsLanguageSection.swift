@@ -10,29 +10,36 @@ struct SettingsLanguageSection: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading) {
-                HStack {
-                    Text("🟢Language")
-                        .font(Theme.Typography.sectionTitle)
-                    Spacer()
-                    selectBox(
-                        title: "🟢Language",
-                        items: Language.allCases,
-                        selectedItem: selectedLanguage
-                    ) { language in
-                        selectedLanguage = language
-                        globalStore.updateLanguage(language)
+        VStack(alignment: .leading, spacing: 4) {
+            Text("🟢Internationalization")
+                .font(.system(size: 13, weight: .semibold))
+
+            GroupBox {
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("🟢Language")
+                            .font(Theme.Typography.sectionTitle)
+                        Spacer()
+                        selectBox(
+                            title: "🟢Language",
+                            items: Language.allCases,
+                            selectedItem: selectedLanguage
+                        ) { language in
+                            selectedLanguage = language
+                            globalStore.updateLanguage(language)
+                        }
                     }
+
+                    Text("🟢Here you can choose your preferred language language")
+                        .font(Theme.Typography.sectionBody)
+                        .foregroundColor(.gray)
+                        .frame(maxWidth: 500, alignment: .leading)
                 }
-                Text("🟢Here you can choose your preferred language language")
-                    .font(Theme.Typography.sectionBody)
-                    .foregroundColor(.gray)
-                    .frame(maxWidth: 500, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(4)
             }
+            .frame(maxWidth: .infinity)
         }
-        .padding(16)
-        .hairlineBorder()
         .padding(.horizontal, 16)
         .onChange(of: globalStore.global.language) { _, newValue in
             if let newValue, newValue != selectedLanguage {

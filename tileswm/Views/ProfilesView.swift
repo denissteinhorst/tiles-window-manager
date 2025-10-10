@@ -256,14 +256,12 @@ private struct ProfileManagerRow: View {
     let profile: Profile
     @ObservedObject var controller: ProfileListViewController
     @Environment(\.colorScheme) private var colorScheme
-    @State private var isAppActive: Bool = NSApplication.shared.isActive
     @State private var isEditing: Bool
     @State private var editingName: String
     @State private var isDeletionActive = false
     @State private var fillProgress: CGFloat = 0
     @State private var deleteTimer: Timer?
     @State private var isCommandKeyPressed = false
-    @State private var rowHovered: Bool = false
     let autoEdit: Bool
     let canMoveUp: Bool
     let canMoveDown: Bool
@@ -297,9 +295,8 @@ private struct ProfileManagerRow: View {
     var body: some View {
         let isSelectable = profile.monitors.map { matchStatus(for: $0) }.allSatisfy { $0 != .missing }
         let compatibility = isProfileOrientationCompatible(profile)
-        let applyHover = rowHovered && isAppActive && !profile.isActive
-
-        VStack(alignment: .leading, spacing: 10) {
+        GroupBox {
+            VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center, spacing: 8) {
                 if isEditing {
                     EditableProfileNameView(text: $editingName) { submitProfileName() }
@@ -396,34 +393,15 @@ private struct ProfileManagerRow: View {
                 }
                 .frame(maxHeight: .infinity, alignment: .center)
             }
-        }
-        .padding(.vertical, 12)
-        .padding(.horizontal, 10)
-        .background(
-            ZStack {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(Color(nsColor: .windowBackgroundColor))
-
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(applyHover ? Color.primary.opacity(colorScheme == .dark ? 0.06 : 0.035) : Color.clear)
-
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .stroke(applyHover ? Color.gray.opacity(0.35) : Color.gray.opacity(0.2), lineWidth: 1)
             }
-        )
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(4)
+        } label: { EmptyView() }
         .opacity(isUnavailable ? 1 : ((isSelectable && compatibility.compatible) ? 1 : 0.45))
         .onTapGesture { if isSelectable && compatibility.compatible && !isUnavailable { controller.setActiveProfile(profile) } }
         .onAppear {
             addFlagMonitor()
             if autoEdit { isEditing = true }
-        }
-    .onHover { hovering in rowHovered = isAppActive ? hovering : false }
-        .animation(.easeInOut(duration: 0.12), value: rowHovered)
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            isAppActive = true
-        }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
-            isAppActive = false
         }
         .onReceive(controller.$shouldFinalizeEdits) { finalize in
             if finalize && isEditing { submitProfileName() }

@@ -54,7 +54,10 @@ struct SettingsView: View {
     // MARK: - Body
 
     var body: some View {
-        ZStack {
+        ZStack(alignment: .topLeading) {
+            VisualEffectView(material: .windowBackground, blendingMode: .withinWindow)
+                .ignoresSafeArea()
+
             VStack(spacing: 0) {
                 header
                 Divider()
@@ -62,7 +65,16 @@ struct SettingsView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .animation(nil, value: selectedTab)
             }
-            .frame(minWidth: 800, minHeight: 500, maxHeight: 1080)
+            // Fill available space and keep content pinned to the top
+            .frame(
+                minWidth: 800,
+                idealWidth: nil,
+                maxWidth: .infinity,
+                minHeight: 500,
+                idealHeight: nil,
+                maxHeight: .infinity,
+                alignment: .topLeading
+            )
             .tint(colorStore.accentColor)
 
             if showRestartModal {
@@ -93,7 +105,6 @@ struct SettingsView: View {
                 }
             }
         }
-        .background(Color(NSColor.windowBackgroundColor))
         .alert(alertTitle, isPresented: $showAlert) {
             Button("OK", role: .cancel) { }
         } message: {
@@ -225,8 +236,8 @@ struct SettingsView: View {
             VStack(spacing: 16) {
                 SettingsLanguageSection()
                 SettingsInputSection(globalStore: globalStore)
-                SettingsColorPreferenceSection(profileController: profileController)
                 SettingsProfileManagerShortcutSection(globalStore: globalStore)
+                SettingsColorPreferenceSection(profileController: profileController)
                 SettingsDebugSection(globalStore: globalStore)
 
                 HStack {

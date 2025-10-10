@@ -23,11 +23,13 @@ struct BackupView: View {
             let jsonHeight = nonJsonHeight == 0 ? 150 : max(computedHeight, 200)
 
             VStack(spacing: 16) {
-                // Group the two top sections and measure combined height once
-                VStack(spacing: 16) {
-                    backupSection
-                    restoreSection
+                // Group the top section and measure combined height once
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("🟢Backup and Restore")
+                        .font(.system(size: 13, weight: .semibold))
+                    backupAndRestoreSection
                 }
+                .padding(.horizontal, 16)
                 .background(GeometryReader { proxy in
                     Color.clear.preference(key: CombinedHeightKey.self, value: proxy.size.height)
                 })
@@ -50,86 +52,106 @@ struct BackupView: View {
     }
 
     // MARK: - Section Builders
-    private var backupSection: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading) {
-                HStack {
-                    Text("🟢Backup").font(.headline)
-                    Spacer()
-                    Button("🟢Export Backup...") {
-                        BackupService.shared.backup(profiles: profileController.profiles) { success, message in
-                            alertTitle = success ? "🟢Backup Exported" : "🟢Export Failed"
-                            alertMessage = message
-                            showAlert = true
-                            if success { updatePreviewJSON() }
+    private var backupAndRestoreSection: some View {
+        GroupBox {
+            VStack(alignment: .leading, spacing: 12) {
+                // Export row
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("🟢Export Profiles & Settings")
+                            .font(Theme.Typography.sectionTitle)
+                        Spacer()
+                        Button("🟢Export Backup...") {
+                            BackupService.shared.backup(profiles: profileController.profiles) { success, message in
+                                alertTitle = success ? "🟢Backup Exported" : "🟢Export Failed"
+                                alertMessage = message
+                                showAlert = true
+                                if success { updatePreviewJSON() }
+                            }
                         }
+                        .onHoverShowPointer()
                     }
-                    .onHoverShowPointer()
+                    Text("🟢Create a JSON backup of all profiles and application settings. Keep this file in a safe place.")
+                        .font(Theme.Typography.sectionBody)
+                        .foregroundColor(.gray)
+                        .frame(maxWidth: 500, alignment: .leading)
                 }
-                Text("🟢Export your current profiles and settings to a backup file for safekeeping.")
-                    .font(.footnote)
-                    .foregroundColor(.gray)
+
+                Divider()
+                    .padding(.vertical, 4)
+
+                // Import row
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("🟢Import Backup")
+                            .font(Theme.Typography.sectionTitle)
+                        Spacer()
+                        Button("🟢Import Backup...") { handleRestore() }
+                            .onHoverShowPointer()
+                    }
+                    Text("🟢Restore your profiles and settings from a previously exported backup file (e.g., tileswm-backup-YYYY-MM-DD-HH-mm-ss.json).")
+                        .font(Theme.Typography.sectionBody)
+                        .foregroundColor(.gray)
+                        .frame(maxWidth: 500, alignment: .leading)
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(4)
         }
-        .padding(16)
-        .background(RoundedRectangle(cornerRadius: 8).stroke(Color.gray.opacity(0.3)))
-        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity)
+        // Outer wrapper already applies horizontal padding for alignment
     }
 
-    private var restoreSection: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading) {
-                HStack {
-                    Text("🟢Restore").font(.headline)
-                    Spacer()
-                    Button("🟢Import Backup...") { handleRestore() }
-                        .onHoverShowPointer()
-                }
-                Text("🟢Import a previously exported backup to restore your profiles and settings \n(e.g., \"tileswm-backup-YYYY-MM-DD-HH-mm-ss.json\").")
-                    .font(.footnote)
-                    .foregroundColor(.gray)
-            }
-        }
-        .padding(16)
-        .background(RoundedRectangle(cornerRadius: 8).stroke(Color.gray.opacity(0.3)))
-        .padding(.horizontal, 16)
-    }
+    // Removed old individual backupSection/restoreSection in favor of combined backupAndRestoreSection
 
     private func jsonSection(height: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("🟢Backup Preview")
-                    .font(.headline)
-                Text("🟢Raw backup payload (profiles + settings) in formatted JSON")
-                    .font(.footnote)
-                    .foregroundColor(.gray)
+        VStack(alignment: .leading, spacing: 4) {
+            Text("🟢Backup Preview")
+                .font(.system(size: 13, weight: .semibold))
 
-                if isLoadingPreview {
-                    ProgressView().controlSize(.small)
-                        .padding(.top, 2)
-                } else if let prettyJSON = previewJSON {
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(prettyJSON)
-                                .font(.system(size: 11, design: .monospaced))
-                                .textSelection(.enabled)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                        .padding(.vertical, 6)
-                        .padding(.horizontal, 10)
+            GroupBox {
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("🟢Raw JSON")
+                            .font(Theme.Typography.sectionTitle)
+                        Spacer()
                     }
-                    .frame(maxWidth: .infinity)
-                    .frame(minHeight: height)
-                    .background(Color(NSColor.textBackgroundColor).opacity(0.95))
-                    .animation(.none, value: height)
-                } else {
-                    Text("🟢No backup data available")
-                        .foregroundColor(.secondary)
+                    Text("🟢Raw backup payload (profiles + settings) in formatted JSON")
+                        .font(Theme.Typography.sectionBody)
+                        .foregroundColor(.gray)
+                        .frame(maxWidth: 500, alignment: .leading)
+                        .padding(.top, 4)
+
+                    Group {
+                        if isLoadingPreview {
+                            ProgressView().controlSize(.small)
+                                .padding(.top, 2)
+                        } else if let prettyJSON = previewJSON {
+                            ScrollView {
+                                VStack(alignment: .leading, spacing: 0) {
+                                    Text(prettyJSON)
+                                        .font(.system(size: 11, design: .monospaced))
+                                        .textSelection(.enabled)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                                .padding(.vertical, 6)
+                                .padding(.horizontal, 10)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .frame(minHeight: height)
+                            .animation(.none, value: height)
+                        } else {
+                            Text("🟢No backup data available")
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                    .padding(.top, 8)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(4)
             }
+            .frame(maxWidth: .infinity)
         }
-        .padding(16)
-        .background(RoundedRectangle(cornerRadius: 8).stroke(Color.gray.opacity(0.3)))
         .padding(.horizontal, 16)
     }
 

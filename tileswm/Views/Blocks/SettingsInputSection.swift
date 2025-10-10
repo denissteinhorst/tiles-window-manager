@@ -15,96 +15,99 @@ struct SettingsInputSection: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // Utility Key Selection
-            VStack(alignment: .leading) {
-                HStack {
-                    Text("🟢Input Settings")
-                        .font(Theme.Typography.sectionTitle)
-                    Spacer()
-                    selectBox(
-                        title: "🟢Utility Key",
-                        items: UtilityKey.allCases,
-                        selectedItem: selectedUtilityKey
-                    ) { key in
-                        selectedUtilityKey = key
-                        globalStore.updateUtilityKey(key)
+        VStack(alignment: .leading, spacing: 4) {
+            Text("🟢Input Settings")
+                .font(.system(size: 13, weight: .semibold))
+
+            GroupBox {
+                VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text("🟢Activation Key")
+                                .font(Theme.Typography.sectionTitle)
+                            Spacer()
+                            selectBox(
+                                title: "🟢Activation Key",
+                                items: UtilityKey.allCases,
+                                selectedItem: selectedUtilityKey
+                            ) { key in
+                                selectedUtilityKey = key
+                                globalStore.updateUtilityKey(key)
+                            }
+                        }
+
+                        Text("🟢Define the Utility Key to activate the tile overlay, which is required for positioning windows into the tiles.")
+                            .font(Theme.Typography.sectionBody)
+                            .foregroundColor(.gray)
+                            .frame(maxWidth: 500, alignment: .leading)
+                    }
+
+                    Divider()
+                        .padding(.vertical, 4)
+
+                    // Release Delay
+                    HStack(alignment: .top, spacing: 16) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("🟢Release Delay")
+                                .font(Theme.Typography.sectionTitle)
+                            Text("🟢The release delay is designed to assist in achieving precise tile placement. If you consistently miss aligning the window with the tiles, consider increasing the delay so that the tiles remain visible longer, even if the utility key is released early.")
+                                .font(Theme.Typography.sectionBody)
+                                .foregroundColor(.gray)
+                                .frame(maxWidth: 500, alignment: .leading)
+                        }
+                        .frame(maxWidth: 500, alignment: .leading)
+
+                        VStack(spacing: 4) {
+                            rangeSlider(
+                                debugStore: debugStore,
+                                value: Binding(
+                                    get: { globalStore.debounceDelay },
+                                    set: { newValue in
+                                        debounceTimer?.invalidate()
+                                        globalStore.debounceDelay = newValue
+                                        debounceTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: false) { _ in
+                                            debugStore.addMessage(
+                                                source: "SettingsInputSection",
+                                                message: "Debounce delay updated to: \(String(format: "%.2f", newValue))",
+                                                group: "Settings"
+                                            )
+                                        }
+                                    }
+                                ),
+                                range: 0...1.0,
+                                step: 0.01,
+                                leadingIcon: "hare.fill",
+                                trailingIcon: "tortoise.fill",
+                                format: "%.2f",
+                                unit: "🟢seconds"
+                            )
+                            .frame(width: 250)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                    }
+
+                    Divider()
+                        .padding(.vertical, 4)
+
+                    // Test Configuration
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text("🟢Test your Configuration")
+                                .font(Theme.Typography.sectionTitle)
+                            Spacer()
+                            Text(isEventTapActive ? "🟢OK, got it!" : "🟢Waiting for input")
+                                .foregroundColor(isEventTapActive ? .green : .gray)
+                        }
+                        Text("🟢Press the Utility Key to evaluate its performance with the configured delay.")
+                            .font(Theme.Typography.sectionBody)
+                            .foregroundColor(.gray)
                     }
                 }
-                Text("🟢Define the Utility Key to activate the tile overlay, which is required for positioning windows into the tiles.")
-                    .font(Theme.Typography.sectionBody)
-                    .foregroundColor(.gray)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(4)
             }
-            .padding(.bottom, 10)
-            Divider()
-            .padding(.bottom, 10)
-
-            // Release Delay
-            HStack(alignment: .top, spacing: 16) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("🟢Release Delay")
-                        .font(Theme.Typography.sectionTitle)
-                    Text("🟢The release delay is designed to assist in achieving precise tile placement. If you consistently miss aligning the window with the tiles, consider increasing the delay so that the tiles remain visible longer, even if the utility key is released early.")
-                        .font(Theme.Typography.sectionBody)
-                        .foregroundColor(.gray)
-                        .frame(maxWidth: 500, alignment: .leading)  // Add this line
-                }
-                .frame(maxWidth: 500, alignment: .leading)
-
-                VStack(spacing: 4) {
-                    rangeSlider(
-                        debugStore: debugStore,
-                        value: Binding(
-                            get: { globalStore.debounceDelay },
-                            set: { newValue in
-                                // Cancel any existing timer
-                                debounceTimer?.invalidate()
-
-                                // Set the value immediately
-                                globalStore.debounceDelay = newValue
-
-                                // Create new timer for debug message
-                                debounceTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: false) { _ in
-                                    debugStore.addMessage(
-                                        source: "SettingsInputSection",
-                                        message: "Debounce delay updated to: \(String(format: "%.2f", newValue))",
-                                        group: "Settings"
-                                    )
-                                }
-                            }
-                        ),
-                        range: 0...1.0,
-                        step: 0.01,
-                        leadingIcon: "hare.fill",
-                        trailingIcon: "tortoise.fill",
-                        format: "%.2f",
-                        unit: "🟢seconds"
-                    )
-                    .frame(width: 250)
-                }
-                .frame(maxWidth: .infinity, alignment: .trailing)
-            }
-            .padding(.bottom, 10)
-
-            Divider()
-            .padding(.bottom, 10)
-
-            // Test Configuration
-            VStack(alignment: .leading) {
-                HStack {
-                    Text("🟢Test your Configuration")
-                        .font(Theme.Typography.sectionTitle)
-                    Spacer()
-                    Text(isEventTapActive ? "🟢OK, got it!" : "🟢Waiting for input")
-                        .foregroundColor(isEventTapActive ? .green : .gray)
-                }
-                Text("🟢Press the Utility Key to evaluate its performance with the configured delay.")
-                    .font(Theme.Typography.sectionBody)
-                    .foregroundColor(.gray)
-            }
+            .frame(maxWidth: .infinity)
         }
-        .padding(16)
-        .hairlineBorder()
         .padding(.horizontal, 16)
         .onChange(of: globalStore.global) { _, newGlobalState in
             selectedUtilityKey = newGlobalState.utilityKey

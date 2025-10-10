@@ -50,99 +50,108 @@ struct SettingsColorPreferenceSection: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    Text("🟢Color Preference")
-                        .font(Theme.Typography.sectionTitle)
-                    Spacer()
-                    selectBox(
-                        title: "🟢Color Preference",
-                        items: AccentColorPreference.allCases,
-                        selectedItem: selectedPreference
-                    ) { newPref in
-                        selectedPreference = newPref
-                        commitPreference(newPref)
-                    }
-                    .frame(width: 250)
-                }
-                Text("🟢Choose a custom accent color for this profile. 'System' follows macOS settings.")
-                    .font(Theme.Typography.sectionBody)
-                    .foregroundColor(.gray)
-                    .frame(maxWidth: 500, alignment: .leading)
+        VStack(alignment: .leading, spacing: 4) {
+            Text("🟢Color Preferences")
+                .font(.system(size: 13, weight: .semibold))
 
-                Divider()
-                    .padding(.vertical, 8)
-
-                VStack(alignment: .leading, spacing: 16) {
-                    HStack(alignment: .top, spacing: 16) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("🟢Editor Overlay Brightness")
+            GroupBox {
+                VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        HStack(alignment: .firstTextBaseline, spacing: 12) {
+                            Text("🟢Accent Color")
                                 .font(Theme.Typography.sectionTitle)
-                            Text("🟢Adjust the transparency of the editor overlay background. Higher values are brighter / more opaque.")
-                                .font(Theme.Typography.sectionBody)
-                                .foregroundColor(.gray)
-                                .frame(maxWidth: 500, alignment: .leading)
+                            Spacer()
+                            selectBox(
+                                title: "🟢Color Preference",
+                                items: AccentColorPreference.allCases,
+                                selectedItem: selectedPreference
+                            ) { newPref in
+                                selectedPreference = newPref
+                                commitPreference(newPref)
+                            }
+                            .frame(width: 220)
                         }
-                        .frame(maxWidth: 500, alignment: .leading)
-                        VStack(spacing: 4) {
-                            rangeSlider(
-                                debugStore: debugStore,
-                                value: Binding(
-                                    get: { overlayOpacity },
-                                    set: { val in
-                                        overlayOpacity = val
-                                        commitOverlayOpacity(val)
-                                    }
-                                ),
-                                range: 0...1.0,
-                                step: 0.01,
-                                leadingIcon: "circle.dotted",
-                                trailingIcon: "circle.inset.filled",
-                                format: "%.2f",
-                                unit: "🟢percent"
-                            )
-                            .frame(width: 250)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .trailing)
+
+                        Text("🟢Choose a custom accent color for this profile. 'System' follows macOS settings.")
+                            .font(Theme.Typography.sectionBody)
+                            .foregroundColor(.gray)
+                            .frame(maxWidth: 500, alignment: .leading)
                     }
 
-                    HStack(alignment: .top, spacing: 16) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("🟢Tile Highlight Opacity")
-                                .font(Theme.Typography.sectionTitle)
-                            Text("🟢Range 0.05–1.00. At 0.05: strokes 5%, highlighted strokes 10%, fill 7.5%. At 1.00 everything 100%.")
-                                .font(Theme.Typography.sectionBody)
-                                .foregroundColor(.gray)
-                                .frame(maxWidth: 500, alignment: .leading)
+                    Divider()
+                        .padding(.vertical, 4)
+
+                    VStack(alignment: .leading, spacing: 16) {
+                        HStack(alignment: .top, spacing: 16) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("🟢Editor Overlay Brightness")
+                                    .font(Theme.Typography.sectionTitle)
+                                Text("🟢Adjust the transparency of the editor overlay background. Higher values are brighter / more opaque.")
+                                    .font(Theme.Typography.sectionBody)
+                                    .foregroundColor(.gray)
+                                    .frame(maxWidth: 500, alignment: .leading)
+                            }
+                            .frame(maxWidth: 500, alignment: .leading)
+                            VStack(spacing: 4) {
+                                rangeSlider(
+                                    debugStore: debugStore,
+                                    value: Binding(
+                                        get: { overlayOpacity },
+                                        set: { val in
+                                            overlayOpacity = val
+                                            commitOverlayOpacity(val)
+                                        }
+                                    ),
+                                    range: 0...1.0,
+                                    step: 0.01,
+                                    leadingIcon: "circle.dotted",
+                                    trailingIcon: "circle.inset.filled",
+                                    format: "%.2f",
+                                    unit: "🟢percent"
+                                )
+                                .frame(width: 250)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .trailing)
                         }
-                        .frame(maxWidth: 500, alignment: .leading)
-                        VStack(spacing: 4) {
-                            rangeSlider(
-                                debugStore: debugStore,
-                                value: Binding(
-                                    get: { tileOverlayOpacity },
-                                    set: { val in
-                                        tileOverlayOpacity = val
-                                        commitTileOverlayOpacity(val)
-                                    }
-                                ),
-                                range: 0.05...1.0,
-                                step: 0.01,
-                                leadingIcon: "circle.dotted",
-                                trailingIcon: "circle.inset.filled",
-                                format: "%.2f",
-                                unit: "🟢percent"
-                            )
-                            .frame(width: 250)
+
+                        HStack(alignment: .top, spacing: 16) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("🟢Tile Highlight Opacity")
+                                    .font(Theme.Typography.sectionTitle)
+                                Text("🟢Range 0.05–1.00. At 0.05: strokes 5%, highlighted strokes 10%, fill 7.5%. At 1.00 everything 100%.")
+                                    .font(Theme.Typography.sectionBody)
+                                    .foregroundColor(.gray)
+                                    .frame(maxWidth: 500, alignment: .leading)
+                            }
+                            .frame(maxWidth: 500, alignment: .leading)
+                            VStack(spacing: 4) {
+                                rangeSlider(
+                                    debugStore: debugStore,
+                                    value: Binding(
+                                        get: { tileOverlayOpacity },
+                                        set: { val in
+                                            tileOverlayOpacity = val
+                                            commitTileOverlayOpacity(val)
+                                        }
+                                    ),
+                                    range: 0.05...1.0,
+                                    step: 0.01,
+                                    leadingIcon: "circle.dotted",
+                                    trailingIcon: "circle.inset.filled",
+                                    format: "%.2f",
+                                    unit: "🟢percent"
+                                )
+                                .frame(width: 250)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .trailing)
                         }
-                        .frame(maxWidth: .infinity, alignment: .trailing)
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(4)
             }
+            .frame(maxWidth: .infinity)
         }
-        .padding(16)
-        .hairlineBorder()
         .padding(.horizontal, 16)
         .onAppear {
             selectedPreference = globalStore.settings.accentColorPreference

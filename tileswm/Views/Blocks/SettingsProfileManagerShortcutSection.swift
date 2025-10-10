@@ -16,46 +16,54 @@ struct SettingsProfileManagerShortcutSection: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            ShortcutCaptureRow(
-                title: "🟢General Settings Shortcut",
-                description: "🟢Launch Settings on the General tab using a custom shortcut.",
-                shortcut: $generalShortcut,
-                placeholderTokens: placeholderTokens(for: DefaultConfiguration.generalSettingsShortcut),
-                isAppActive: isAppActive,
-                beginCapture: { EventTapManager.shared.beginGeneralSettingsShortcutCapture() },
-                endCapture: { EventTapManager.shared.endGeneralSettingsShortcutCapture() },
-                onShortcutCaptured: { shortcut in
-                    globalStore.updateGeneralSettingsShortcut(shortcut)
-                },
-                onClear: {
-                    generalShortcut = nil
-                    globalStore.updateGeneralSettingsShortcut(nil)
-                }
-            )
+        VStack(alignment: .leading, spacing: 4) {
+            Text("🟢Keyboard Shortcuts")
+                .font(.system(size: 13, weight: .semibold))
 
-            Divider()
-                .padding(.leading, 16)
+            GroupBox {
+                VStack(alignment: .leading, spacing: 8) {
+                    ShortcutCaptureRow(
+                        title: "🟢General Settings Shortcut",
+                        description: "🟢Launch Settings on the General tab using a custom shortcut.",
+                        shortcut: $generalShortcut,
+                        placeholderTokens: placeholderTokens(for: DefaultConfiguration.generalSettingsShortcut),
+                        isAppActive: isAppActive,
+                        beginCapture: { EventTapManager.shared.beginGeneralSettingsShortcutCapture() },
+                        endCapture: { EventTapManager.shared.endGeneralSettingsShortcutCapture() },
+                        onShortcutCaptured: { shortcut in
+                            globalStore.updateGeneralSettingsShortcut(shortcut)
+                        },
+                        onClear: {
+                            generalShortcut = nil
+                            globalStore.updateGeneralSettingsShortcut(nil)
+                        }
+                    )
 
-            ShortcutCaptureRow(
-                title: "🟢Profile Manager Shortcut",
-                description: "🟢Click the pencil to set a shortcut (needs a modifier + letter).",
-                shortcut: $managerShortcut,
-                placeholderTokens: placeholderTokens(for: DefaultConfiguration.profileManagerShortcut),
-                isAppActive: isAppActive,
-                beginCapture: { EventTapManager.shared.beginProfileManagerShortcutCapture() },
-                endCapture: { EventTapManager.shared.endProfileManagerShortcutCapture() },
-                onShortcutCaptured: { shortcut in
-                    globalStore.updateProfileManagerShortcut(shortcut)
-                },
-                onClear: {
-                    managerShortcut = nil
-                    globalStore.updateProfileManagerShortcut(nil)
+                    Divider()
+                        .padding(.vertical, 4)
+
+                    ShortcutCaptureRow(
+                        title: "🟢Profile Manager Shortcut",
+                        description: "🟢Click the pencil to set a shortcut (needs a modifier + letter).",
+                        shortcut: $managerShortcut,
+                        placeholderTokens: placeholderTokens(for: DefaultConfiguration.profileManagerShortcut),
+                        isAppActive: isAppActive,
+                        beginCapture: { EventTapManager.shared.beginProfileManagerShortcutCapture() },
+                        endCapture: { EventTapManager.shared.endProfileManagerShortcutCapture() },
+                        onShortcutCaptured: { shortcut in
+                            globalStore.updateProfileManagerShortcut(shortcut)
+                        },
+                        onClear: {
+                            managerShortcut = nil
+                            globalStore.updateProfileManagerShortcut(nil)
+                        }
+                    )
                 }
-            )
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(4)
+            }
+            .frame(maxWidth: .infinity)
         }
-        .padding(16)
-        .hairlineBorder()
         .padding(.horizontal, 16)
         .tint(colorStore.accentColor)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
