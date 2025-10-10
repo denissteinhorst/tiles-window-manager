@@ -18,7 +18,7 @@ struct SettingsDebugSection: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .center) {
                     Text("🟢Debugging Mode")
-                        .font(.headline)
+                        .font(Theme.Typography.sectionTitle)
                     Spacer()
                     Toggle("", isOn: Binding(
                         get: { globalStore.global.isBasicDebugEnabled ?? false },
@@ -37,7 +37,7 @@ struct SettingsDebugSection: View {
                         }
                 }
                 Text("🟢Enable basic debugging features. Turn this on to access Advanced Debugging options below.")
-                    .font(.footnote)
+                    .font(Theme.Typography.sectionBody)
                     .foregroundColor(.gray)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: 500, alignment: .leading)
@@ -49,7 +49,7 @@ struct SettingsDebugSection: View {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(alignment: .center) {
                         Text("🟢Advanced Debugging Mode")
-                            .font(.subheadline)
+                            .font(Theme.Typography.sectionTitle)
                         Spacer()
                         Toggle("", isOn: Binding(
                             get: { globalStore.global.isAdvancedDebugEnabled },
@@ -64,7 +64,7 @@ struct SettingsDebugSection: View {
                         .labelsHidden()
                     }
                     Text("🟢By default, the Debug Tab displays only live events. Enable Advanced Debugging to retrieve a comprehensive log of all functions.")
-                        .font(.footnote)
+                        .font(Theme.Typography.sectionBody)
                         .foregroundColor(.gray)
                         .frame(maxWidth: 500, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
@@ -76,7 +76,7 @@ struct SettingsDebugSection: View {
                         Image(systemName: "exclamationmark.triangle.fill")
                             .foregroundColor(.yellow)
                         Text("🟢Please note that this mode should only be activated in critical situations. Due to its high system memory usage, disable it once you have acquired the necessary information.")
-                            .font(.footnote)
+                            .font(Theme.Typography.sectionBody)
                             .foregroundColor(.gray)
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: 500, alignment: .leading)

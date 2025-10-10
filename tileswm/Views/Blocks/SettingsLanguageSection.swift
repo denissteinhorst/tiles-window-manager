@@ -14,7 +14,7 @@ struct SettingsLanguageSection: View {
             VStack(alignment: .leading) {
                 HStack {
                     Text("🟢Language")
-                        .font(.headline)
+                        .font(Theme.Typography.sectionTitle)
                     Spacer()
                     selectBox(
                         title: "🟢Language",
@@ -26,7 +26,7 @@ struct SettingsLanguageSection: View {
                     }
                 }
                 Text("🟢Here you can choose your preferred language language")
-                    .font(.footnote)
+                    .font(Theme.Typography.sectionBody)
                     .foregroundColor(.gray)
                     .frame(maxWidth: 500, alignment: .leading)
             }

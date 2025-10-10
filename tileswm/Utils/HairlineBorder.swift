@@ -1,20 +1,34 @@
 import SwiftUI
+import AppKit
 
 struct HairlineBorder: ViewModifier {
-    let color: Color
+    let material: NSVisualEffectView.Material
+    let blendingMode: NSVisualEffectView.BlendingMode
     let cornerRadius: CGFloat
 
     func body(content: Content) -> some View {
-        // Match BackupView styling: simple 1pt stroke around a rounded rectangle.
-        content.background(
-            RoundedRectangle(cornerRadius: cornerRadius)
-                .stroke(color, lineWidth: 1)
-        )
+        let scale = NSScreen.main?.backingScaleFactor ?? 2.0
+        let lineWidth = max(1.0 / scale, 0.5)
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+
+        return content
+            .background(
+                VisualEffectView(material: material, blendingMode: blendingMode)
+                    .clipShape(shape)
+            )
+            .overlay(
+                shape
+                    .stroke(Color(NSColor.separatorColor).opacity(0.4), lineWidth: lineWidth)
+            )
     }
 }
 
 extension View {
-    func hairlineBorder(color: Color = .gray.opacity(0.3), cornerRadius: CGFloat = 8) -> some View {
-        modifier(HairlineBorder(color: color, cornerRadius: cornerRadius))
+    func hairlineBorder(
+        material: NSVisualEffectView.Material = .contentBackground,
+        blendingMode: NSVisualEffectView.BlendingMode = .withinWindow,
+        cornerRadius: CGFloat = 8
+    ) -> some View {
+        modifier(HairlineBorder(material: material, blendingMode: blendingMode, cornerRadius: cornerRadius))
     }
 }

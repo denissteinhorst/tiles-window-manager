@@ -39,6 +39,11 @@ struct Theme {
         }
     }
 
+    struct Typography {
+        static let sectionTitle: Font = .system(size: 13, weight: .regular)
+        static let sectionBody: Font = .system(size: 12.5, weight: .regular)
+    }
+
     struct Window {
         static let settings = WindowConfig(
             width: 800,

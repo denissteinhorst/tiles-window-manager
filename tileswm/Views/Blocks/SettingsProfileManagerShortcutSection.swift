@@ -136,14 +136,14 @@ private struct ShortcutCaptureRow: View {
             HStack(alignment: .top, spacing: 24) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(title)
-                        .font(.headline)
+                        .font(Theme.Typography.sectionTitle)
                     Text(description)
-                        .font(.footnote)
+                        .font(Theme.Typography.sectionBody)
                         .foregroundColor(.gray)
                         .frame(maxWidth: 380, alignment: .leading)
                     if let validationMessage, isRecording {
                         Text(validationMessage)
-                            .font(.footnote)
+                            .font(Theme.Typography.sectionBody)
                             .foregroundColor(.red)
                     }
                 }

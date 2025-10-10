@@ -20,7 +20,7 @@ struct SettingsInputSection: View {
             VStack(alignment: .leading) {
                 HStack {
                     Text("🟢Input Settings")
-                        .font(.headline)
+                        .font(Theme.Typography.sectionTitle)
                     Spacer()
                     selectBox(
                         title: "🟢Utility Key",
@@ -32,7 +32,7 @@ struct SettingsInputSection: View {
                     }
                 }
                 Text("🟢Define the Utility Key to activate the tile overlay, which is required for positioning windows into the tiles.")
-                    .font(.footnote)
+                    .font(Theme.Typography.sectionBody)
                     .foregroundColor(.gray)
             }
             .padding(.bottom, 10)
@@ -43,9 +43,9 @@ struct SettingsInputSection: View {
             HStack(alignment: .top, spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("🟢Release Delay")
-                        .font(.headline)
+                        .font(Theme.Typography.sectionTitle)
                     Text("🟢The release delay is designed to assist in achieving precise tile placement. If you consistently miss aligning the window with the tiles, consider increasing the delay so that the tiles remain visible longer, even if the utility key is released early.")
-                        .font(.footnote)
+                        .font(Theme.Typography.sectionBody)
                         .foregroundColor(.gray)
                         .frame(maxWidth: 500, alignment: .leading)  // Add this line
                 }
@@ -93,13 +93,13 @@ struct SettingsInputSection: View {
             VStack(alignment: .leading) {
                 HStack {
                     Text("🟢Test your Configuration")
-                        .font(.headline)
+                        .font(Theme.Typography.sectionTitle)
                     Spacer()
                     Text(isEventTapActive ? "🟢OK, got it!" : "🟢Waiting for input")
                         .foregroundColor(isEventTapActive ? .green : .gray)
                 }
                 Text("🟢Press the Utility Key to evaluate its performance with the configured delay.")
-                    .font(.footnote)
+                    .font(Theme.Typography.sectionBody)
                     .foregroundColor(.gray)
             }
         }

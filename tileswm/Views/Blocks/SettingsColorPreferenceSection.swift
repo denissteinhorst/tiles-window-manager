@@ -54,7 +54,7 @@ struct SettingsColorPreferenceSection: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                     Text("🟢Color Preference")
-                        .font(.headline)
+                        .font(Theme.Typography.sectionTitle)
                     Spacer()
                     selectBox(
                         title: "🟢Color Preference",
@@ -67,7 +67,7 @@ struct SettingsColorPreferenceSection: View {
                     .frame(width: 250)
                 }
                 Text("🟢Choose a custom accent color for this profile. 'System' follows macOS settings.")
-                    .font(.footnote)
+                    .font(Theme.Typography.sectionBody)
                     .foregroundColor(.gray)
                     .frame(maxWidth: 500, alignment: .leading)
 
@@ -78,9 +78,9 @@ struct SettingsColorPreferenceSection: View {
                     HStack(alignment: .top, spacing: 16) {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("🟢Editor Overlay Brightness")
-                                .font(.headline)
+                                .font(Theme.Typography.sectionTitle)
                             Text("🟢Adjust the transparency of the editor overlay background. Higher values are brighter / more opaque.")
-                                .font(.footnote)
+                                .font(Theme.Typography.sectionBody)
                                 .foregroundColor(.gray)
                                 .frame(maxWidth: 500, alignment: .leading)
                         }
@@ -110,9 +110,9 @@ struct SettingsColorPreferenceSection: View {
                     HStack(alignment: .top, spacing: 16) {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("🟢Tile Highlight Opacity")
-                                .font(.headline)
+                                .font(Theme.Typography.sectionTitle)
                             Text("🟢Range 0.05–1.00. At 0.05: strokes 5%, highlighted strokes 10%, fill 7.5%. At 1.00 everything 100%.")
-                                .font(.footnote)
+                                .font(Theme.Typography.sectionBody)
                                 .foregroundColor(.gray)
                                 .frame(maxWidth: 500, alignment: .leading)
                         }
