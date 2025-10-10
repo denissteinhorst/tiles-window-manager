@@ -71,6 +71,7 @@ struct SettingsDebugSection: View {
                                 .foregroundColor(.gray)
                                 .frame(maxWidth: 500, alignment: .leading)
                                 .fixedSize(horizontal: false, vertical: true)
+                                .padding(.top, -8)
 
                             Divider()
                                 .padding(.vertical, 4)
@@ -83,6 +84,7 @@ struct SettingsDebugSection: View {
                                     .foregroundColor(.gray)
                                     .fixedSize(horizontal: false, vertical: true)
                                     .frame(maxWidth: 500, alignment: .leading)
+                                    .padding(.top, -2)
                             }
                         }
                         .transition(.opacity.combined(with: .move(edge: .top)))

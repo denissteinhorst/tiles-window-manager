@@ -75,6 +75,7 @@ struct BackupView: View {
                         .font(Theme.Typography.sectionBody)
                         .foregroundColor(.gray)
                         .frame(maxWidth: 500, alignment: .leading)
+                        .padding(.top, -1)
                 }
 
                 Divider()
@@ -93,6 +94,7 @@ struct BackupView: View {
                         .font(Theme.Typography.sectionBody)
                         .foregroundColor(.gray)
                         .frame(maxWidth: 500, alignment: .leading)
+                        .padding(.top, -1)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -120,7 +122,7 @@ struct BackupView: View {
                         .font(Theme.Typography.sectionBody)
                         .foregroundColor(.gray)
                         .frame(maxWidth: 500, alignment: .leading)
-                        .padding(.top, 4)
+                        .padding(.top, 2)
 
                     Group {
                         if isLoadingPreview {

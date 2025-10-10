@@ -76,6 +76,7 @@ struct SettingsColorPreferenceSection: View {
                             .font(Theme.Typography.sectionBody)
                             .foregroundColor(.gray)
                             .frame(maxWidth: 500, alignment: .leading)
+                            .padding(.top, -2)
                     }
 
                     Divider()
@@ -90,6 +91,7 @@ struct SettingsColorPreferenceSection: View {
                                     .font(Theme.Typography.sectionBody)
                                     .foregroundColor(.gray)
                                     .frame(maxWidth: 500, alignment: .leading)
+                                    .padding(.top, -2)
                             }
                             .frame(maxWidth: 500, alignment: .leading)
                             VStack(spacing: 4) {
@@ -122,6 +124,7 @@ struct SettingsColorPreferenceSection: View {
                                     .font(Theme.Typography.sectionBody)
                                     .foregroundColor(.gray)
                                     .frame(maxWidth: 500, alignment: .leading)
+                                    .padding(.top, -2)
                             }
                             .frame(maxWidth: 500, alignment: .leading)
                             VStack(spacing: 4) {

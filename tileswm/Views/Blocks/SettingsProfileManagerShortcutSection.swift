@@ -149,6 +149,7 @@ private struct ShortcutCaptureRow: View {
                         .font(Theme.Typography.sectionBody)
                         .foregroundColor(.gray)
                         .frame(maxWidth: 380, alignment: .leading)
+                                .padding(.top, -4)
                     if let validationMessage, isRecording {
                         Text(validationMessage)
                             .font(Theme.Typography.sectionBody)

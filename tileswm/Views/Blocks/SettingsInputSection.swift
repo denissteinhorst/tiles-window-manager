@@ -40,6 +40,7 @@ struct SettingsInputSection: View {
                             .font(Theme.Typography.sectionBody)
                             .foregroundColor(.gray)
                             .frame(maxWidth: 500, alignment: .leading)
+                            .padding(.top, -2)
                     }
 
                     Divider()
@@ -54,6 +55,7 @@ struct SettingsInputSection: View {
                                 .font(Theme.Typography.sectionBody)
                                 .foregroundColor(.gray)
                                 .frame(maxWidth: 500, alignment: .leading)
+                                .padding(.top, -2)
                         }
                         .frame(maxWidth: 500, alignment: .leading)
 
@@ -101,6 +103,7 @@ struct SettingsInputSection: View {
                         Text("🟢Press the Utility Key to evaluate its performance with the configured delay.")
                             .font(Theme.Typography.sectionBody)
                             .foregroundColor(.gray)
+                            .padding(.top, -2)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

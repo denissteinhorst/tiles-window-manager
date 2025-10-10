@@ -34,6 +34,7 @@ struct SettingsLanguageSection: View {
                         .font(Theme.Typography.sectionBody)
                         .foregroundColor(.gray)
                         .frame(maxWidth: 500, alignment: .leading)
+                        .padding(.top, -2)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(4)
