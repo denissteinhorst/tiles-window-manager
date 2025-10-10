@@ -114,7 +114,7 @@ struct ProfilesView: View {
 
                                 if showUnavailable {
                                     let unavailableIndices: [Int] = unavailable.compactMap { p in ordered.firstIndex(where: { $0.id == p.id }) }
-                                    VStack(spacing: 0) {
+                                    VStack(spacing: 10) {
                                         ForEach(Array(unavailable.enumerated()), id: \.element.id) { index, profile in
                                             ProfileManagerRow(
                                                 profile: profile,
@@ -341,6 +341,7 @@ private struct ProfileManagerRow: View {
                                         .font(.system(size: 11, weight: .regular))
                                         .foregroundColor(color(for: status).opacity(isUnavailable ? 0.85 : 1))
                                         .help(statusHelpText(status: status, monitor: monitor))
+                                        .accessibilityLabel(Text(statusAccessibilityLabel(status: status, monitor: monitor)))
 
                                     Text(monitor.device)
                                         .font(.system(size: 11, weight: .semibold))
@@ -409,12 +410,6 @@ private struct ProfileManagerRow: View {
                     )
             }
         )
-    .shadow(
-        color: Color.black.opacity(applyHover ? (colorScheme == .dark ? 0.35 : 0.10) : (colorScheme == .dark ? 0.25 : 0.06)),
-        radius: applyHover ? 10 : 6,
-        x: 0,
-        y: applyHover ? 6 : 3
-    )
         .opacity(isUnavailable ? 1 : ((isSelectable && compatibility.compatible) ? 1 : 0.45))
         .onTapGesture { if isSelectable && compatibility.compatible && !isUnavailable { controller.setActiveProfile(profile) } }
         .onAppear {
@@ -536,15 +531,23 @@ private struct ProfileManagerRow: View {
         "( \(Int(monitor.totalWidth)) x \(Int(monitor.totalHeight)) )"
     }
 
-    private func statusHelpText(status: MatchStatus, monitor: Monitor) -> String {
+    private func statusBaseText(status: MatchStatus, monitor: Monitor) -> String {
         switch status {
         case .exact:
-            return "Connected: matches ‘\(monitor.device)’"
+            return "🟢Connected: matches ‘\(monitor.device)’"
         case .resolutionOnly:
-            return "Connected: same resolution (name differs)"
+            return "🟢Connected: same resolution (name differs)"
         case .missing:
-            return "Not connected: no display matches by name or resolution"
+            return "🟢Not connected: no display matches by name or resolution"
         }
+    }
+
+    private func statusHelpText(status: MatchStatus, monitor: Monitor) -> String {
+        statusBaseText(status: status, monitor: monitor)
+    }
+
+    private func statusAccessibilityLabel(status: MatchStatus, monitor: Monitor) -> String {
+        "\(statusBaseText(status: status, monitor: monitor))"
     }
 
     private func color(for status: MatchStatus) -> Color {
