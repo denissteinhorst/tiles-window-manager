@@ -47,7 +47,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
         // Title / Header: standard item with right-aligned external link icon, aligned to common right column
     let header = NSMenuItem()
-    header.view = MenuHeaderView(title: "Tiles Window Manager", link: "https://www.steinhorst.dev/tileswm")
+    header.view = MenuHeaderView(title: "Tiles: Window Manager", link: "https://www.steinhorst.dev/tileswm")
     header.isEnabled = true
     menu.addItem(header)
         menu.addItem(.separator())

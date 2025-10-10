@@ -238,6 +238,79 @@ final class ProfileListViewController: ObservableObject {
         }
     }
 
+    func duplicateProfile(_ profile: Profile) {
+        guard profiles.count < maxProfiles else { return }
+
+        finalizeEdits()
+
+        let duplicatedName = generateUniqueDuplicateName(for: profile.name)
+        let duplicatedMonitors = profile.monitors.map { monitor -> Monitor in
+            let clonedTiles = monitor.tiles.map { tile in
+                Tile(
+                    id: UUID(),
+                    startX: tile.startX,
+                    startY: tile.startY,
+                    endX: tile.endX,
+                    endY: tile.endY,
+                    zIndex: tile.zIndex,
+                    size: tile.size
+                )
+            }
+            return Monitor(
+                id: UUID(),
+                device: monitor.device,
+                totalWidth: monitor.totalWidth,
+                totalHeight: monitor.totalHeight,
+                frameX: monitor.frameX,
+                frameY: monitor.frameY,
+                tiles: clonedTiles,
+                isConnected: monitor.isConnected
+            )
+        }
+
+        let duplicate = Profile(
+            name: duplicatedName,
+            monitors: duplicatedMonitors,
+            isActive: false,
+            order: profile.order + 1,
+            overlayOpacity: profile.overlayOpacity,
+            tileOverlayOpacity: profile.tileOverlayOpacity
+        )
+
+        guard store.createProfile(duplicate) else { return }
+
+        let duplicateId = duplicate.id
+        newProfileId = duplicateId
+
+        // Restore per-profile visual preferences (createProfile applies global defaults).
+        store.updateProfile(duplicate)
+
+        debugStore.addMessage(
+            source: "ProfileListViewController",
+            message: "Duplicated profile ‘\(profile.name)’ as ‘\(duplicatedName)’",
+            group: "Profiles"
+        )
+
+        // Clear new-profile marker after UI had a chance to auto-focus the name field
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+            self?.newProfileId = nil
+        }
+
+        // Reorder asynchronously so the duplicate appears directly after the original profile
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { [weak self] in
+            guard let self else { return }
+            guard
+                let originalIndex = self.profiles.firstIndex(where: { $0.id == profile.id }),
+                let newIndex = self.profiles.firstIndex(where: { $0.id == duplicateId })
+            else { return }
+
+            let desiredOffset = min(originalIndex + 2, self.profiles.count)
+            if newIndex != originalIndex + 1 {
+                self.moveProfile(fromOffsets: IndexSet(integer: newIndex), toOffset: desiredOffset)
+            }
+        }
+    }
+
     // MARK: - Reordering
     func moveProfile(fromOffsets: IndexSet, toOffset: Int) {
         store.moveProfile(fromOffsets: fromOffsets, toOffset: toOffset)
@@ -280,24 +353,6 @@ final class ProfileListViewController: ObservableObject {
     func updateProfile(_ updatedProfile: Profile) {
         // Ensure we're on the main thread for all UI updates
         store.updateProfile(updatedProfile)
-    }
-
-    func resetProfile(_ profile: Profile) {
-        var updated = profile
-        updated.monitors = getConnectedScreens()
-        updated.overlayOpacity = DefaultConfiguration.overlayOpacity
-        updated.tileOverlayOpacity = DefaultConfiguration.tileOverlayOpacity
-        updateProfile(updated)
-
-        if profile.id == activeProfileId {
-            ColorStore.shared.applyActiveProfile(updated)
-        }
-
-        debugStore.addMessage(
-            source: "ProfileListViewController",
-            message: "Profile ‘\(profile.name)’ reset to match current monitors",
-            group: "Profiles"
-        )
     }
 
     // MARK: - Profile Cycling
@@ -348,6 +403,21 @@ final class ProfileListViewController: ObservableObject {
         DispatchQueue.main.async { [weak self] in
             self?.shouldFinalizeEdits = false
         }
+    }
+
+    private func generateUniqueDuplicateName(for baseName: String) -> String {
+        let trimmed = baseName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let normalizedBase = trimmed.isEmpty ? "Profile" : trimmed
+        let existingNames = Set(profiles.map { $0.name })
+
+    let candidate = "\(normalizedBase) Copy"
+        if !existingNames.contains(candidate) { return candidate }
+
+        var index = 2
+        while existingNames.contains("\(normalizedBase) Copy \(index)") {
+            index += 1
+        }
+        return "\(normalizedBase) Copy \(index)"
     }
 
     deinit {

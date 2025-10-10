@@ -196,29 +196,3 @@ struct WipeDatabaseModal: View {
         )
     }
 }
-
-struct ResetProfileModal: View {
-    @Binding var showModal: Bool
-    let profileName: String
-    let onConfirm: () -> Void
-    var onCancel: (() -> Void)?
-
-    var body: some View {
-        CountdownConfirmModal(
-            showModal: $showModal,
-            iconName: "arrow.counterclockwise.circle",
-            iconColor: .orange,
-            title: "🟢Reset Profile “\(profileName)”",
-            message: "🟢This will replace the saved tiles with a blank layout that matches your current monitors. All existing tile positions for this profile will be lost.",
-            confirmButtonTitle: "🟢Reset this profile",
-            confirmTint: .orange,
-            confirmDelay: 2,
-            countdownMessage: { countdown in
-                "🟢Reset available in \(countdown) 🟢seconds"
-            },
-            readyMessage: "🟢You can now reset this profile.",
-            onConfirm: onConfirm,
-            onCancel: onCancel
-        )
-    }
-}

@@ -16,45 +16,22 @@ struct ProfilesView: View {
     @State private var dragOverId: UUID? = nil
     // Unavailable section collapse toggle
     @State private var showUnavailable: Bool = false
-    // Reset profile confirmation state
-    @State private var profilePendingReset: Profile?
-    @State private var showResetProfileModal = false
 
     var body: some View {
-        ZStack {
-            VStack(alignment: .leading, spacing: 12) {
-                header
-                content
-                Spacer(minLength: 0)
-                // Bottom hint
-                Text("🟢Tip: Double click a profile name to rename it.")
-                    .font(.footnote)
-                    .foregroundColor(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .center)
-                    .padding(.top, 4)
-            }
-            .padding(16)
-
-            if let pendingProfile = profilePendingReset, showResetProfileModal {
-                ResetProfileModal(
-                    showModal: $showResetProfileModal,
-                    profileName: pendingProfile.name
-                ) {
-                    controller.resetProfile(pendingProfile)
-                    profilePendingReset = nil
-                } onCancel: {
-                    profilePendingReset = nil
-                }
-                .zIndex(1)
-            }
+        VStack(alignment: .leading, spacing: 12) {
+            header
+            content
+            Spacer(minLength: 0)
+            // Bottom hint
+            Text("🟢Tip: Double click a profile name to rename it.")
+                .font(.footnote)
+                .foregroundColor(.secondary)
+                .frame(maxWidth: .infinity, alignment: .center)
+                .padding(.top, 4)
         }
+        .padding(16)
         .onAppear { installKeyMonitor() }
         .onDisappear { removeKeyMonitor() }
-        .onChange(of: showResetProfileModal) { _, isPresented in
-            if !isPresented {
-                profilePendingReset = nil
-            }
-        }
     }
 
     private var header: some View {
@@ -126,7 +103,7 @@ struct ProfilesView: View {
                                     autoEdit: profile.id == controller.newProfileId,
                                     dragItem: $dragItem,
                                     dragOverId: $dragOverId,
-                                    onRequestReset: { presentResetProfileModal(for: $0) }
+                                    onRequestDuplicate: { duplicateProfile($0) }
                                 )
                                 .id(profile.id)
                                 .overlay(
@@ -162,7 +139,7 @@ struct ProfilesView: View {
                                                 dragItem: $dragItem,
                                                 dragOverId: $dragOverId,
                                                 isUnavailable: true,
-                                                onRequestReset: { presentResetProfileModal(for: $0) }
+                                                onRequestDuplicate: { duplicateProfile($0) }
                                             )
                                             .id(profile.id)
                                         }
@@ -197,10 +174,8 @@ struct ProfilesView: View {
 
     private func addProfile() { controller.createProfile() }
 
-    private func presentResetProfileModal(for profile: Profile) {
-        controller.finalizeEdits()
-        profilePendingReset = profile
-        showResetProfileModal = true
+    private func duplicateProfile(_ profile: Profile) {
+        controller.duplicateProfile(profile)
     }
 
     // MARK: - Deferred Add Logic
@@ -289,7 +264,7 @@ private struct ProfileManagerRow: View {
     @State private var isCommandKeyPressed = false
     let autoEdit: Bool
     var isUnavailable: Bool = false
-    let onRequestReset: (Profile) -> Void
+    let onRequestDuplicate: (Profile) -> Void
     @State private var isHandleHover = false
     @State private var isHandleDragging = false
 
@@ -299,12 +274,12 @@ private struct ProfileManagerRow: View {
          dragItem: Binding<Profile?>,
          dragOverId: Binding<UUID?>,
          isUnavailable: Bool = false,
-         onRequestReset: @escaping (Profile) -> Void) {
+         onRequestDuplicate: @escaping (Profile) -> Void) {
         self.profile = profile
         self.controller = controller
         self.autoEdit = autoEdit
         self.isUnavailable = isUnavailable
-        self.onRequestReset = onRequestReset
+        self.onRequestDuplicate = onRequestDuplicate
         _dragItem = dragItem
         _dragOverId = dragOverId
         _editingName = State(initialValue: profile.name)
@@ -356,15 +331,15 @@ private struct ProfileManagerRow: View {
                                 .help("🟢Open Profile Editor")
                                 .frame(height: 24)
                         }
-                        Button(action: { onRequestReset(profile) }) {
-                            Image(systemName: "arrow.counterclockwise.circle")
+                        Button(action: { onRequestDuplicate(profile) }) {
+                            Image(systemName: "doc.on.doc")
                                 .foregroundColor(.secondary)
                         }
                         .buttonStyle(.plain)
-                        .help("🟢Reset this profile to match current monitors")
+                        .help("🟢Duplicate this profile")
                         .frame(height: 24)
                         .opacity(isUnavailable ? 0.85 : 1)
-                        .accessibilityLabel("🟢Reset Profile")
+                        .accessibilityLabel("🟢Duplicate Profile")
                         deleteButton
                             .frame(height: 24)
                     }
