@@ -317,7 +317,12 @@ private struct ProfileManagerRow: View {
                         } else {
                             Text(profile.name)
                                 .font(.system(size: 13, weight: .medium))
-                                .foregroundColor(isUnavailable ? .secondary : (isSelectable && compatibility.compatible ? .primary : .secondary))
+                                .foregroundColor(
+                                    (isUnavailable || !(isSelectable && compatibility.compatible))
+                                    ? .secondary
+                                    : (profile.isActive ? ColorStore.shared.accentColor : .primary)
+                                )
+                                .contentShape(Rectangle())
                                 .onTapGesture(count: 2) { beginEditing() }
                                 .onTapGesture { if isSelectable && compatibility.compatible && !isUnavailable { controller.setActiveProfile(profile) } }
                                 .help(compatibility.compatible ? "" : (compatibility.reason ?? "🟢Disabled due to different display alignment"))
