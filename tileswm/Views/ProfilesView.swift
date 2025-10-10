@@ -299,41 +299,49 @@ private struct ProfileManagerRow: View {
         let compatibility = isProfileOrientationCompatible(profile)
         let applyHover = rowHovered && isAppActive && !profile.isActive
 
-        HStack(alignment: .center, spacing: 12) {
-            VStack(spacing: 6) {
-                moveButton(systemName: "chevron.up", isEnabled: canMoveUp, action: onMoveUp, accessibilityLabel: "🟢Move profile up")
-                    .pointerOnHover(enabled: canMoveUp)
-                moveButton(systemName: "chevron.down", isEnabled: canMoveDown, action: onMoveDown, accessibilityLabel: "🟢Move profile down")
-                    .pointerOnHover(enabled: canMoveDown)
-            }
-            .padding(.top, 6)
-
-            // Content and trailing actions arranged so that actions are vertically centered
+        VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center, spacing: 8) {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 8) {
-                        if isEditing {
-                            EditableProfileNameView(text: $editingName) { submitProfileName() }
-                                .frame(height: 22)
-                                .onAppear { focusSoon() }
-                        } else {
-                            Text(profile.name)
-                                .font(.system(size: 13, weight: .medium))
-                                .foregroundColor(
-                                    (isUnavailable || !(isSelectable && compatibility.compatible))
-                                    ? .secondary
-                                    : (profile.isActive ? ColorStore.shared.accentColor : .primary)
-                                )
-                                .contentShape(Rectangle())
-                                .onTapGesture(count: 2) { beginEditing() }
-                                .onTapGesture { if isSelectable && compatibility.compatible && !isUnavailable { controller.setActiveProfile(profile) } }
-                                .help(compatibility.compatible ? "" : (compatibility.reason ?? "🟢Disabled due to different display alignment"))
-                                .iBeamOnHover()
-                        }
-                    }
+                if isEditing {
+                    EditableProfileNameView(text: $editingName) { submitProfileName() }
+                        .frame(height: 22)
+                        .onAppear { focusSoon() }
+                } else {
+                    Text(profile.name)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundColor(
+                            (isUnavailable || !(isSelectable && compatibility.compatible))
+                            ? .secondary
+                            : (profile.isActive ? ColorStore.shared.accentColor : .primary)
+                        )
+                        .contentShape(Rectangle())
+                        .onTapGesture(count: 2) { beginEditing() }
+                        .onTapGesture { if isSelectable && compatibility.compatible && !isUnavailable { controller.setActiveProfile(profile) } }
+                        .help(compatibility.compatible ? "" : (compatibility.reason ?? "🟢Disabled due to different display alignment"))
+                        .iBeamOnHover()
+                }
 
+                Spacer(minLength: 8)
+
+                activeStatusBadge
+                    .opacity(profile.isActive ? 1 : 0)
+                    .allowsHitTesting(profile.isActive)
+                    .accessibilityHidden(!profile.isActive)
+            }
+
+            Divider()
+
+            HStack(alignment: .center, spacing: 12) {
+                VStack(spacing: 3) {
+                    moveButton(systemName: "chevron.up", isEnabled: canMoveUp, action: onMoveUp, accessibilityLabel: "🟢Move profile up")
+                        .pointerOnHover(enabled: canMoveUp)
+                    moveButton(systemName: "chevron.down", isEnabled: canMoveDown, action: onMoveDown, accessibilityLabel: "🟢Move profile down")
+                        .pointerOnHover(enabled: canMoveDown)
+                }
+                .frame(maxHeight: .infinity, alignment: .center)
+
+                VStack(alignment: .leading, spacing: 4) {
                     if !profile.monitors.isEmpty {
-                        VStack(alignment: .leading, spacing: 4) {
+                        VStack(alignment: .leading, spacing: 8) {
                             ForEach(Array(profile.monitors.enumerated()), id: \.element.device) { _, monitor in
                                 let status = matchStatus(for: monitor)
                                 HStack(spacing: 8) {
@@ -344,7 +352,7 @@ private struct ProfileManagerRow: View {
                                         .accessibilityLabel(Text(statusAccessibilityLabel(status: status, monitor: monitor)))
 
                                     Text(monitor.device)
-                                        .font(.system(size: 11, weight: .semibold))
+                                        .font(.system(size: 11))
                                         .foregroundColor(Theme.textColor(for: colorScheme).opacity(isUnavailable ? 0.9 : 1))
 
                                     Text("·")
@@ -360,10 +368,10 @@ private struct ProfileManagerRow: View {
                         }
                     }
                 }
+                .frame(maxHeight: .infinity, alignment: .center)
 
                 Spacer(minLength: 8)
 
-                // Trailing actions now vertically centered within the entire profile row
                 HStack(spacing: 8) {
                     if !isUnavailable {
                         Button(action: openProfileEditor) { Image(systemName: "slider.horizontal.3") }
@@ -386,28 +394,21 @@ private struct ProfileManagerRow: View {
                         .frame(height: 24)
                         .pointerOnHover()
                 }
+                .frame(maxHeight: .infinity, alignment: .center)
             }
         }
         .padding(.vertical, 12)
         .padding(.horizontal, 10)
         .background(
             ZStack {
-                // Base fill (neutral background; no accent tint for active)
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .fill(Color(nsColor: .windowBackgroundColor))
 
-                // Hover highlight layer
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .fill(applyHover ? Color.primary.opacity(colorScheme == .dark ? 0.06 : 0.035) : Color.clear)
 
-                // Border stroke (accent when active, slightly stronger on hover)
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .stroke(
-                        profile.isActive
-                        ? (isAppActive ? ColorStore.shared.accentColor : Color.secondary.opacity(0.6))
-                        : (applyHover ? Color.gray.opacity(0.35) : Color.gray.opacity(0.2)),
-                        lineWidth: profile.isActive ? 1.2 : 1
-                    )
+                    .stroke(applyHover ? Color.gray.opacity(0.35) : Color.gray.opacity(0.2), lineWidth: 1)
             }
         )
         .opacity(isUnavailable ? 1 : ((isSelectable && compatibility.compatible) ? 1 : 0.45))
@@ -440,6 +441,19 @@ private struct ProfileManagerRow: View {
         .disabled(!isEnabled)
         .foregroundColor(isEnabled ? .secondary : Color.secondary.opacity(0.4))
         .help(isEnabled ? accessibilityLabel : "🟢Reorder not available")
+    }
+
+    private var activeStatusBadge: some View {
+        Text("🟢Active")
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundColor(.white)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 3)
+            .background(
+                Capsule()
+                    .fill(Color(nsColor: .systemGreen))
+            )
+            .accessibilityLabel("Active profile")
     }
 
     private var deleteButton: some View {
