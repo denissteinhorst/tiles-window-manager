@@ -296,7 +296,20 @@ private struct ProfileManagerRow: View {
         let isSelectable = profile.monitors.map { matchStatus(for: $0) }.allSatisfy { $0 != .missing }
         let compatibility = isProfileOrientationCompatible(profile)
         GroupBox {
-            VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .center, spacing: 12) {
+                // Left: compact, non-interactive mini preview of the profile's tiles
+                ZStack {
+                    RoundedRectangle(cornerRadius: Theme.Sizes.cornerRadius)
+                        .fill(Color.secondary.opacity(colorScheme == .dark ? 0.18 : 0.08))
+                    MiniProfileTilesView(profileId: profile.id, highlight: profile.isActive)
+                        .padding(6)
+                }
+                .frame(width: 96)
+                .frame(maxHeight: .infinity)
+                .accessibilityHidden(true)
+
+                // Right: existing content, unchanged—just shifted right next to the preview
+                VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center, spacing: 8) {
                 if isEditing {
                     EditableProfileNameView(text: $editingName) { submitProfileName() }
@@ -393,8 +406,9 @@ private struct ProfileManagerRow: View {
                 }
                 .frame(maxHeight: .infinity, alignment: .center)
             }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(4)
         } label: { EmptyView() }
         .opacity(isUnavailable ? 1 : ((isSelectable && compatibility.compatible) ? 1 : 0.45))

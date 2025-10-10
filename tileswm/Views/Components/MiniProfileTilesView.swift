@@ -7,6 +7,9 @@ import Combine
 struct MiniProfileTilesView: View {
     // We only keep an ID; we always resolve the freshest profile from the store so updates propagate.
     let profileId: UUID
+    // Whether this preview should be highlighted (colored) when the app is active.
+    // Non-highlighted previews render using the inactive-window style regardless of app focus.
+    let highlight: Bool
     @ObservedObject private var store = ProfileStore.shared
 
     @State private var isAppActive: Bool = NSApplication.shared.isActive
@@ -107,10 +110,12 @@ struct MiniProfileTilesView: View {
                                 height: max(1, tile.height * scale - monitorGap/4)
                             )
                             // Fill + semi-transparent stroke (50% opacity)
+                            // Only color when this preview is highlighted AND the app is active.
+                            let useAccent = highlight && isAppActive
                             Path { $0.addRect(tileRect) }
-                                .fill(isAppActive ? ColorStore.shared.accentColor.opacity(0.18) : Color.secondary.opacity(0.12))
+                                .fill(useAccent ? ColorStore.shared.accentColor.opacity(0.18) : Color.secondary.opacity(0.12))
                             Path { $0.addRect(tileRect) }
-                                .stroke(isAppActive ? ColorStore.shared.accentColor.opacity(0.5) : Color.secondary.opacity(0.35), lineWidth: 0.8)
+                                .stroke(useAccent ? ColorStore.shared.accentColor.opacity(0.5) : Color.secondary.opacity(0.35), lineWidth: 0.8)
                         }
                     }
                 }
