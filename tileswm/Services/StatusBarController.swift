@@ -78,6 +78,8 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             // 3. Profile Manager (show current shortcut if defined)
             let pmShortcut = globalStore.settings.profileManagerShortcut?.displayString
             let pmHint = pmShortcut.map { spacedShortcut($0) }
+            let generalShortcut = globalStore.settings.generalSettingsShortcut?.displayString
+            let generalHint = generalShortcut.map { spacedShortcut($0) }
             addActionWithRightLabel(
             title: "🟢Profile Manager",
                 rightLabel: pmHint,
@@ -86,7 +88,13 @@ final class StatusBarController: NSObject, NSMenuDelegate {
                 to: menu
             )
             // 4. Settings
-            addAction(title: "🟢Settings", iconSystemName: "gearshape", selector: #selector(openSettings), to: menu)
+            addActionWithRightLabel(
+                title: "🟢Settings",
+                rightLabel: generalHint,
+                iconSystemName: "gearshape",
+                selector: #selector(openSettings),
+                to: menu
+            )
             // 5. About
             addAction(title: "🟢About", iconSystemName: "info.circle", selector: #selector(openAbout), to: menu)
             // 6. Divider
@@ -324,6 +332,12 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
 // MARK: - Observers
 private extension StatusBarController {
+    private struct GlobalMenuSnapshot: Equatable {
+        let hasAccessibilityPerm: Bool
+        let profileShortcut: ProfileManagerShortcut?
+        let generalShortcut: ProfileManagerShortcut?
+    }
+
     func observeProfileChanges() {
         profileStore.$profiles
             .receive(on: RunLoop.main)
@@ -335,7 +349,9 @@ private extension StatusBarController {
 
     func observeGlobalChanges() {
         globalStore.$global
-            .map(\.hasAccessibilityPerm)
+            .map { GlobalMenuSnapshot(hasAccessibilityPerm: $0.hasAccessibilityPerm,
+                                      profileShortcut: $0.profileManagerShortcut,
+                                      generalShortcut: $0.generalSettingsShortcut) }
             .removeDuplicates()
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in

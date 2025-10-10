@@ -3,40 +3,146 @@ import AppKit
 
 struct SettingsProfileManagerShortcutSection: View {
     @ObservedObject private var globalStore: GlobalStore
-    @ObservedObject private var profileController = ProfileListViewController.shared
-    @ObservedObject private var debugStore = DebugStore.shared
     @ObservedObject private var colorStore = ColorStore.shared
     @State private var isAppActive: Bool = NSApplication.shared.isActive
 
-    @State private var isRecording = false
-    @State private var recordedShortcut: ProfileManagerShortcut?
-    @State private var originalShortcut: ProfileManagerShortcut? = nil
-    @State private var liveModifiers: NSEvent.ModifierFlags = []
-    @State private var liveKeyCode: UInt16? = nil
-    @State private var isCancelled = false
-    @State private var validationMessage: String? = nil
-
-    // Local event monitors
-    @State private var keyDownMonitor: Any? = nil
-    @State private var flagsMonitor: Any? = nil
+    @State private var managerShortcut: ProfileManagerShortcut?
+    @State private var generalShortcut: ProfileManagerShortcut?
 
     init(globalStore: GlobalStore) {
         self.globalStore = globalStore
-        _recordedShortcut = State(initialValue: globalStore.global.profileManagerShortcut)
+        _managerShortcut = State(initialValue: globalStore.global.profileManagerShortcut)
+        _generalShortcut = State(initialValue: globalStore.global.generalSettingsShortcut)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            ShortcutCaptureRow(
+                title: "🟢General Settings Shortcut",
+                description: "🟢Launch Settings on the General tab using a custom shortcut.",
+                fshortcut: $generalShortcut,
+                placeholderTokens: placeholderTokens(for: DefaultConfiguration.generalSettingsShortcut),
+                isAppActive: isAppActive,
+                beginCapture: { EventTapManager.shared.beginGeneralSettingsShortcutCapture() },
+                endCapture: { EventTapManager.shared.endGeneralSettingsShortcutCapture() },
+                onShortcutCaptured: { shortcut in
+                    globalStore.updateGeneralSettingsShortcut(shortcut)
+                },
+                onClear: {
+                    generalShortcut = nil
+                    globalStore.updateGeneralSettingsShortcut(nil)
+                }
+            )
+
+            Divider()
+                .padding(.leading, 16)
+
+            ShortcutCaptureRow(
+                title: "🟢Profile Manager Shortcut",
+                description: "🟢Click the pencil to set a shortcut (needs a modifier + letter).",
+                shortcut: $managerShortcut,
+                placeholderTokens: placeholderTokens(for: DefaultConfiguration.profileManagerShortcut),
+                isAppActive: isAppActive,
+                beginCapture: { EventTapManager.shared.beginProfileManagerShortcutCapture() },
+                endCapture: { EventTapManager.shared.endProfileManagerShortcutCapture() },
+                onShortcutCaptured: { shortcut in
+                    globalStore.updateProfileManagerShortcut(shortcut)
+                },
+                onClear: {
+                    managerShortcut = nil
+                    globalStore.updateProfileManagerShortcut(nil)
+                }
+            )
+        }
+        .padding(16)
+        .hairlineBorder()
+        .padding(.horizontal, 16)
+        .tint(colorStore.accentColor)
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            isAppActive = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
+            isAppActive = false
+        }
+        .onChange(of: globalStore.global.profileManagerShortcut) { _, newValue in
+            if managerShortcut != newValue {
+                managerShortcut = newValue
+            }
+        }
+        .onChange(of: globalStore.global.generalSettingsShortcut) { _, newValue in
+            if generalShortcut != newValue {
+                generalShortcut = newValue
+            }
+        }
+    }
+
+    private func placeholderTokens(for shortcut: ProfileManagerShortcut) -> [ShortcutCaptureRow.ShortcutToken] {
+        ShortcutCaptureRow.buildTokens(modifiers: shortcut.modifiers, letter: shortcut.displayCharacterUppercased)
+    }
+}
+
+// MARK: - Shortcut Capture Row
+private struct ShortcutCaptureRow: View {
+    struct ShortcutToken: Identifiable, Hashable {
+        let id = UUID()
+        let value: String
+        let isPlus: Bool
+    }
+
+    @ObservedObject private var colorStore = ColorStore.shared
+    @State private var isRecording = false
+    @Binding var shortcut: ProfileManagerShortcut?
+
+    let title: String
+    let description: String
+    let placeholderTokens: [ShortcutToken]
+    let isAppActive: Bool
+    let beginCapture: () -> Void
+    let endCapture: () -> Void
+    let onShortcutCaptured: (ProfileManagerShortcut) -> Void
+    let onClear: () -> Void
+
+    @State private var originalShortcut: ProfileManagerShortcut?
+    @State private var liveModifiers: NSEvent.ModifierFlags = []
+    @State private var liveKeyCode: UInt16? = nil
+    @State private var validationMessage: String? = nil
+    @State private var keyDownMonitor: Any?
+    @State private var flagsMonitor: Any?
+
+    init(
+        title: String,
+        description: String,
+        shortcut: Binding<ProfileManagerShortcut?>,
+        placeholderTokens: [ShortcutToken],
+        isAppActive: Bool,
+        beginCapture: @escaping () -> Void,
+        endCapture: @escaping () -> Void,
+        onShortcutCaptured: @escaping (ProfileManagerShortcut) -> Void,
+        onClear: @escaping () -> Void
+    ) {
+        self.title = title
+        self.description = description
+        _shortcut = shortcut
+        self.placeholderTokens = placeholderTokens
+        self.isAppActive = isAppActive
+        self.beginCapture = beginCapture
+        self.endCapture = endCapture
+        self.onShortcutCaptured = onShortcutCaptured
+        self.onClear = onClear
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 24) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("🟢Profile Manager Shortcut")
+                    Text(title)
                         .font(.headline)
-                    Text("🟢Click the pencil to set a shortcut (needs a modifier + letter).")
+                    Text(description)
                         .font(.footnote)
                         .foregroundColor(.gray)
                         .frame(maxWidth: 380, alignment: .leading)
-                    if let validation = validationMessage, isRecording {
-                        Text(validation)
+                    if let validationMessage, isRecording {
+                        Text(validationMessage)
                             .font(.footnote)
                             .foregroundColor(.red)
                     }
@@ -45,68 +151,49 @@ struct SettingsProfileManagerShortcutSection: View {
                 shortcutField
             }
         }
-        .padding(16)
-        .hairlineBorder()
-        .padding(.horizontal, 16)
         .onChange(of: isRecording) { _, newValue in
-            // Fallback safety: beginRecording/startMonitoring is usually called directly.
             if newValue { startMonitoring() } else { stopMonitoring() }
         }
-        .onChange(of: globalStore.global.profileManagerShortcut) { _, newValue in
-            // Sync local state if changed externally (e.g., reset button)
+        .onChange(of: shortcut) { _, newValue in
             if !isRecording {
-                recordedShortcut = newValue
+                originalShortcut = newValue
             }
         }
         .onDisappear { stopMonitoring() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            isAppActive = true
-        }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
-            isAppActive = false
-        }
     }
-}
 
-// MARK: - Main Interactive Field
-private extension SettingsProfileManagerShortcutSection {
-    var shortcutField: some View {
+    private var shortcutField: some View {
+        HStack(spacing: 8) {
+            fieldBox
+            clearButton
+        }
+        .frame(minWidth: 260, alignment: .trailing)
+    }
+
+    private var fieldBox: some View {
         HStack(spacing: 6) {
-            if isRecording {
-                if liveTokens().isEmpty {
-                    Text("🟢Listening…")
-                        .foregroundColor(colorStore.accentColor)
-                        .font(.system(size: 13, weight: .semibold))
+            Group {
+                if isRecording {
+                    if liveTokens().isEmpty {
+                        Text("🟢Listening…")
+                            .foregroundColor(colorStore.accentColor)
+                            .font(.system(size: 13, weight: .semibold))
+                    } else {
+                        tokenRow(tokens: liveTokens())
+                    }
+                } else if let shortcut {
+                    tokenRow(tokens: Self.buildTokens(modifiers: shortcut.modifiers, letter: shortcut.displayCharacterUppercased))
                 } else {
-                    tokenRow(tokens: liveTokens())
-                }
-            } else {
-                if recordedShortcut != nil {
-                    tokenRow(tokens: savedTokens())
-                } else {
-                    tokenRow(tokens: placeholderTokens(), isPlaceholder: true)
+                    tokenRow(tokens: placeholderTokens, isPlaceholder: true)
                 }
             }
-            Button(action: {
-                if isRecording {
-                    isRecording = false
-                    validationMessage = nil
-                    // Revert to original if user cancels via button
-                    if let original = originalShortcut {
-                        recordedShortcut = original
-                    }
-                    stopMonitoring()
-                } else {
-                    beginRecording()
-                }
-            }) {
+
+            Button(action: toggleRecording) {
                 Image(systemName: isRecording ? "xmark.circle.fill" : "pencil")
                     .symbolRenderingMode(.hierarchical)
-                    // Lose accent color when app/window is not focused
                     .foregroundColor(isRecording ? .red : (isAppActive ? colorStore.accentColor : Color.secondary.opacity(0.6)))
                     .frame(width: 18, height: 18)
-                    .padding(.leading, 2)
-                    .padding(.trailing, 2)
+                    .padding(.horizontal, 2)
                     .contentShape(Rectangle())
                     .help(isRecording ? "Cancel" : "Edit Shortcut")
             }
@@ -117,124 +204,128 @@ private extension SettingsProfileManagerShortcutSection {
         .padding(.vertical, 8)
         .overlay(
             RoundedRectangle(cornerRadius: 10)
-                // Avoid accent border when inactive
                 .stroke(isRecording ? (isAppActive ? colorStore.accentColor : Color.secondary.opacity(0.6)) : Color.gray.opacity(0.3), lineWidth: isRecording ? 2 : 1)
         )
         .background(Color.clear)
         .clipShape(RoundedRectangle(cornerRadius: 10))
-        .frame(minWidth: 260, alignment: .trailing)
     }
-}
 
-// MARK: - Actions & Monitoring
-private extension SettingsProfileManagerShortcutSection {
-    func beginRecording() {
+    private var clearButton: some View {
+        Button(action: clearShortcut) {
+            Image(systemName: "trash")
+                .symbolRenderingMode(.hierarchical)
+                .foregroundColor(Color.secondary.opacity(shortcut == nil ? 0.35 : 0.7))
+                .frame(width: 18, height: 18)
+                .padding(.horizontal, 2)
+                .contentShape(Rectangle())
+                .help("Remove Shortcut")
+        }
+        .buttonStyle(.plain)
+        .disabled(shortcut == nil)
+        .onHoverShowPointer()
+    }
+
+    private func toggleRecording() {
+        if isRecording {
+            cancelRecording()
+        } else {
+            beginRecording()
+        }
+    }
+
+    private func beginRecording() {
         guard !isRecording else { return }
         isRecording = true
-        isCancelled = false
-        originalShortcut = recordedShortcut // keep original so ESC or cancel reverts
+        originalShortcut = shortcut
         liveModifiers = []
         liveKeyCode = nil
         validationMessage = nil
-        EventTapManager.shared.beginProfileManagerShortcutCapture()
-        startMonitoring() // ensure monitors active immediately
+        beginCapture()
+        startMonitoring()
     }
 
-    func handleShortcutCaptured(_ shortcut: ProfileManagerShortcut) {
-        recordedShortcut = shortcut
-        globalStore.updateProfileManagerShortcut(shortcut)
+    private func cancelRecording() {
         isRecording = false
-        EventTapManager.shared.endProfileManagerShortcutCapture()
+        validationMessage = nil
+        shortcut = originalShortcut
+        endCapture()
+        stopMonitoring()
     }
 
-    func startMonitoring() {
-        stopMonitoring() // Ensure clean state
-        flagsMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { event -> NSEvent? in
+    private func clearShortcut() {
+        if isRecording {
+            cancelRecording()
+        }
+        shortcut = nil
+        onClear()
+    }
+
+    private func handleShortcutCaptured(_ shortcut: ProfileManagerShortcut) {
+        self.shortcut = shortcut
+        originalShortcut = shortcut
+        onShortcutCaptured(shortcut)
+        isRecording = false
+        endCapture()
+        stopMonitoring()
+    }
+
+    private func startMonitoring() {
+        stopMonitoring()
+        flagsMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { event in
             guard isRecording else { return event }
             liveModifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
             validationMessage = nil
             return event
         }
-        keyDownMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event -> NSEvent? in
+        keyDownMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             guard isRecording else { return event }
             let keyCode = event.keyCode
             if keyCode == 53 { // ESC
-                isCancelled = true
-                // Restore original shortcut (abort changes)
-                if let original = originalShortcut {
-                    recordedShortcut = original
-                } else {
-                    recordedShortcut = nil
-                }
-                // End recording cleanly and swallow event so window ESC handler doesn't close window.
-                isRecording = false
-                validationMessage = nil
-                EventTapManager.shared.endProfileManagerShortcutCapture()
-                stopMonitoring()
+                cancelRecording()
                 return nil
             }
-            if keyCode == 36 { return nil } // Return ignored
-            if isModifierKeyCode(keyCode) { return event }
+            if keyCode == 36 { return nil }
+            if Self.isModifierKeyCode(keyCode) { return event }
             liveKeyCode = keyCode
             let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
-            if let chars = event.charactersIgnoringModifiers, !chars.isEmpty {
-                if modifiers.isEmpty {
-                    validationMessage = "Needs at least one modifier (cmd/shift/alt/ctrl)."
-                    NSSound.beep(); return nil
-                }
-                if isBlockedShortcut(modifiers: modifiers, keyCode: keyCode) {
-                    validationMessage = "This shortcut is reserved by macOS. Choose another."
-                    NSSound.beep(); return nil
-                }
-                let rawChar = event.charactersIgnoringModifiers
-                let shortcut = ProfileManagerShortcut(keyCode: keyCode, modifiers: modifiers, character: rawChar)
-                handleShortcutCaptured(shortcut)
-                return nil
+            guard let chars = event.charactersIgnoringModifiers, !chars.isEmpty else { return event }
+            if modifiers.isEmpty {
+                validationMessage = "Needs at least one modifier (cmd/shift/alt/ctrl)."
+                NSSound.beep(); return nil
             }
-            return event
+            if Self.isBlockedShortcut(modifiers: modifiers, keyCode: keyCode) {
+                validationMessage = "This shortcut is reserved by macOS. Choose another."
+                NSSound.beep(); return nil
+            }
+            let rawChar = String(chars.prefix(1))
+            let shortcut = ProfileManagerShortcut(keyCode: keyCode, modifiers: modifiers, character: rawChar)
+            handleShortcutCaptured(shortcut)
+            return nil
         }
     }
 
-    func stopMonitoring() {
-        if let m = keyDownMonitor { NSEvent.removeMonitor(m) }
-        if let m = flagsMonitor { NSEvent.removeMonitor(m) }
+    private func stopMonitoring() {
+        if let keyDownMonitor {
+            NSEvent.removeMonitor(keyDownMonitor)
+        }
+        if let flagsMonitor {
+            NSEvent.removeMonitor(flagsMonitor)
+        }
         keyDownMonitor = nil
         flagsMonitor = nil
         liveModifiers = []
         liveKeyCode = nil
-        if !isRecording { EventTapManager.shared.endProfileManagerShortcutCapture() }
-    }
-}
-
-// MARK: - Validation Helpers
-private extension SettingsProfileManagerShortcutSection {
-    func isModifierKeyCode(_ code: UInt16) -> Bool {
-        [55, 54, 58, 61, 59, 62, 56, 60].contains(code)
     }
 
-    func isBlockedShortcut(modifiers: NSEvent.ModifierFlags, keyCode: UInt16) -> Bool {
-        if keyCode == 53 && modifiers.contains(.command) && modifiers.contains(.option) { return true } // ⌥⌘⎋
-        if modifiers.contains(.command) {
-            switch keyCode {
-            case 12, 13, 4: // Q, W, H
-                return true
-            default:
-                break
-            }
+    private func liveTokens() -> [ShortcutToken] {
+        var letter: String?
+        if let code = liveKeyCode, let mapped = ProfileManagerShortcut.keyCodeToString(code) {
+            letter = mapped.uppercased()
         }
-        return false
-    }
-}
-
-// MARK: - Token Rendering
-private extension SettingsProfileManagerShortcutSection {
-    struct ShortcutToken: Identifiable, Hashable {
-        let id = UUID()
-        let value: String
-        let isPlus: Bool
+        return Self.buildTokens(modifiers: liveModifiers, letter: letter)
     }
 
-    func tokenRow(tokens: [ShortcutToken], isPlaceholder: Bool = false) -> some View {
+    private func tokenRow(tokens: [ShortcutToken], isPlaceholder: Bool = false) -> some View {
         HStack(spacing: 4) {
             ForEach(tokens) { token in
                 if token.isPlus {
@@ -248,7 +339,6 @@ private extension SettingsProfileManagerShortcutSection {
                         .padding(.vertical, 4)
                         .background(
                             RoundedRectangle(cornerRadius: 5)
-                                // When inactive, avoid accent background
                                 .fill(isPlaceholder ? Color.primary.opacity(0.05) : (isRecording ? (isAppActive ? colorStore.accentColor.opacity(0.18) : Color.secondary.opacity(0.15)) : Color.primary.opacity(0.08)))
                         )
                         .overlay(
@@ -261,39 +351,37 @@ private extension SettingsProfileManagerShortcutSection {
         }
     }
 
-    func placeholderTokens() -> [ShortcutToken] {
-    [ShortcutToken(value: "⌘", isPlus: false),
-     ShortcutToken(value: "+", isPlus: true),
-     ShortcutToken(value: "⇧", isPlus: false),
-     ShortcutToken(value: "+", isPlus: true),
-     ShortcutToken(value: "D", isPlus: false)]
-    }
-
-    func savedTokens() -> [ShortcutToken] {
-        guard let shortcut = recordedShortcut else { return [] }
-        return buildTokens(mods: shortcut.modifiers, letter: shortcut.displayCharacterUppercased)
-    }
-
-    func liveTokens() -> [ShortcutToken] {
-        var letter: String? = nil
-        if let code = liveKeyCode, let mapped = ProfileManagerShortcut.keyCodeToString(code) {
-            letter = mapped.uppercased() // fallback mapping; we don't have the stored model yet
-        }
-        return buildTokens(mods: liveModifiers, letter: letter)
-    }
-
-    func buildTokens(mods: NSEvent.ModifierFlags, letter: String?) -> [ShortcutToken] {
+    static func buildTokens(modifiers: NSEvent.ModifierFlags, letter: String?) -> [ShortcutToken] {
         var parts: [String] = []
-        if mods.contains(.command) { parts.append("⌘") }
-        if mods.contains(.shift) { parts.append("⇧") }
-        if mods.contains(.option) { parts.append("⌥") }
-        if mods.contains(.control) { parts.append("⌃") }
+        if modifiers.contains(.command) { parts.append("⌘") }
+        if modifiers.contains(.shift) { parts.append("⇧") }
+        if modifiers.contains(.option) { parts.append("⌥") }
+        if modifiers.contains(.control) { parts.append("⌃") }
         if let letter { parts.append(letter) }
         var tokens: [ShortcutToken] = []
-        for (i, part) in parts.enumerated() {
+        for (index, part) in parts.enumerated() {
             tokens.append(ShortcutToken(value: part, isPlus: false))
-            if i < parts.count - 1 { tokens.append(ShortcutToken(value: "+", isPlus: true)) }
+            if index < parts.count - 1 {
+                tokens.append(ShortcutToken(value: "+", isPlus: true))
+            }
         }
         return tokens
+    }
+
+    private static func isModifierKeyCode(_ code: UInt16) -> Bool {
+        [55, 54, 58, 61, 59, 62, 56, 60].contains(code)
+    }
+
+    private static func isBlockedShortcut(modifiers: NSEvent.ModifierFlags, keyCode: UInt16) -> Bool {
+        if keyCode == 53 && modifiers.contains(.command) && modifiers.contains(.option) { return true }
+        if modifiers.contains(.command) {
+            switch keyCode {
+            case 12, 13, 4: // Q, W, H
+                return true
+            default:
+                break
+            }
+        }
+        return false
     }
 }

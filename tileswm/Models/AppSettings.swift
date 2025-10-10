@@ -10,6 +10,7 @@ struct AppSettings: Equatable {
     var displayLanguage: Language
     var overlayOpacity: Double
     var profileManagerShortcut: ProfileManagerShortcut?
+    var generalSettingsShortcut: ProfileManagerShortcut?
     var tileOverlayOpacity: Double
     var utilityKey: UtilityKey
     var settingsViewHeight: Double?
@@ -24,6 +25,7 @@ struct AppSettings: Equatable {
         displayLanguage: Language = DefaultConfiguration.language,
         overlayOpacity: Double = DefaultConfiguration.overlayOpacity,
         profileManagerShortcut: ProfileManagerShortcut? = DefaultConfiguration.profileManagerShortcut,
+        generalSettingsShortcut: ProfileManagerShortcut? = DefaultConfiguration.generalSettingsShortcut,
         tileOverlayOpacity: Double = DefaultConfiguration.tileOverlayOpacity,
         utilityKey: UtilityKey = DefaultConfiguration.utilityKey,
         settingsViewHeight: Double? = nil,
@@ -37,6 +39,7 @@ struct AppSettings: Equatable {
         self.displayLanguage = displayLanguage
         self.overlayOpacity = overlayOpacity
         self.profileManagerShortcut = profileManagerShortcut
+        self.generalSettingsShortcut = generalSettingsShortcut
         self.tileOverlayOpacity = tileOverlayOpacity
         self.utilityKey = utilityKey
         self.settingsViewHeight = settingsViewHeight

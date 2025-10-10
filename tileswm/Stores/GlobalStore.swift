@@ -35,6 +35,7 @@ final class GlobalStore: ObservableObject {
 				hasAccessibilityPerm: hasAccessibilityPermission,
 				debounceDelay: sanitizedSettings.debounceDelay,
 				profileManagerShortcut: sanitizedSettings.profileManagerShortcut,
+				generalSettingsShortcut: sanitizedSettings.generalSettingsShortcut,
 				language: sanitizedSettings.displayLanguage
 			)
 		} catch {
@@ -47,6 +48,7 @@ final class GlobalStore: ObservableObject {
 				hasAccessibilityPerm: hasAccessibilityPermission,
 				debounceDelay: defaults.debounceDelay,
 				profileManagerShortcut: defaults.profileManagerShortcut,
+				generalSettingsShortcut: defaults.generalSettingsShortcut,
 				language: defaults.displayLanguage
 			)
 			showError = true
@@ -187,6 +189,24 @@ final class GlobalStore: ObservableObject {
 			debugStore.addMessage(
 				source: "GlobalStore",
 				message: "Profile manager shortcut cleared",
+				group: "Settings"
+			)
+		}
+	}
+
+	func updateGeneralSettingsShortcut(_ shortcut: ProfileManagerShortcut?) {
+		guard settings.generalSettingsShortcut != shortcut else { return }
+		updateSettings { $0.generalSettingsShortcut = shortcut }
+		if let shortcut {
+			debugStore.addMessage(
+				source: "GlobalStore",
+				message: "General settings shortcut set to: \(shortcut.displayString)",
+				group: "Settings"
+			)
+		} else {
+			debugStore.addMessage(
+				source: "GlobalStore",
+				message: "General settings shortcut cleared",
 				group: "Settings"
 			)
 		}
@@ -345,6 +365,7 @@ final class GlobalStore: ObservableObject {
 		global.isBasicDebugEnabled = settings.isBasicDebugEnabled
 		global.language = settings.displayLanguage
 		global.profileManagerShortcut = settings.profileManagerShortcut
+		global.generalSettingsShortcut = settings.generalSettingsShortcut
 		NotificationCenter.default.post(name: NSNotification.Name("DebounceTimeChanged"), object: nil)
 	}
 

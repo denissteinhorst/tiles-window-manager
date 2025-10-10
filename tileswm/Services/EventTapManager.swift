@@ -14,8 +14,13 @@ class EventTapManager {
     private var isRunning = false
     private var utilityKeyDebounceTimer: Timer?
     private let windowObserver = WindowObserver.shared
-    // Suppress profile manager shortcut while user is recording a new one
+    // Suppress shortcuts while the user is recording a new one
     private var isCapturingProfileManagerShortcut = false
+    private var isCapturingGeneralSettingsShortcut = false
+
+    private var isCapturingAnyShortcut: Bool {
+        isCapturingProfileManagerShortcut || isCapturingGeneralSettingsShortcut
+    }
 
     // Track the actual state of the key separately from the UI state
     private var isUtilityKeyPhysicallyPressed = false
@@ -197,57 +202,101 @@ class EventTapManager {
 
         switch type {
         case .keyDown:
-            // Handle global shortcut for opening Settings window focused on Profiles tab
-            if !isCapturingProfileManagerShortcut, let shortcut = globalStore.global.profileManagerShortcut {
-                let keyCode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
-                let eventModifierFlags = NSEvent.ModifierFlags(rawValue: UInt(event.flags.rawValue))
-                let flags = eventModifierFlags.intersection([.command, .shift, .option, .control])
-                if keyCode == shortcut.keyCode && flags == shortcut.modifiers {
-                    DispatchQueue.main.async {
-                        // Determine if Settings window already open on any tab
-                        let settingsWindow = NSApp.windows.first { $0.title == Theme.Window.settings.title }
-                        let isVisible = settingsWindow?.isVisible == true
-                        if isVisible {
-                            // Existing visible window
-                            if SettingsViewController.currentSelectedTab != .profiles {
-                                NotificationCenter.default.post(name: .switchSettingsTab, object: nil, userInfo: ["tab": SettingsTab.profiles.rawValue])
-                                self.debugStore.addMessage(
-                                    source: "EventTapManager",
-                                    message: "Profiles tab switched via shortcut \(shortcut.displayString)",
-                                    group: "Shortcut"
-                                )
-                            } else {
-                                // Already on profiles – no-op
-                                self.debugStore.addMessage(
-                                    source: "EventTapManager",
-                                    message: "Shortcut \(shortcut.displayString) pressed; already on Profiles tab (no action)",
-                                    group: "Shortcut"
-                                )
-                            }
-                            settingsWindow?.makeKeyAndOrderFront(nil)
-                            NSApp.activate(ignoringOtherApps: true)
+            guard !isCapturingAnyShortcut else { break }
+
+            let keyCode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
+            let eventModifierFlags = NSEvent.ModifierFlags(rawValue: UInt(event.flags.rawValue))
+            let flags = eventModifierFlags.intersection([.command, .shift, .option, .control])
+
+            var handledShortcut = false
+
+            if let shortcut = globalStore.global.profileManagerShortcut,
+               keyCode == shortcut.keyCode,
+               flags == shortcut.modifiers {
+                handledShortcut = true
+                DispatchQueue.main.async {
+                    let settingsWindow = NSApp.windows.first { $0.title == Theme.Window.settings.title }
+                    let isVisible = settingsWindow?.isVisible == true
+                    if isVisible {
+                        if SettingsViewController.currentSelectedTab != .profiles {
+                            NotificationCenter.default.post(name: .switchSettingsTab, object: nil, userInfo: ["tab": SettingsTab.profiles.rawValue])
+                            self.debugStore.addMessage(
+                                source: "EventTapManager",
+                                message: "Profiles tab switched via shortcut \(shortcut.displayString)",
+                                group: "Shortcut"
+                            )
                         } else {
-                            // No visible window (maybe previously closed) – recreate
-                            do {
-                                try SettingsViewController.shared.showWindow(initialTab: .profiles)
-                                NSApp.activate(ignoringOtherApps: true)
-                                self.debugStore.addMessage(
-                                    source: "EventTapManager",
-                                    message: settingsWindow == nil ? "Settings (Profiles tab) opened via shortcut \(shortcut.displayString)" : "Settings window was not visible; recreated via shortcut \(shortcut.displayString)",
-                                    group: "Shortcut"
-                                )
-                            } catch {
-                                self.debugStore.addMessage(
-                                    source: "EventTapManager",
-                                    message: "Failed to open Settings (Profiles tab) via shortcut: \(error.localizedDescription)",
-                                    group: "Error"
-                                )
-                            }
+                            self.debugStore.addMessage(
+                                source: "EventTapManager",
+                                message: "Shortcut \(shortcut.displayString) pressed; already on Profiles tab (no action)",
+                                group: "Shortcut"
+                            )
+                        }
+                        settingsWindow?.makeKeyAndOrderFront(nil)
+                        NSApp.activate(ignoringOtherApps: true)
+                    } else {
+                        do {
+                            try SettingsViewController.shared.showWindow(initialTab: .profiles)
+                            NSApp.activate(ignoringOtherApps: true)
+                            self.debugStore.addMessage(
+                                source: "EventTapManager",
+                                message: settingsWindow == nil ? "Settings (Profiles tab) opened via shortcut \(shortcut.displayString)" : "Settings window was not visible; recreated via shortcut \(shortcut.displayString)",
+                                group: "Shortcut"
+                            )
+                        } catch {
+                            self.debugStore.addMessage(
+                                source: "EventTapManager",
+                                message: "Failed to open Settings (Profiles tab) via shortcut: \(error.localizedDescription)",
+                                group: "Error"
+                            )
                         }
                     }
                 }
             }
-            // Fall through to other cases not needed
+
+            if !handledShortcut,
+               let shortcut = globalStore.global.generalSettingsShortcut,
+               keyCode == shortcut.keyCode,
+               flags == shortcut.modifiers {
+                DispatchQueue.main.async {
+                    let settingsWindow = NSApp.windows.first { $0.title == Theme.Window.settings.title }
+                    let isVisible = settingsWindow?.isVisible == true
+                    if isVisible {
+                        if SettingsViewController.currentSelectedTab != .general {
+                            NotificationCenter.default.post(name: .switchSettingsTab, object: nil, userInfo: ["tab": SettingsTab.general.rawValue])
+                            self.debugStore.addMessage(
+                                source: "EventTapManager",
+                                message: "General tab switched via shortcut \(shortcut.displayString)",
+                                group: "Shortcut"
+                            )
+                        } else {
+                            self.debugStore.addMessage(
+                                source: "EventTapManager",
+                                message: "Shortcut \(shortcut.displayString) pressed; already on General tab (no action)",
+                                group: "Shortcut"
+                            )
+                        }
+                        settingsWindow?.makeKeyAndOrderFront(nil)
+                        NSApp.activate(ignoringOtherApps: true)
+                    } else {
+                        do {
+                            try SettingsViewController.shared.showWindow(initialTab: .general)
+                            NSApp.activate(ignoringOtherApps: true)
+                            self.debugStore.addMessage(
+                                source: "EventTapManager",
+                                message: settingsWindow == nil ? "Settings (General tab) opened via shortcut \(shortcut.displayString)" : "Settings window was not visible; recreated via shortcut \(shortcut.displayString)",
+                                group: "Shortcut"
+                            )
+                        } catch {
+                            self.debugStore.addMessage(
+                                source: "EventTapManager",
+                                message: "Failed to open Settings (General tab) via shortcut: \(error.localizedDescription)",
+                                group: "Error"
+                            )
+                        }
+                    }
+                }
+            }
             break
         case .flagsChanged:
             let flags = event.flags
@@ -333,20 +382,6 @@ class EventTapManager {
         }
     }
 
-    // MARK: - Shortcut capture control
-    func beginProfileManagerShortcutCapture() {
-        isCapturingProfileManagerShortcut = true
-    }
-
-    func endProfileManagerShortcutCapture() {
-        isCapturingProfileManagerShortcut = false
-    }
-
-    // Accessor used by UI/window close logic to know if we should suppress ESC-closing
-    func isProfileManagerShortcutCaptureActive() -> Bool {
-        return isCapturingProfileManagerShortcut
-    }
-
     func stopEventTap() {
         guard isRunning else { return }
 
@@ -362,19 +397,14 @@ class EventTapManager {
         self.runLoopSource = nil
         isRunning = false
 
-        // Cancel any pending debounce timers
         utilityKeyDebounceTimer?.invalidate()
         utilityKeyDebounceTimer = nil
-
-        // Reset the internal tracked state
         isUtilityKeyPhysicallyPressed = false
 
-        // Reset all states
         DispatchQueue.main.async { [weak self] in
             guard let self = self else { return }
             self.windowObserver.updateMouseDownState(false)
             self.globalStore.updateUtilityKeyPressed(false)
-
             self.debugStore.addMessage(
                 source: "EventTapManager",
                 message: "Event tap stopped and states reset",
@@ -383,6 +413,7 @@ class EventTapManager {
         }
     }
 
+    // MARK: - Utility helpers
     func getCurrentCursorPosition() -> CursorPosition {
         guard let event = CGEvent(source: nil) else {
             // Fallback: return a default value if CGEvent creation fails
@@ -458,18 +489,38 @@ class EventTapManager {
         }
     }
 
-    // Add this new method
     func cancelCurrentDebounce() {
         utilityKeyDebounceTimer?.invalidate()
         utilityKeyDebounceTimer = nil
         globalStore.updateUtilityKeyPressed(false)
 
-    if globalStore.global.isAdvancedDebugEnabled {
+        if globalStore.global.isAdvancedDebugEnabled {
             debugStore.addMessage(
                 source: "EventTapManager",
                 message: "Utility key debounce cancelled due to successful window resize",
                 group: "Debug"
             )
         }
+    }
+
+    // MARK: - Shortcut capture control
+    func beginProfileManagerShortcutCapture() {
+        isCapturingProfileManagerShortcut = true
+    }
+
+    func endProfileManagerShortcutCapture() {
+        isCapturingProfileManagerShortcut = false
+    }
+
+    func beginGeneralSettingsShortcutCapture() {
+        isCapturingGeneralSettingsShortcut = true
+    }
+
+    func endGeneralSettingsShortcutCapture() {
+        isCapturingGeneralSettingsShortcut = false
+    }
+
+    func isProfileManagerShortcutCaptureActive() -> Bool {
+        isCapturingAnyShortcut
     }
 }

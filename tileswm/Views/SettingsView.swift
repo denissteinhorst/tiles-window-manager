@@ -62,7 +62,7 @@ struct SettingsView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .animation(nil, value: selectedTab)
             }
-            .frame(minWidth: 800, minHeight: 500, maxHeight: 980)
+            .frame(minWidth: 800, minHeight: 500, maxHeight: 1055)
             .tint(colorStore.accentColor)
 
             if showRestartModal {
@@ -250,6 +250,7 @@ struct SettingsView: View {
 
     private func handleReset() {
         EventTapManager.shared.endProfileManagerShortcutCapture()
+        EventTapManager.shared.endGeneralSettingsShortcutCapture()
         globalStore.resetSettingsToDefaults()
         ColorStore.shared.updateAccentColor(for: DefaultConfiguration.accentColorPreference)
 
@@ -262,6 +263,9 @@ struct SettingsView: View {
         }
 
         NotificationCenter.default.post(name: .resetColorPreferences, object: nil)
+
+        globalStore.updateProfileManagerShortcut(DefaultConfiguration.profileManagerShortcut)
+        globalStore.updateGeneralSettingsShortcut(DefaultConfiguration.generalSettingsShortcut)
 
         debugStore.addMessage(
             source: "SettingsView",

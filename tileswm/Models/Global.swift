@@ -26,6 +26,7 @@ struct Global: Codable, Equatable {
     var debounceDelay: Double
     // Optional keyboard shortcut to open the profile manager/editor window
     var profileManagerShortcut: ProfileManagerShortcut?
+    var generalSettingsShortcut: ProfileManagerShortcut?
     // User selected language (UI preference)
     var language: Language? // Optional for backward compatibility with older saved globals
 
@@ -43,6 +44,7 @@ struct Global: Codable, Equatable {
         hasAccessibilityPerm: Bool = false,
         debounceDelay: Double = 0.50,
         profileManagerShortcut: ProfileManagerShortcut? = nil,
+        generalSettingsShortcut: ProfileManagerShortcut? = nil,
         language: Language? = DefaultConfiguration.language
     ) {
     self.isAdvancedDebugEnabled = isAdvancedDebugEnabled ?? Self.isDebugMode()
@@ -58,6 +60,7 @@ struct Global: Codable, Equatable {
         self.hasAccessibilityPerm = hasAccessibilityPerm
         self.debounceDelay = min(max(debounceDelay, 0.0), 1.00)
         self.profileManagerShortcut = profileManagerShortcut
+        self.generalSettingsShortcut = generalSettingsShortcut
         self.language = language
     }
     // Custom CodingKeys to allow backward compatibility (legacy key: isDebug)
@@ -75,6 +78,7 @@ struct Global: Codable, Equatable {
         case hasAccessibilityPerm
         case debounceDelay
         case profileManagerShortcut
+    case generalSettingsShortcut
         case language
         // Legacy
         case isDebug
@@ -103,6 +107,7 @@ struct Global: Codable, Equatable {
         let delay = try container.decodeIfPresent(Double.self, forKey: .debounceDelay) ?? 0.50
         self.debounceDelay = min(max(delay, 0.0), 1.00)
         self.profileManagerShortcut = try container.decodeIfPresent(ProfileManagerShortcut.self, forKey: .profileManagerShortcut)
+        self.generalSettingsShortcut = try container.decodeIfPresent(ProfileManagerShortcut.self, forKey: .generalSettingsShortcut)
         self.language = try container.decodeIfPresent(Language.self, forKey: .language) ?? .english
     }
 
@@ -121,6 +126,7 @@ struct Global: Codable, Equatable {
         try container.encode(hasAccessibilityPerm, forKey: .hasAccessibilityPerm)
         try container.encode(debounceDelay, forKey: .debounceDelay)
         try container.encode(profileManagerShortcut, forKey: .profileManagerShortcut)
+        try container.encode(generalSettingsShortcut, forKey: .generalSettingsShortcut)
         try container.encode(language, forKey: .language)
         // Intentionally do not encode legacy key
     }

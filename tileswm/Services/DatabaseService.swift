@@ -23,7 +23,7 @@ enum DatabaseServiceError: Error {
 final class DatabaseService {
     static let shared = DatabaseService()
 
-    private enum SchemaVersion: Int64 { case v1 = 1, v2 = 2, v3 = 3, v4 = 4, v5 = 5, v6 = 6 }
+    private enum SchemaVersion: Int64 { case v1 = 1, v2 = 2, v3 = 3, v4 = 4, v5 = 5, v6 = 6, v7 = 7 }
 
     private let fileManager = FileManager.default
     private let writerQueue = DispatchQueue(label: "dev.steinhorst.tileswm.db.writer", qos: .userInitiated)
@@ -52,6 +52,7 @@ final class DatabaseService {
     private let settingsLanguage = Expression<String>("display_language")
     private let settingsOverlayOpacity = Expression<Double>("overlay_opacity")
     private let settingsProfileShortcut = Expression<String?>("profile_manager_shortcut")
+    private let settingsGeneralShortcut = Expression<String?>("general_settings_shortcut")
     private let settingsTileOverlay = Expression<Double>("tile_overlay_opacity")
     private let settingsUtilityKey = Expression<String>("utility_key")
     private let settingsViewHeight = Expression<Double?>("settings_view_height")
@@ -182,7 +183,8 @@ final class DatabaseService {
                         settingsBasicDebug <- settings.isBasicDebugEnabled,
                         settingsLanguage <- settings.displayLanguage.rawValue,
                         settingsOverlayOpacity <- settings.overlayOpacity,
-                        settingsProfileShortcut <- encodeProfileManagerShortcut(settings.profileManagerShortcut),
+                        settingsProfileShortcut <- encodeShortcut(settings.profileManagerShortcut),
+                        settingsGeneralShortcut <- encodeShortcut(settings.generalSettingsShortcut),
                         settingsTileOverlay <- settings.tileOverlayOpacity,
                         settingsUtilityKey <- settings.utilityKey.rawValue,
                         settingsViewHeight <- settings.settingsViewHeight,
@@ -568,6 +570,11 @@ final class DatabaseService {
                     currentVersion = SchemaVersion.v6.rawValue
                     try db.run("PRAGMA user_version = \(SchemaVersion.v6.rawValue)")
                 }
+                if currentVersion < SchemaVersion.v7.rawValue {
+                    try migrateSchemaToV7_AddGeneralShortcut(using: db)
+                    currentVersion = SchemaVersion.v7.rawValue
+                    try db.run("PRAGMA user_version = \(SchemaVersion.v7.rawValue)")
+                }
             }
         }
     }
@@ -585,6 +592,7 @@ final class DatabaseService {
             table.column(settingsLanguage)
             table.column(settingsOverlayOpacity)
             table.column(settingsProfileShortcut)
+            table.column(settingsGeneralShortcut)
             table.column(settingsTileOverlay)
             table.column(settingsUtilityKey)
             table.column(settingsViewHeight)
@@ -782,6 +790,21 @@ final class DatabaseService {
         }
     }
 
+    private func migrateSchemaToV7_AddGeneralShortcut(using db: Connection) throws {
+        var existingColumns: Set<String> = []
+        for row in try db.prepare("PRAGMA table_info(settings)") {
+            if let name = row[1] as? String {
+                existingColumns.insert(name)
+            }
+        }
+        if !existingColumns.contains("general_settings_shortcut") {
+            try db.run("ALTER TABLE settings ADD COLUMN general_settings_shortcut TEXT")
+            if let encoded = encodeShortcut(DefaultConfiguration.generalSettingsShortcut) {
+                try db.run(settingsTable.update(settingsGeneralShortcut <- encoded))
+            }
+        }
+    }
+
     /// Remove all existing profiles as they may contain global coordinates. This is a one-time cleanup.
     private func invalidateLegacyProfiles(using db: Connection) throws {
         try db.transaction {
@@ -803,7 +826,8 @@ final class DatabaseService {
                                         settingsBasicDebug <- settings.isBasicDebugEnabled,
                                         settingsLanguage <- settings.displayLanguage.rawValue,
                                         settingsOverlayOpacity <- settings.overlayOpacity,
-                                        settingsProfileShortcut <- encodeProfileManagerShortcut(settings.profileManagerShortcut),
+                                        settingsProfileShortcut <- encodeShortcut(settings.profileManagerShortcut),
+                                        settingsGeneralShortcut <- encodeShortcut(settings.generalSettingsShortcut),
                                         settingsTileOverlay <- settings.tileOverlayOpacity,
                                         settingsUtilityKey <- settings.utilityKey.rawValue,
                                         settingsViewHeight <- settings.settingsViewHeight,
@@ -859,7 +883,8 @@ final class DatabaseService {
         settings.isBasicDebugEnabled = row[settingsBasicDebug]
         settings.displayLanguage = Language(rawValue: row[settingsLanguage]) ?? DefaultConfiguration.language
         settings.overlayOpacity = row[settingsOverlayOpacity]
-        settings.profileManagerShortcut = try decodeProfileManagerShortcut(row[settingsProfileShortcut])
+    settings.profileManagerShortcut = try decodeShortcut(row[settingsProfileShortcut])
+    settings.generalSettingsShortcut = try decodeShortcut(row[settingsGeneralShortcut])
         settings.tileOverlayOpacity = row[settingsTileOverlay]
         settings.utilityKey = UtilityKey(rawValue: row[settingsUtilityKey]) ?? DefaultConfiguration.utilityKey
         settings.settingsViewHeight = row[settingsViewHeight]
@@ -867,13 +892,13 @@ final class DatabaseService {
         return settings
     }
 
-    private func encodeProfileManagerShortcut(_ shortcut: ProfileManagerShortcut?) -> String? {
+    private func encodeShortcut(_ shortcut: ProfileManagerShortcut?) -> String? {
         guard let shortcut else { return nil }
         guard let data = try? JSONEncoder().encode(shortcut) else { return nil }
         return String(data: data, encoding: .utf8)
     }
 
-    private func decodeProfileManagerShortcut(_ value: String?) throws -> ProfileManagerShortcut? {
+    private func decodeShortcut(_ value: String?) throws -> ProfileManagerShortcut? {
         guard let value, let data = value.data(using: .utf8) else { return nil }
         return try JSONDecoder().decode(ProfileManagerShortcut.self, from: data)
     }
