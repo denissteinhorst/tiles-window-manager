@@ -297,70 +297,74 @@ private struct ProfileManagerRow: View {
         let isSelectable = profile.monitors.map { matchStatus(for: $0) }.allSatisfy { $0 != .missing }
         let compatibility = isProfileOrientationCompatible(profile)
 
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .center, spacing: 12) {
             VStack(spacing: 6) {
                 moveButton(systemName: "chevron.up", isEnabled: canMoveUp, action: onMoveUp, accessibilityLabel: "🟢Move profile up")
                 moveButton(systemName: "chevron.down", isEnabled: canMoveDown, action: onMoveDown, accessibilityLabel: "🟢Move profile down")
             }
             .padding(.top, 6)
 
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 8) {
-                    if isEditing {
-                        EditableProfileNameView(text: $editingName) { submitProfileName() }
-                            .frame(height: 22)
-                            .onAppear { focusSoon() }
-                    } else {
-                        Text(profile.name)
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundColor(isUnavailable ? .secondary : (isSelectable && compatibility.compatible ? .primary : .secondary))
-                            .onTapGesture(count: 2) { beginEditing() }
-                            .onTapGesture { if isSelectable && compatibility.compatible && !isUnavailable { controller.setActiveProfile(profile) } }
-                            .help(compatibility.compatible ? "" : (compatibility.reason ?? "🟢Disabled due to different display alignment"))
+            // Content and trailing actions arranged so that actions are vertically centered
+            HStack(alignment: .center, spacing: 8) {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) {
+                        if isEditing {
+                            EditableProfileNameView(text: $editingName) { submitProfileName() }
+                                .frame(height: 22)
+                                .onAppear { focusSoon() }
+                        } else {
+                            Text(profile.name)
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundColor(isUnavailable ? .secondary : (isSelectable && compatibility.compatible ? .primary : .secondary))
+                                .onTapGesture(count: 2) { beginEditing() }
+                                .onTapGesture { if isSelectable && compatibility.compatible && !isUnavailable { controller.setActiveProfile(profile) } }
+                                .help(compatibility.compatible ? "" : (compatibility.reason ?? "🟢Disabled due to different display alignment"))
+                        }
                     }
 
-                    Spacer(minLength: 8)
-
-                    HStack(spacing: 8) {
-                        if !isUnavailable {
-                            Button(action: openProfileEditor) { Image(systemName: "slider.horizontal.3") }
-                                .buttonStyle(.plain)
-                                .help("🟢Open Profile Editor")
-                                .frame(height: 24)
+                    if !profile.monitors.isEmpty {
+                        VStack(alignment: .leading, spacing: 2) {
+                            ForEach(Array(profile.monitors.enumerated()), id: \.element.device) { index, monitor in
+                                let status = matchStatus(for: monitor)
+                                HStack(spacing: 6) {
+                                    Text("🟢Monitor \(index + 1):")
+                                        .fontWeight(.medium)
+                                    Text(monitor.device)
+                                    Text(resolutionText(for: monitor))
+                                        .foregroundColor(.secondary)
+                                    Circle()
+                                        .fill(color(for: status))
+                                        .frame(width: 6, height: 6)
+                                        .help(statusHelpText(status: status, monitor: monitor))
+                                }
+                                .font(.system(size: 10))
+                                .foregroundColor(.secondary.opacity(isUnavailable ? 0.9 : 1))
+                            }
                         }
-                        Button(action: { onRequestDuplicate(profile) }) {
-                            Image(systemName: "doc.on.doc")
-                                .foregroundColor(.secondary)
-                        }
-                        .buttonStyle(.plain)
-                        .help("🟢Duplicate this profile")
-                        .frame(height: 24)
-                        .opacity(isUnavailable ? 0.85 : 1)
-                        .accessibilityLabel("🟢Duplicate Profile")
-                        deleteButton
-                            .frame(height: 24)
                     }
                 }
 
-                if !profile.monitors.isEmpty {
-                    VStack(alignment: .leading, spacing: 2) {
-                        ForEach(Array(profile.monitors.enumerated()), id: \.element.device) { index, monitor in
-                            let status = matchStatus(for: monitor)
-                            HStack(spacing: 6) {
-                                Text("🟢Monitor \(index + 1):")
-                                    .fontWeight(.medium)
-                                Text(monitor.device)
-                                Text(resolutionText(for: monitor))
-                                    .foregroundColor(.secondary)
-                                Circle()
-                                    .fill(color(for: status))
-                                    .frame(width: 6, height: 6)
-                                    .help(statusHelpText(status: status, monitor: monitor))
-                            }
-                            .font(.system(size: 10))
-                            .foregroundColor(.secondary.opacity(isUnavailable ? 0.9 : 1))
-                        }
+                Spacer(minLength: 8)
+
+                // Trailing actions now vertically centered within the entire profile row
+                HStack(spacing: 8) {
+                    if !isUnavailable {
+                        Button(action: openProfileEditor) { Image(systemName: "slider.horizontal.3") }
+                            .buttonStyle(.plain)
+                            .help("🟢Open Profile Editor")
+                            .frame(height: 24)
                     }
+                    Button(action: { onRequestDuplicate(profile) }) {
+                        Image(systemName: "doc.on.doc")
+                            .foregroundColor(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .help("🟢Duplicate this profile")
+                    .frame(height: 24)
+                    .opacity(isUnavailable ? 0.85 : 1)
+                    .accessibilityLabel("🟢Duplicate Profile")
+                    deleteButton
+                        .frame(height: 24)
                 }
             }
         }
