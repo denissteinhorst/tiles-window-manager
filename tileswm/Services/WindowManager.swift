@@ -42,6 +42,14 @@ class WindowManager {
     private var lastExternalWindowPID: pid_t?        // Last successfully targeted non-self application PID
     private var wasDraggingSelfWindow: Bool = false  // Whether the current drag originated from our own (TilesWM) window
 
+    private struct WindowGeometryOutcome {
+        let finalPosition: CGPoint?
+        let finalSize: CGSize?
+        let sizeMatches: Bool
+        let positionMatches: Bool
+        let attempts: Int
+    }
+
     // Determine the frontmost external application's PID by inspecting on-screen window list (z-ordered)
     private func frontmostExternalPID() -> pid_t? {
         let selfPid = ProcessInfo.processInfo.processIdentifier
@@ -810,8 +818,8 @@ class WindowManager {
         var origPosition = CGPoint.zero
         var origSize = CGSize.zero
 
-    AXUIElementCopyAttributeValue(window, kAXPositionAttribute as CFString, &origPosValue)
-    AXUIElementCopyAttributeValue(window, kAXSizeAttribute as CFString, &origSizeValue)
+        AXUIElementCopyAttributeValue(window, kAXPositionAttribute as CFString, &origPosValue)
+        AXUIElementCopyAttributeValue(window, kAXSizeAttribute as CFString, &origSizeValue)
 
         if let origPosValue = origPosValue, let origSizeValue = origSizeValue {
             AXValueGetValue(origPosValue as! AXValue, .cgPoint, &origPosition)
@@ -826,119 +834,97 @@ class WindowManager {
             )
         }
 
-        // Set size based on parameters
-        var size = CGSize(width: CGFloat(dimensions?.w ?? 100), height: CGFloat(dimensions?.h ?? 100))
-        let axSize = AXValueCreate(AXValueType.cgSize, &size)!
-
-        // Set position based on parameters
-        var position = CGPoint(x: CGFloat(coordinates?.x ?? 100), y: CGFloat(coordinates?.y ?? 100))
-        let axPosition = AXValueCreate(AXValueType.cgPoint, &position)!
-
-        // Try a more complete approach to ensure resize works
-        debugStore.addMessage(
-            source: "WindowManager",
-            message: """
-            Setting window size to \(size.width) x \(size.height)...
-            """,
-            group: "Debug"
-        )
-    let sizeResult = AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, axSize)
-        if sizeResult != .success {
-            debugStore.addMessage(
-                source: "WindowManager",
-                message: "Failed to set window size: \(sizeResult.rawValue)",
-                group: "Error"
-            )
-        }
+        let targetSize = CGSize(width: CGFloat(dimensions?.w ?? 100), height: CGFloat(dimensions?.h ?? 100))
+        let targetPosition = CGPoint(x: CGFloat(coordinates?.x ?? 100), y: CGFloat(coordinates?.y ?? 100))
 
         debugStore.addMessage(
             source: "WindowManager",
             message: """
-            Setting window position to (\(position.x), \(position.y))...
+            Setting window size to \(targetSize.width) x \(targetSize.height)...
             """,
             group: "Debug"
         )
-    let posResult = AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, axPosition)
-        if posResult != .success {
-            debugStore.addMessage(
-                source: "WindowManager",
-                message: "Failed to set window position: \(posResult.rawValue)",
-                group: "Error"
-            )
-        }
 
-        // reset the size and position values 3 times to ensure the window is resized
-        for _ in 0..<3 {
-            AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, axSize)
-            AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, axPosition)
-        }
+        debugStore.addMessage(
+            source: "WindowManager",
+            message: """
+            Setting window position to (\(targetPosition.x), \(targetPosition.y))...
+            """,
+            group: "Debug"
+        )
 
-        // After all the resize attempts, check if the window was actually resized
-        var finalPosValue: CFTypeRef?
-        var finalSizeValue: CFTypeRef?
-        var finalPosition = CGPoint.zero
-        var finalSize = CGSize.zero
+        let outcome = enforceWindowGeometry(
+            on: window,
+            targetPosition: targetPosition,
+            targetSize: targetSize,
+            appDisplayName: appDisplayName
+        )
 
-    AXUIElementCopyAttributeValue(window, kAXPositionAttribute as CFString, &finalPosValue)
-    AXUIElementCopyAttributeValue(window, kAXSizeAttribute as CFString, &finalSizeValue)
+        if outcome.sizeMatches && outcome.positionMatches {
+            EventTapManager.shared.cancelCurrentDebounce()
 
-        if let finalPosValue = finalPosValue,
-           let finalSizeValue = finalSizeValue {
-            AXValueGetValue(finalPosValue as! AXValue, .cgPoint, &finalPosition)
-            AXValueGetValue(finalSizeValue as! AXValue, .cgSize, &finalSize)
-
-            // Check if the window was actually resized
-            let targetSize = CGSize(width: CGFloat(dimensions?.w ?? 100), height: CGFloat(dimensions?.h ?? 100))
-            let targetPosition = CGPoint(x: CGFloat(coordinates?.x ?? 100), y: CGFloat(coordinates?.y ?? 100))
-
-            // Allow for small floating-point differences
-            let eps: CGFloat = 1.0
-            let widthMatches = abs(finalSize.width - targetSize.width) < eps
-            let heightMatches = abs(finalSize.height - targetSize.height) < eps
-            let xMatches = abs(finalPosition.x - targetPosition.x) < eps
-            let yMatches = abs(finalPosition.y - targetPosition.y) < eps
-            let sizeMatches = widthMatches && heightMatches
-            let positionMatches = xMatches && yMatches
-
-            if sizeMatches && positionMatches {
-                // Window was successfully resized, cancel the utility key debounce
-                EventTapManager.shared.cancelCurrentDebounce()
-
+            if outcome.attempts > 1 {
                 debugStore.addMessage(
                     source: "WindowManager",
-                    message: "Window resize successful - cancelled utility key debounce",
-                    group: "Debug"
+                    message: "Window resize completed after \(outcome.attempts) attempts for \(appDisplayName)",
+                    group: "Informal"
                 )
-            } else {
-                // Create user-friendly message. Prefer size constraints wording.
-                var constraints: [String] = []
-                if !widthMatches {
-                    if finalSize.width < targetSize.width {
-                        constraints.append("can't be wider than \(finalSize.width)")
-                    } else {
-                        constraints.append("can't be narrower than \(finalSize.width)")
+            }
+
+            debugStore.addMessage(
+                source: "WindowManager",
+                message: "Window resize successful - cancelled utility key debounce",
+                group: "Debug"
+            )
+        } else {
+            if outcome.attempts > 1 {
+                debugStore.addMessage(
+                    source: "WindowManager",
+                    message: "Resize attempts exhausted (\(outcome.attempts)) for \(appDisplayName)",
+                    group: "Informal"
+                )
+            }
+
+            if let finalSize = outcome.finalSize, let finalPosition = outcome.finalPosition {
+                let targetWidth = targetSize.width
+                let targetHeight = targetSize.height
+                let targetX = targetPosition.x
+                let targetY = targetPosition.y
+                let eps: CGFloat = 1.0
+                let widthMatches = abs(finalSize.width - targetWidth) < eps
+                let heightMatches = abs(finalSize.height - targetHeight) < eps
+                let xMatches = abs(finalPosition.x - targetX) < eps
+                let yMatches = abs(finalPosition.y - targetY) < eps
+
+                if !widthMatches || !heightMatches {
+                    var constraints: [String] = []
+                    if !widthMatches {
+                        if finalSize.width < targetWidth {
+                            constraints.append("can't be wider than \(finalSize.width)")
+                        } else {
+                            constraints.append("can't be narrower than \(finalSize.width)")
+                        }
                     }
-                }
-                if !heightMatches {
-                    if finalSize.height < targetSize.height {
-                        constraints.append("can't be higher than \(finalSize.height)")
-                    } else {
-                        constraints.append("can't be lower than \(finalSize.height)")
+                    if !heightMatches {
+                        if finalSize.height < targetHeight {
+                            constraints.append("can't be higher than \(finalSize.height)")
+                        } else {
+                            constraints.append("can't be lower than \(finalSize.height)")
+                        }
+                    }
+                    if !constraints.isEmpty {
+                        debugStore.addMessage(
+                            source: "WindowManager",
+                            message: "Detected partial resize: App=\(appDisplayName) \(constraints.joined(separator: " and "))",
+                            group: "Error"
+                        )
                     }
                 }
 
-                let constraintsText = constraints.joined(separator: " and ")
-                if !constraints.isEmpty {
-                    debugStore.addMessage(
-                        source: "WindowManager",
-                        message: "Detected partial resize: App=\(appDisplayName) \(constraintsText)",
-                        group: "Error"
-                    )
-                } else {
-                    // Only position mismatched — note it succinctly
+                if (widthMatches && heightMatches) && (!xMatches || !yMatches) {
                     var posParts: [String] = []
-                    if !xMatches { posParts.append("x -> \(finalPosition.x) (wanted \(targetPosition.x))") }
-                    if !yMatches { posParts.append("y -> \(finalPosition.y) (wanted \(targetPosition.y))") }
+                    if !xMatches { posParts.append("x -> \(finalPosition.x) (wanted \(targetX))") }
+                    if !yMatches { posParts.append("y -> \(finalPosition.y) (wanted \(targetY))") }
                     let posText = posParts.joined(separator: ", ")
                     debugStore.addMessage(
                         source: "WindowManager",
@@ -946,8 +932,148 @@ class WindowManager {
                         group: "Error"
                     )
                 }
+            } else {
+                debugStore.addMessage(
+                    source: "WindowManager",
+                    message: "Unable to verify final geometry for \(appDisplayName) after \(outcome.attempts) attempts",
+                    group: "Error"
+                )
             }
         }
+    }
+
+    private func enforceWindowGeometry(on window: AXUIElement,
+                                       targetPosition: CGPoint,
+                                       targetSize: CGSize,
+                                       appDisplayName: String) -> WindowGeometryOutcome {
+        let maxAttempts = 6
+        let epsilon: CGFloat = 1.0
+        var attemptsUsed = 0
+        var finalPosition: CGPoint?
+        var finalSize: CGSize?
+        var sizeMatches = false
+        var positionMatches = false
+
+        let raiseError = AXUIElementPerformAction(window, kAXRaiseAction as CFString)
+        if raiseError == .success {
+            debugStore.addMessage(
+                source: "WindowManager",
+                message: "Performed kAXRaiseAction for \(appDisplayName)",
+                group: "Debug"
+            )
+        } else if raiseError != .notImplemented {
+            debugStore.addMessage(
+                source: "WindowManager",
+                message: "kAXRaiseAction returned \(raiseError.rawValue) for \(appDisplayName)",
+                group: "Informal"
+            )
+        }
+
+        for attempt in 1...maxAttempts {
+            attemptsUsed = attempt
+
+            var posValue = targetPosition
+            var sizeValue = targetSize
+            let setSizeFirst = attempt % 2 == 1
+
+            if setSizeFirst {
+                if let axSize = AXValueCreate(.cgSize, &sizeValue) {
+                    _ = AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, axSize)
+                }
+                if let axPosition = AXValueCreate(.cgPoint, &posValue) {
+                    _ = AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, axPosition)
+                }
+            } else {
+                if let axPosition = AXValueCreate(.cgPoint, &posValue) {
+                    _ = AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, axPosition)
+                }
+                if let axSize = AXValueCreate(.cgSize, &sizeValue) {
+                    _ = AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, axSize)
+                }
+            }
+
+            if attempt >= 2 {
+                var reaffirmPos = targetPosition
+                var reaffirmSize = targetSize
+                if setSizeFirst {
+                    if let axSize = AXValueCreate(.cgSize, &reaffirmSize) {
+                        _ = AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, axSize)
+                    }
+                    if let axPosition = AXValueCreate(.cgPoint, &reaffirmPos) {
+                        _ = AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, axPosition)
+                    }
+                } else {
+                    if let axPosition = AXValueCreate(.cgPoint, &reaffirmPos) {
+                        _ = AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, axPosition)
+                    }
+                    if let axSize = AXValueCreate(.cgSize, &reaffirmSize) {
+                        _ = AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, axSize)
+                    }
+                }
+            }
+
+            let delay: useconds_t = attempt <= 2 ? 40_000 : 80_000
+            usleep(delay)
+
+            var posRef: CFTypeRef?
+            var sizeRef: CFTypeRef?
+            if AXUIElementCopyAttributeValue(window, kAXPositionAttribute as CFString, &posRef) == .success,
+               let posRef,
+               CFGetTypeID(posRef) == AXValueGetTypeID() {
+                var extracted = CGPoint.zero
+                AXValueGetValue(posRef as! AXValue, .cgPoint, &extracted)
+                finalPosition = extracted
+            }
+
+            if AXUIElementCopyAttributeValue(window, kAXSizeAttribute as CFString, &sizeRef) == .success,
+               let sizeRef,
+               CFGetTypeID(sizeRef) == AXValueGetTypeID() {
+                var extracted = CGSize.zero
+                AXValueGetValue(sizeRef as! AXValue, .cgSize, &extracted)
+                finalSize = extracted
+            }
+
+            if let finalSize {
+                sizeMatches = abs(finalSize.width - targetSize.width) < epsilon &&
+                              abs(finalSize.height - targetSize.height) < epsilon
+            } else {
+                sizeMatches = false
+            }
+
+            if let finalPosition {
+                positionMatches = abs(finalPosition.x - targetPosition.x) < epsilon &&
+                                  abs(finalPosition.y - targetPosition.y) < epsilon
+            } else {
+                positionMatches = false
+            }
+
+            if sizeMatches && positionMatches {
+                if attempt > 1 {
+                    debugStore.addMessage(
+                        source: "WindowManager",
+                        message: "Resize stabilized after \(attempt) attempts for \(appDisplayName)",
+                        group: "Debug"
+                    )
+                }
+                break
+            }
+
+            if attempt < maxAttempts {
+                debugStore.addMessage(
+                    source: "WindowManager",
+                    message: "Retrying resize attempt \(attempt + 1) for \(appDisplayName) (sizeMatches=\(sizeMatches), positionMatches=\(positionMatches))",
+                    group: "Informal"
+                )
+            }
+        }
+
+        return WindowGeometryOutcome(
+            finalPosition: finalPosition,
+            finalSize: finalSize,
+            sizeMatches: sizeMatches,
+            positionMatches: positionMatches,
+            attempts: attemptsUsed
+        )
     }
 
     // Convenience method to calculate the window coordinates and dimensions based on a tile's dimensions
