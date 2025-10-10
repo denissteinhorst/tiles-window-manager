@@ -230,20 +230,13 @@ struct SettingsView: View {
                 SettingsDebugSection(globalStore: globalStore)
 
                 HStack {
-                    Button("🟢Reset Settings") { handleReset() }
+                    Button("🟢Reset General Settings") { handleReset() }
                         .onHoverShowPointer()
-                    Button("🟢Reset profiles data") { showWipeProfilesModal = true }
+                    Button("🟢Reset Profile Data") { showWipeProfilesModal = true }
                         .onHoverShowPointer()
-                    Button("🟢Wipe database") { showWipeDatabaseModal = true }
+                    Button("🟢Factory Reset") { showWipeDatabaseModal = true }
                         .onHoverShowPointer()
                     Spacer()
-                    Button {
-                        openURL("https://steinhorst.dev")
-                    } label: {
-                        Image(systemName: "questionmark.circle")
-                    }
-                    .buttonStyle(.plain)
-                    .onHoverShowPointer()
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
@@ -313,10 +306,5 @@ struct SettingsView: View {
         alertTitle = title
         alertMessage = message
         showAlert = true
-    }
-
-    private func openURL(_ urlString: String) {
-        guard let url = URL(string: urlString) else { return }
-        NSWorkspace.shared.open(url)
     }
 }

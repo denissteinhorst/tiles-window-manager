@@ -81,7 +81,7 @@ private struct DisabledDebugMessage: View {
                 .font(.system(size: 11, weight: .bold))
                 .frame(width: 210, alignment: .leading)
 
-            Text("🟢Debugging is disabled. Enable it in settings to capture new messages.")
+            Text("🟢Advanced Debugging is disabled. Enable it in settings to capture new messages.")
                 .foregroundColor(.primary)
                 .font(.system(size: 11, weight: .regular))
                 .fixedSize(horizontal: false, vertical: true)
