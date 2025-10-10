@@ -62,7 +62,7 @@ struct SettingsView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .animation(nil, value: selectedTab)
             }
-            .frame(minWidth: 800, minHeight: 500, maxHeight: 1055)
+            .frame(minWidth: 800, minHeight: 500, maxHeight: 1080)
             .tint(colorStore.accentColor)
 
             if showRestartModal {

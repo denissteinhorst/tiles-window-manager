@@ -5,7 +5,7 @@ private let _debugStore_baseWindow = DebugStore.shared
 
 enum SettingsWindowMetrics {
     static let minHeight: CGFloat = 550
-    static let maxHeight: CGFloat = 935
+    static let maxHeight: CGFloat = 1080
 }
 
 enum WindowType: String {
@@ -63,10 +63,16 @@ class BaseWindowController: NSObject, NSWindowDelegate {
     private weak var windowController: NSWindowController?
     private var eventMonitor: Any?
     private(set) var currentWindow: NSWindow?
+    private var suppressedSettingsHeightPersistenceEvents = 0
 
     init(windowType: WindowType) {
         self.windowType = windowType
         super.init()
+    }
+
+    func suppressSettingsHeightPersistence(for events: Int = 3) {
+        guard windowType == .settings else { return }
+        suppressedSettingsHeightPersistenceEvents = max(suppressedSettingsHeightPersistenceEvents, events)
     }
 
     func showWindow(width: CGFloat, height: CGFloat, title: String, view: NSView) throws {
@@ -114,12 +120,13 @@ class BaseWindowController: NSObject, NSWindowDelegate {
         // Enable height-only resizing for the Settings window by:
         // 1. Adding the .resizable style mask
         // 2. Locking min/max width to the initial width
-        // 3. Allowing a reasonable vertical range (500...935 to match SettingsView layout)
+        // 3. Allowing a reasonable vertical range (550...1080 to match SettingsView layout)
         if windowType == .settings {
             window.styleMask.insert(.resizable)
             let fixedWidth = width
             window.minSize = NSSize(width: fixedWidth, height: SettingsWindowMetrics.minHeight)
             window.maxSize = NSSize(width: fixedWidth, height: SettingsWindowMetrics.maxHeight)
+            adjustSettingsWindowMaxHeight(for: window)
         }
 
     if GlobalStore.shared.global.isAdvancedDebugEnabled {
@@ -184,7 +191,12 @@ class BaseWindowController: NSObject, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
+        if windowType == .settings, let window = notification.object as? NSWindow ?? currentWindow {
+            persistSettingsWindowGeometry(window, recordHeight: true, recordPosition: true)
+        }
+
         cleanupResources()
+
         // If the Settings window is closing, revert to accessory (no Dock icon)
         // after the close completes. (If in future multiple windows require a
         // Dock icon, this logic could be expanded to check remaining visibles.)
@@ -214,6 +226,7 @@ class BaseWindowController: NSObject, NSWindowDelegate {
         }
         BaseWindowController.activeWindows.removeValue(forKey: windowType)
         windowController = nil
+        suppressedSettingsHeightPersistenceEvents = 0
     }
 
     deinit {
@@ -262,25 +275,51 @@ class BaseWindowController: NSObject, NSWindowDelegate {
         return false
     }
 
+    private func adjustSettingsWindowMaxHeight(for window: NSWindow) {
+        guard windowType == .settings else { return }
+        let minHeight = SettingsWindowMetrics.minHeight
+        if let screen = window.screen ?? NSScreen.main {
+            let menuBar = getMacOsTaskbarHeight(forMonitor: screen.localizedName)
+            let availableHeight = max(0, screen.frame.height - menuBar)
+            let permittedMax = max(min(availableHeight, SettingsWindowMetrics.maxHeight), minHeight)
+            window.maxSize = NSSize(width: window.maxSize.width, height: permittedMax)
+            return
+        }
+        let permittedMax = SettingsWindowMetrics.maxHeight
+        window.maxSize = NSSize(width: window.maxSize.width, height: permittedMax)
+    }
+
     func windowDidMove(_ notification: Notification) {
         guard windowType == .settings, let window = notification.object as? NSWindow else { return }
         persistSettingsWindowGeometry(window, recordHeight: false, recordPosition: true)
+        adjustSettingsWindowMaxHeight(for: window)
     }
 
     func windowDidEndLiveResize(_ notification: Notification) {
         guard windowType == .settings, let window = notification.object as? NSWindow else { return }
         persistSettingsWindowGeometry(window, recordHeight: true, recordPosition: true)
+        adjustSettingsWindowMaxHeight(for: window)
     }
 
     func windowDidResize(_ notification: Notification) {
         guard windowType == .settings, let window = notification.object as? NSWindow else { return }
         persistSettingsWindowGeometry(window, recordHeight: true, recordPosition: false)
+        adjustSettingsWindowMaxHeight(for: window)
+    }
+
+    func windowDidChangeScreen(_ notification: Notification) {
+        guard windowType == .settings, let window = notification.object as? NSWindow else { return }
+        adjustSettingsWindowMaxHeight(for: window)
     }
 
     private func persistSettingsWindowGeometry(_ window: NSWindow, recordHeight: Bool, recordPosition: Bool) {
         let frame = window.frame
         if recordHeight {
-            GlobalStore.shared.updateSettingsViewHeight(Double(frame.size.height))
+            if suppressedSettingsHeightPersistenceEvents > 0 {
+                suppressedSettingsHeightPersistenceEvents -= 1
+            } else {
+                GlobalStore.shared.updateSettingsViewHeight(Double(frame.size.height))
+            }
         }
         if recordPosition {
             let origin = frame.origin

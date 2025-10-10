@@ -7,6 +7,12 @@ final class SettingsViewController: BaseWindowController {
     // Tracks the live selected tab inside SettingsView (updated via state changes)
     static var currentSelectedTab: SettingsTab? = nil
 
+    private struct HeightConstraints {
+        let resolvedHeight: CGFloat
+        let permittedMaxHeight: CGFloat
+        let clampedToAvailableHeight: Bool
+    }
+
     private init() {
         super.init(windowType: .settings)
     }
@@ -14,16 +20,24 @@ final class SettingsViewController: BaseWindowController {
     func showWindow(initialTab: SettingsTab? = nil) throws {
         let settingsView = SettingsView(profileController: ProfileListViewController.shared, preferredTab: initialTab)
         let hostingView = NSHostingView(rootView: settingsView)
-        let storedHeight = GlobalStore.shared.settings.settingsViewHeight.map { CGFloat($0) }
-        let targetHeight = storedHeight ?? Theme.Window.settings.height
-        let clampedHeight = min(max(targetHeight, SettingsWindowMetrics.minHeight), SettingsWindowMetrics.maxHeight)
+        let settings = GlobalStore.shared.settings
+        let storedHeight = settings.settingsViewHeight.map { CGFloat($0) }
+        let heightConstraints = resolveHeightConstraints(storedHeight: storedHeight, settings: settings)
+
+        if heightConstraints.clampedToAvailableHeight {
+            suppressSettingsHeightPersistence()
+        }
 
         try super.showWindow(
             width: Theme.Window.settings.width,
-            height: clampedHeight,
+            height: heightConstraints.resolvedHeight,
             title: Theme.Window.settings.title,
             view: hostingView
         )
+
+        if let window = currentWindow {
+            window.maxSize = NSSize(width: Theme.Window.settings.width, height: heightConstraints.permittedMaxHeight)
+        }
 
         // If we reused an existing window (i.e., Settings already open) the new SettingsView
         // isn't applied; force tab switch if an initialTab was requested and differs.
@@ -36,6 +50,47 @@ final class SettingsViewController: BaseWindowController {
                 NotificationCenter.default.post(name: .switchSettingsTab, object: nil, userInfo: ["tab": initialTab.rawValue])
             }
         }
+    }
+
+    private func resolveHeightConstraints(storedHeight: CGFloat?, settings: AppSettings) -> HeightConstraints {
+        let baseHeight = storedHeight ?? Theme.Window.settings.height
+        let minHeight = SettingsWindowMetrics.minHeight
+        let targetScreen = SettingsViewController.determineTargetScreen(
+            storedPosition: settings.settingsViewPosition,
+            estimatedHeight: baseHeight
+        )
+        let availableHeight: CGFloat = {
+            if let screen = targetScreen ?? NSScreen.main {
+                let menuBar = getMacOsTaskbarHeight(forMonitor: screen.localizedName)
+                return max(0, screen.frame.height - menuBar)
+            }
+            return SettingsWindowMetrics.maxHeight
+        }()
+        let permittedMax = max(min(availableHeight, SettingsWindowMetrics.maxHeight), minHeight)
+        let resolvedHeight = min(max(baseHeight, minHeight), permittedMax)
+        let clamped = abs(resolvedHeight - baseHeight) > 0.5
+        return HeightConstraints(
+            resolvedHeight: resolvedHeight,
+            permittedMaxHeight: permittedMax,
+            clampedToAvailableHeight: clamped
+        )
+    }
+
+    private static func determineTargetScreen(storedPosition: SettingsWindowPosition?, estimatedHeight: CGFloat) -> NSScreen? {
+        if let storedPosition {
+            let rect = NSRect(
+                x: storedPosition.x,
+                y: storedPosition.y,
+                width: Theme.Window.settings.width,
+                height: estimatedHeight
+            )
+            if let screen = NSScreen.screens.first(where: { screen in
+                screen.visibleFrame.intersects(rect) || screen.frame.intersects(rect)
+            }) {
+                return screen
+            }
+        }
+        return NSScreen.main
     }
 
     func ensureTab(_ tab: SettingsTab) {
