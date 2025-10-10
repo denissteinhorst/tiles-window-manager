@@ -299,8 +299,8 @@ private struct ProfileManagerRow: View {
 
         HStack(alignment: .top, spacing: 12) {
             VStack(spacing: 6) {
-                moveButton(systemName: "chevron.up", isEnabled: canMoveUp, action: onMoveUp, accessibilityLabel: "Move profile up")
-                moveButton(systemName: "chevron.down", isEnabled: canMoveDown, action: onMoveDown, accessibilityLabel: "Move profile down")
+                moveButton(systemName: "chevron.up", isEnabled: canMoveUp, action: onMoveUp, accessibilityLabel: "🟢Move profile up")
+                moveButton(systemName: "chevron.down", isEnabled: canMoveDown, action: onMoveDown, accessibilityLabel: "🟢Move profile down")
             }
             .padding(.top, 6)
 
@@ -401,7 +401,7 @@ private struct ProfileManagerRow: View {
         .buttonStyle(.plain)
         .disabled(!isEnabled)
         .foregroundColor(isEnabled ? .secondary : Color.secondary.opacity(0.4))
-        .help(isEnabled ? accessibilityLabel : "Reorder not available")
+        .help(isEnabled ? accessibilityLabel : "🟢Reorder not available")
     }
 
     private var deleteButton: some View {

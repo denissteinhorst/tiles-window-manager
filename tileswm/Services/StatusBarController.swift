@@ -140,11 +140,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         for profile in displayProfiles {
             let item = NSMenuItem()
             item.representedObject = profile.id
-            // Remove the extra left spacing only for active profiles by not reserving the image column.
-            // Keep the spacer for other profiles so their text aligns with icon-bearing rows.
-            if !profile.isActive {
-                item.image = spacerImage()
-            }
+            // Do not reserve an image column for any profile entries so text is flush-left without extra indentation.
 
             let compat = isProfileOrientationCompatible(profile)
             let isEnabled = compat.compatible
@@ -156,9 +152,9 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             }
 
             // Build attributed title with a right-aligned "Active" label when selected.
-            // If this row doesn't reserve an image column (active profile), compensate so the right column
-            // lines up with icon-bearing rows and other right-aligned hints.
-            let usesImageColumn = !profile.isActive
+            // No image column is reserved for profiles; compensate the right column so it aligns
+            // with rows that do have icons elsewhere in the menu.
+            let usesImageColumn = false
             let rightColumn = MenuRightColumnX + (usesImageColumn ? 0 : MenuImageColumnWidth)
             let baseParagraph = NSMutableParagraphStyle()
             baseParagraph.tabStops = [NSTextTab(textAlignment: .right, location: rightColumn)]
