@@ -5,6 +5,7 @@ struct AppSettings: Equatable {
     var accentColorPreference: AccentColorPreference
     var debounceDelay: Double
     var isAdvancedDebugEnabled: Bool
+    var advancedDebugActivationDate: Date?
     var isBasicDebugEnabled: Bool
     var displayLanguage: Language
     var overlayOpacity: Double
@@ -18,6 +19,7 @@ struct AppSettings: Equatable {
         accentColorPreference: AccentColorPreference = DefaultConfiguration.accentColorPreference,
         debounceDelay: Double = DefaultConfiguration.debounceDelay,
         isAdvancedDebugEnabled: Bool = DefaultConfiguration.debugMode,
+    advancedDebugActivationDate: Date? = nil,
         isBasicDebugEnabled: Bool = DefaultConfiguration.basicDebugMode,
         displayLanguage: Language = DefaultConfiguration.language,
         overlayOpacity: Double = DefaultConfiguration.overlayOpacity,
@@ -30,6 +32,7 @@ struct AppSettings: Equatable {
         self.accentColorPreference = accentColorPreference
         self.debounceDelay = debounceDelay
         self.isAdvancedDebugEnabled = isAdvancedDebugEnabled
+    self.advancedDebugActivationDate = advancedDebugActivationDate
         self.isBasicDebugEnabled = isBasicDebugEnabled
         self.displayLanguage = displayLanguage
         self.overlayOpacity = overlayOpacity

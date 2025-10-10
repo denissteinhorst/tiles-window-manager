@@ -23,7 +23,7 @@ enum DatabaseServiceError: Error {
 final class DatabaseService {
     static let shared = DatabaseService()
 
-    private enum SchemaVersion: Int64 { case v1 = 1, v2 = 2, v3 = 3, v4 = 4, v5 = 5 }
+    private enum SchemaVersion: Int64 { case v1 = 1, v2 = 2, v3 = 3, v4 = 4, v5 = 5, v6 = 6 }
 
     private let fileManager = FileManager.default
     private let writerQueue = DispatchQueue(label: "dev.steinhorst.tileswm.db.writer", qos: .userInitiated)
@@ -47,6 +47,7 @@ final class DatabaseService {
     private let settingsAccent = Expression<String>("accent_color_preference")
     private let settingsDebounce = Expression<Double>("debounce_delay")
     private let settingsAdvancedDebug = Expression<Bool>("is_advanced_debug_enabled")
+    private let settingsAdvancedDebugActivatedAt = Expression<Double?>("advanced_debug_activated_at")
     private let settingsBasicDebug = Expression<Bool>("is_basic_debug_enabled")
     private let settingsLanguage = Expression<String>("display_language")
     private let settingsOverlayOpacity = Expression<Double>("overlay_opacity")
@@ -177,6 +178,7 @@ final class DatabaseService {
                         settingsAccent <- settings.accentColorPreference.rawValue,
                         settingsDebounce <- min(max(settings.debounceDelay, 0.0), 1.0),
                         settingsAdvancedDebug <- settings.isAdvancedDebugEnabled,
+                        settingsAdvancedDebugActivatedAt <- settings.advancedDebugActivationDate?.timeIntervalSince1970,
                         settingsBasicDebug <- settings.isBasicDebugEnabled,
                         settingsLanguage <- settings.displayLanguage.rawValue,
                         settingsOverlayOpacity <- settings.overlayOpacity,
@@ -561,6 +563,11 @@ final class DatabaseService {
                     currentVersion = SchemaVersion.v5.rawValue
                     try db.run("PRAGMA user_version = \(SchemaVersion.v5.rawValue)")
                 }
+                if currentVersion < SchemaVersion.v6.rawValue {
+                    try migrateSchemaToV6_AddAdvancedDebugActivation(using: db)
+                    currentVersion = SchemaVersion.v6.rawValue
+                    try db.run("PRAGMA user_version = \(SchemaVersion.v6.rawValue)")
+                }
             }
         }
     }
@@ -573,6 +580,7 @@ final class DatabaseService {
             table.column(settingsAccent)
             table.column(settingsDebounce)
             table.column(settingsAdvancedDebug)
+            table.column(settingsAdvancedDebugActivatedAt)
             table.column(settingsBasicDebug)
             table.column(settingsLanguage)
             table.column(settingsOverlayOpacity)
@@ -762,6 +770,18 @@ final class DatabaseService {
         try db.run(profilesTable.createIndex(profileIsActive, ifNotExists: true))
     }
 
+    private func migrateSchemaToV6_AddAdvancedDebugActivation(using db: Connection) throws {
+        var existingColumns: Set<String> = []
+        for row in try db.prepare("PRAGMA table_info(settings)") {
+            if let name = row[1] as? String {
+                existingColumns.insert(name)
+            }
+        }
+        if !existingColumns.contains("advanced_debug_activated_at") {
+            try db.run("ALTER TABLE settings ADD COLUMN advanced_debug_activated_at REAL")
+        }
+    }
+
     /// Remove all existing profiles as they may contain global coordinates. This is a one-time cleanup.
     private func invalidateLegacyProfiles(using db: Connection) throws {
         try db.transaction {
@@ -779,6 +799,7 @@ final class DatabaseService {
                                         settingsAccent <- settings.accentColorPreference.rawValue,
                                         settingsDebounce <- settings.debounceDelay,
                                         settingsAdvancedDebug <- settings.isAdvancedDebugEnabled,
+                                        settingsAdvancedDebugActivatedAt <- settings.advancedDebugActivationDate?.timeIntervalSince1970,
                                         settingsBasicDebug <- settings.isBasicDebugEnabled,
                                         settingsLanguage <- settings.displayLanguage.rawValue,
                                         settingsOverlayOpacity <- settings.overlayOpacity,
@@ -832,6 +853,9 @@ final class DatabaseService {
         settings.accentColorPreference = AccentColorPreference(rawValue: row[settingsAccent]) ?? DefaultConfiguration.accentColorPreference
         settings.debounceDelay = min(max(row[settingsDebounce], 0.0), 1.0)
         settings.isAdvancedDebugEnabled = row[settingsAdvancedDebug]
+        if let activationTimestamp = row[settingsAdvancedDebugActivatedAt] {
+            settings.advancedDebugActivationDate = Date(timeIntervalSince1970: activationTimestamp)
+        }
         settings.isBasicDebugEnabled = row[settingsBasicDebug]
         settings.displayLanguage = Language(rawValue: row[settingsLanguage]) ?? DefaultConfiguration.language
         settings.overlayOpacity = row[settingsOverlayOpacity]

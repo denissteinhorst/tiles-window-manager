@@ -20,15 +20,22 @@ final class GlobalStore: ObservableObject {
 
 		do {
 			let loadedSettings = try database.loadSettings()
-			self.settings = loadedSettings
+			let (sanitizedSettings, needsPersist, advancedDisabled) = GlobalStore.sanitizeAdvancedDebugState(for: loadedSettings)
+			if needsPersist {
+				try? database.persist(settings: sanitizedSettings)
+				if advancedDisabled {
+					debugStore.clearAllMessages()
+				}
+			}
+			self.settings = sanitizedSettings
 			self.global = Global(
-				isAdvancedDebugEnabled: loadedSettings.isAdvancedDebugEnabled,
-				isBasicDebugEnabled: loadedSettings.isBasicDebugEnabled,
-				utilityKey: loadedSettings.utilityKey,
+				isAdvancedDebugEnabled: sanitizedSettings.isAdvancedDebugEnabled,
+				isBasicDebugEnabled: sanitizedSettings.isBasicDebugEnabled,
+				utilityKey: sanitizedSettings.utilityKey,
 				hasAccessibilityPerm: hasAccessibilityPermission,
-				debounceDelay: loadedSettings.debounceDelay,
-				profileManagerShortcut: loadedSettings.profileManagerShortcut,
-				language: loadedSettings.displayLanguage
+				debounceDelay: sanitizedSettings.debounceDelay,
+				profileManagerShortcut: sanitizedSettings.profileManagerShortcut,
+				language: sanitizedSettings.displayLanguage
 			)
 		} catch {
 			let defaults = AppSettings.defaults()
@@ -72,6 +79,33 @@ final class GlobalStore: ObservableObject {
 
 	// MARK: - Persistent Settings Updates
 
+	private static func sanitizeAdvancedDebugState(for settings: AppSettings) -> (AppSettings, Bool, Bool) {
+		var sanitized = settings
+		var needsPersist = false
+		var advancedDisabled = false
+
+		if sanitized.isAdvancedDebugEnabled {
+			guard let activationDate = sanitized.advancedDebugActivationDate else {
+				sanitized.isAdvancedDebugEnabled = false
+				sanitized.advancedDebugActivationDate = nil
+				needsPersist = true
+				advancedDisabled = true
+				return (sanitized, needsPersist, advancedDisabled)
+			}
+			if !Calendar.current.isDateInToday(activationDate) {
+				sanitized.isAdvancedDebugEnabled = false
+				sanitized.advancedDebugActivationDate = nil
+				needsPersist = true
+				advancedDisabled = true
+			}
+		} else if sanitized.advancedDebugActivationDate != nil {
+			sanitized.advancedDebugActivationDate = nil
+			needsPersist = true
+		}
+
+		return (sanitized, needsPersist, advancedDisabled)
+	}
+
 	var debounceDelay: Double {
 		get { settings.debounceDelay }
 		set {
@@ -89,7 +123,10 @@ final class GlobalStore: ObservableObject {
 
 	func updateDebugState(_ isAdvanced: Bool) {
 		guard settings.isAdvancedDebugEnabled != isAdvanced else { return }
-		updateSettings({ $0.isAdvancedDebugEnabled = isAdvanced })
+		updateSettings({ stored in
+			stored.isAdvancedDebugEnabled = isAdvanced
+			stored.advancedDebugActivationDate = isAdvanced ? Date() : nil
+		})
 		debugStore.isDebugEnabled = isAdvanced
 
 		if isAdvanced {
@@ -100,6 +137,7 @@ final class GlobalStore: ObservableObject {
 			)
 		} else {
 			debugStore.clearAllMessages()
+			database.purgeDebugMessages()
 		}
 	}
 
@@ -107,12 +145,16 @@ final class GlobalStore: ObservableObject {
 		guard settings.isBasicDebugEnabled != enabled else { return }
 		updateSettings({ stored in
 			stored.isBasicDebugEnabled = enabled
-			if !enabled { stored.isAdvancedDebugEnabled = false }
+			if !enabled {
+				stored.isAdvancedDebugEnabled = false
+				stored.advancedDebugActivationDate = nil
+			}
 		})
 
 		if !enabled {
 			debugStore.isDebugEnabled = false
 			debugStore.clearAllMessages()
+			database.purgeDebugMessages()
 		} else {
 			debugStore.addMessage(
 				source: "GlobalStore",
@@ -332,11 +374,18 @@ final class GlobalStore: ObservableObject {
 		}
 
 		guard let loaded else { return }
+		let (sanitized, needsPersist, advancedDisabled) = GlobalStore.sanitizeAdvancedDebugState(for: loaded)
+		if needsPersist {
+			try? database.persist(settings: sanitized)
+		}
 		DispatchQueue.main.async {
-			self.settings = loaded
-			self.applySettingsToGlobal(loaded)
-			self.debugStore.isDebugEnabled = loaded.isAdvancedDebugEnabled
-			self.colorStore.updateAccentColor(for: loaded.accentColorPreference)
+			self.settings = sanitized
+			self.applySettingsToGlobal(sanitized)
+			self.debugStore.isDebugEnabled = sanitized.isAdvancedDebugEnabled
+			if advancedDisabled {
+				self.debugStore.clearAllMessages()
+			}
+			self.colorStore.updateAccentColor(for: sanitized.accentColorPreference)
 		}
 	}
 }
