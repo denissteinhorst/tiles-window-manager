@@ -20,7 +20,7 @@ struct SettingsProfileManagerShortcutSection: View {
             ShortcutCaptureRow(
                 title: "🟢General Settings Shortcut",
                 description: "🟢Launch Settings on the General tab using a custom shortcut.",
-                fshortcut: $generalShortcut,
+                shortcut: $generalShortcut,
                 placeholderTokens: placeholderTokens(for: DefaultConfiguration.generalSettingsShortcut),
                 isAppActive: isAppActive,
                 beginCapture: { EventTapManager.shared.beginGeneralSettingsShortcutCapture() },
