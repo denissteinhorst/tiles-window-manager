@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 
 struct MenuRowStyle: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
@@ -19,3 +20,68 @@ extension View {
         modifier(MenuRowStyle(isHovered: isHovered))
     }
 }
+
+    // MARK: - Pointer cursor on hover for macOS controls
+    struct PointerOnHover: ViewModifier {
+        @State private var hovering = false
+
+        func body(content: Content) -> some View {
+            content
+                .onHover { isInside in
+                    if isInside {
+                        hovering = true
+                        NSCursor.pointingHand.push()
+                    } else {
+                        hovering = false
+                        NSCursor.pop()
+                    }
+                }
+                .onDisappear {
+                    // Ensure cursor stack is balanced if view disappears while hovering
+                    if hovering {
+                        hovering = false
+                        NSCursor.pop()
+                    }
+                }
+        }
+    }
+
+    extension View {
+        /// Changes the cursor to a pointing hand while hovering this view (macOS only).
+        func pointerOnHover() -> some View { modifier(PointerOnHover()) }
+    }
+
+    // MARK: - I-beam cursor on hover (for text-like areas)
+    struct IBeamOnHover: ViewModifier {
+        @State private var hovering = false
+
+        func body(content: Content) -> some View {
+            content
+                .onHover { isInside in
+                    if isInside {
+                        hovering = true
+                        NSCursor.iBeam.push()
+                    } else {
+                        hovering = false
+                        NSCursor.pop()
+                    }
+                }
+                .onDisappear {
+                    if hovering {
+                        hovering = false
+                        NSCursor.pop()
+                    }
+                }
+        }
+    }
+
+    extension View {
+        /// Changes the cursor to an I-beam while hovering this view (macOS only).
+        func iBeamOnHover() -> some View { modifier(IBeamOnHover()) }
+
+        /// Convenience: apply pointer hand only when enabled
+        @ViewBuilder
+        func pointerOnHover(enabled: Bool) -> some View {
+            if enabled { self.pointerOnHover() } else { self }
+        }
+    }

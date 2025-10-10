@@ -300,7 +300,9 @@ private struct ProfileManagerRow: View {
         HStack(alignment: .center, spacing: 12) {
             VStack(spacing: 6) {
                 moveButton(systemName: "chevron.up", isEnabled: canMoveUp, action: onMoveUp, accessibilityLabel: "🟢Move profile up")
+                    .pointerOnHover(enabled: canMoveUp)
                 moveButton(systemName: "chevron.down", isEnabled: canMoveDown, action: onMoveDown, accessibilityLabel: "🟢Move profile down")
+                    .pointerOnHover(enabled: canMoveDown)
             }
             .padding(.top, 6)
 
@@ -319,6 +321,7 @@ private struct ProfileManagerRow: View {
                                 .onTapGesture(count: 2) { beginEditing() }
                                 .onTapGesture { if isSelectable && compatibility.compatible && !isUnavailable { controller.setActiveProfile(profile) } }
                                 .help(compatibility.compatible ? "" : (compatibility.reason ?? "🟢Disabled due to different display alignment"))
+                                .iBeamOnHover()
                         }
                     }
 
@@ -353,6 +356,7 @@ private struct ProfileManagerRow: View {
                             .buttonStyle(.plain)
                             .help("🟢Open Profile Editor")
                             .frame(height: 24)
+                            .pointerOnHover()
                     }
                     Button(action: { onRequestDuplicate(profile) }) {
                         Image(systemName: "doc.on.doc")
@@ -363,8 +367,10 @@ private struct ProfileManagerRow: View {
                     .frame(height: 24)
                     .opacity(isUnavailable ? 0.85 : 1)
                     .accessibilityLabel("🟢Duplicate Profile")
+                    .pointerOnHover()
                     deleteButton
                         .frame(height: 24)
+                        .pointerOnHover()
                 }
             }
         }
