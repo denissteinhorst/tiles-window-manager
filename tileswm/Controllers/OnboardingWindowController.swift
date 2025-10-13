@@ -6,6 +6,8 @@ final class OnboardingWindowController: BaseWindowController {
 
     private let debugStore = DebugStore.shared
     private var hasPresentedThisSession = false
+    private var hostingView: NSHostingView<OnboardingView>?
+    private let focusModel = OnboardingFocusModel()
 
     private init() {
         super.init(windowType: .onboarding)
@@ -27,10 +29,11 @@ final class OnboardingWindowController: BaseWindowController {
     }
 
     func showWindow() throws {
-        let view = OnboardingView(onCloseRequested: { [weak self] in
+        let view = OnboardingView(focusModel: focusModel, onCloseRequested: { [weak self] in
             self?.closeWindow()
         })
         let hostingView = NSHostingView(rootView: view)
+        self.hostingView = hostingView
 
         try super.showWindow(
             width: Theme.Window.onboarding.width,
@@ -46,4 +49,8 @@ final class OnboardingWindowController: BaseWindowController {
         window.performClose(nil)
     }
 
+    override func windowFocusChanged(isFocused: Bool) {
+        // Update SwiftUI view with focus state so it can mute visuals when unfocused
+        focusModel.isFocused = isFocused
+    }
 }

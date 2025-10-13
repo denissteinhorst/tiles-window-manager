@@ -6,6 +6,7 @@ struct OnboardingView: View {
     @ObservedObject private var globalStore = GlobalStore.shared
     @ObservedObject private var colorStore = ColorStore.shared
     @ObservedObject private var profileStore = ProfileStore.shared
+    @ObservedObject private var focusModel: OnboardingFocusModel
     private let onCloseRequested: () -> Void
 
     @State private var doNotShowAgain: Bool
@@ -14,16 +15,18 @@ struct OnboardingView: View {
     @State private var showCompletionScreen: Bool = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(onCloseRequested: @escaping () -> Void) {
+    init(focusModel: OnboardingFocusModel, onCloseRequested: @escaping () -> Void) {
+        self.focusModel = focusModel
         self.onCloseRequested = onCloseRequested
         _doNotShowAgain = State(initialValue: GlobalStore.shared.suppressOnboarding)
     }
 
     var body: some View {
-        let accent = colorStore.accentColor
+    let isFocused = focusModel.isFocused
+    let accent = isFocused ? colorStore.accentColor : Color.secondary.opacity(0.6)
 
         return ZStack {
-            backgroundLayer(accent: accent)
+            backgroundLayer(accent: colorStore.accentColor, isFocused: isFocused)
 
             if showCompletionScreen {
                 completionView(accent: accent)
@@ -40,12 +43,16 @@ struct OnboardingView: View {
             maxHeight: .infinity,
             alignment: .top
         )
-        .accentColor(accent)
-        .tint(accent)
+        .accentColor(isFocused ? colorStore.accentColor : .secondary)
+        .tint(isFocused ? colorStore.accentColor : .secondary)
         .onReceive(NotificationCenter.default.publisher(for: .windowTileApplied)) { notification in
             handleTileApplied(notification)
         }
         // Do not auto-disable based on Reduce Motion to honor the user's explicit checkbox choice
+        .animation(isFocused ? .default : nil, value: isFocused)
+        .transaction { tx in
+            if !isFocused { tx.disablesAnimations = true }
+        }
     }
 
     private func onboardingContent(accent: Color) -> some View {
@@ -315,6 +322,7 @@ struct OnboardingView: View {
         let step1Complete = hasPerm
         let step2Complete = hasProfile
         let step3Complete = step3Completed
+        let isFocused = focusModel.isFocused
 
         return HStack(spacing: 18) {
             // Step 1 — Accessibility permission
@@ -323,9 +331,9 @@ struct OnboardingView: View {
                 title: step1Complete ? "Manage access" : "Grant access",
                 detail: step1Complete ? "Open System Settings ▸ Privacy ▸ Accessibility." : "Enable accessibility so TilesWM can guide your windows.",
                 accent: accent,
-                isActive: !step1Complete,
+                isActive: isFocused && !step1Complete,
                 isComplete: step1Complete,
-                animationsDisabled: disableAnimations,
+                animationsDisabled: disableAnimations || !isFocused,
                 disabled: false,
                 primaryButtonTitle: step1Complete ? "Open Settings" : "Grant Access",
                 primaryAction: {
@@ -343,9 +351,9 @@ struct OnboardingView: View {
                 title: "Add your first profile",
                 detail: "Choose a preset or start from a clean canvas in Profiles.",
                 accent: accent,
-                isActive: step1Complete && !step2Complete,
+                isActive: isFocused && step1Complete && !step2Complete,
                 isComplete: step2Complete,
-                animationsDisabled: disableAnimations,
+                animationsDisabled: disableAnimations || !isFocused,
                 disabled: !step1Complete,
                 primaryButtonTitle: step2Complete ? nil : "Add your first profile",
                 primaryAction: {
@@ -364,9 +372,9 @@ struct OnboardingView: View {
                 title: "Tile this onboarding window",
                 detail: "Drag this onboarding window, press and hold the key below, then drop it into a highlighted tile.",
                 accent: accent,
-                isActive: step2Complete && !step3Complete,
+                isActive: isFocused && step2Complete && !step3Complete,
                 isComplete: step3Complete,
-                animationsDisabled: disableAnimations,
+                animationsDisabled: disableAnimations || !isFocused,
                 disabled: !step2Complete,
                 accessory: AnyView(UtilityKeyBadge(key: globalStore.global.utilityKey))
             )
@@ -398,7 +406,8 @@ struct OnboardingView: View {
 
         guard !showCompletionScreen else { return }
 
-        if disableAnimations {
+        let effectiveDisable = disableAnimations || !focusModel.isFocused
+        if effectiveDisable {
             showCompletionScreen = true
         } else {
             withAnimation(.spring(response: 0.6, dampingFraction: 0.82, blendDuration: 0.2)) {
@@ -409,40 +418,37 @@ struct OnboardingView: View {
 
 
 
-    private func backgroundLayer(accent: Color) -> some View {
+    private func backgroundLayer(accent: Color, isFocused: Bool) -> some View {
         GeometryReader { proxy in
             let width = max(proxy.size.width, 1)
             let height = max(proxy.size.height, 1)
 
-            let gradient = LinearGradient(
-                colors: [
-                    Color(nsColor: .windowBackgroundColor),
-                    accent.opacity(0.08)
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
+            let gradient: LinearGradient = isFocused
+                ? LinearGradient(colors: [Color(nsColor: .windowBackgroundColor), accent.opacity(0.08)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                : LinearGradient(colors: [Color(nsColor: .windowBackgroundColor), Color(nsColor: .windowBackgroundColor)], startPoint: .topLeading, endPoint: .bottomTrailing)
 
             gradient
                 .overlay(
                     ZStack {
-                        Circle()
-                            .fill(accent.opacity(0.18))
-                            .frame(width: max(width * 0.6, 360))
-                            .blur(radius: 70)
-                            .offset(x: width * 0.35, y: -height * 0.25)
+                        if isFocused {
+                            Circle()
+                                .fill(accent.opacity(0.18))
+                                .frame(width: max(width * 0.6, 360))
+                                .blur(radius: 70)
+                                .offset(x: width * 0.35, y: -height * 0.25)
 
-                        Circle()
-                            .fill(accent.opacity(0.12))
-                            .frame(width: max(width * 0.7, 420))
-                            .blur(radius: 90)
-                            .offset(x: -width * 0.4, y: height * 0.45)
+                            Circle()
+                                .fill(accent.opacity(0.12))
+                                .frame(width: max(width * 0.7, 420))
+                                .blur(radius: 90)
+                                .offset(x: -width * 0.4, y: height * 0.45)
 
-                        Circle()
-                            .fill(Color.white.opacity(0.12))
-                            .frame(width: 260)
-                            .blur(radius: 40)
-                            .offset(x: -width * 0.25, y: -height * 0.35)
+                            Circle()
+                                .fill(Color.white.opacity(0.12))
+                                .frame(width: 260)
+                                .blur(radius: 40)
+                                .offset(x: -width * 0.25, y: -height * 0.35)
+                        }
                     }
                 )
                 .ignoresSafeArea()

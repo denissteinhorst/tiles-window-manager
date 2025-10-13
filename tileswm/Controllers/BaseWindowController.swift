@@ -238,6 +238,21 @@ class BaseWindowController: NSObject, NSWindowDelegate {
         }
     }
 
+    // Focus handling: forward key status changes so subclasses (e.g., Onboarding) can react.
+    func windowDidBecomeKey(_ notification: Notification) {
+        windowFocusChanged(isFocused: true)
+    }
+
+    func windowDidResignKey(_ notification: Notification) {
+        windowFocusChanged(isFocused: false)
+    }
+
+    // Overridable hook for subclasses to respond to focus changes.
+    // Default implementation does nothing.
+    func windowFocusChanged(isFocused: Bool) {
+        // no-op by default
+    }
+
     func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
         // Lock width for settings window while allowing height adjustments
         if windowType == .settings {
