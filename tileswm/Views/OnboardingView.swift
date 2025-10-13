@@ -2,24 +2,14 @@ import SwiftUI
 import Combine
 import AppKit
 
-struct OnboardingCardContent {
-    let title: String
-    let imageName: String
-    let description: String
-    let buttonTitle: String
-    let action: () -> Void
-}
-
 struct OnboardingView: View {
     @ObservedObject private var globalStore = GlobalStore.shared
     @ObservedObject private var colorStore = ColorStore.shared
-    private let cards: [OnboardingCardContent]
     private let onCloseRequested: () -> Void
 
     @State private var doNotShowAgain: Bool
 
-    init(cards: [OnboardingCardContent], onCloseRequested: @escaping () -> Void) {
-        self.cards = cards
+    init(onCloseRequested: @escaping () -> Void) {
         self.onCloseRequested = onCloseRequested
         _doNotShowAgain = State(initialValue: GlobalStore.shared.suppressOnboarding)
     }
@@ -31,22 +21,15 @@ struct OnboardingView: View {
             backgroundLayer(accent: accent)
 
             ScrollView(.vertical, showsIndicators: true) {
-                VStack(alignment: .leading, spacing: 32) {
+                VStack(alignment: .leading, spacing: 24) {
                     heroHeader(accent: accent)
 
                     quickStartStrip(accent: accent)
 
-                    GeometryReader { proxy in
-                        let available = proxy.size.width
-                        cardDeck(accent: accent, availableWidth: available)
-                            .frame(maxWidth: .infinity)
-                    }
-                    .frame(minHeight: 0)
-
                     footer
                 }
-                .padding(.horizontal, 44)
-                .padding(.vertical, 36)
+                .padding(.horizontal, 36)
+                .padding(.vertical, 28)
                 .frame(maxWidth: 1024, alignment: .topLeading)
             }
         }
@@ -54,7 +37,7 @@ struct OnboardingView: View {
             minWidth: 920,
             idealWidth: 1024,
             maxWidth: .infinity,
-            minHeight: 560,
+            minHeight: 564,
             idealHeight: 680,
             maxHeight: .infinity,
             alignment: .top
@@ -64,23 +47,29 @@ struct OnboardingView: View {
     }
 
     private var footer: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 12) {
             Divider()
                 .opacity(0.35)
 
-            HStack(spacing: 16) {
-                Toggle(isOn: $doNotShowAgain) {
-                    Text("Do not show again.")
-                }
-                .toggleStyle(.checkbox)
-                .font(.system(size: 13))
-                .onChange(of: doNotShowAgain) { _, newValue in
-                    globalStore.updateSuppressOnboarding(newValue)
-                }
-                .onReceive(globalStore.$suppressOnboarding) { newValue in
-                    if newValue != doNotShowAgain {
-                        doNotShowAgain = newValue
+            HStack(alignment: .bottom, spacing: 16) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Toggle(isOn: $doNotShowAgain) {
+                        Text("Do not show again.")
                     }
+                    .toggleStyle(.checkbox)
+                    .font(.system(size: 13))
+                    .onChange(of: doNotShowAgain) { _, newValue in
+                        globalStore.updateSuppressOnboarding(newValue)
+                    }
+                    .onReceive(globalStore.$suppressOnboarding) { newValue in
+                        if newValue != doNotShowAgain {
+                            doNotShowAgain = newValue
+                        }
+                    }
+
+                    Text("You can reopen the onboarding from Settings ▸ General at any time.")
+                        .font(.system(size: 11))
+                        .foregroundColor(.secondary)
                 }
 
                 Spacer()
@@ -93,10 +82,6 @@ struct OnboardingView: View {
                 .controlSize(.large)
                 .keyboardShortcut(.defaultAction)
             }
-
-            Text("You can reopen the onboarding from Settings ▸ General at any time.")
-                .font(.system(size: 11))
-                .foregroundColor(.secondary)
         }
     }
 
@@ -121,7 +106,7 @@ struct OnboardingView: View {
             heroVisual(accent: accent)
                 .frame(width: 260, height: 220)
         }
-        .padding(30)
+        .padding(24)
         .background(
             RoundedRectangle(cornerRadius: 28, style: .continuous)
                 .fill(.ultraThinMaterial)
@@ -258,8 +243,8 @@ struct OnboardingView: View {
                 disabled: !hasPerm
             )
         }
-        .padding(.vertical, 18)
-        .padding(.horizontal, 20)
+        .padding(.vertical, 14)
+        .padding(.horizontal, 18)
         .background(
             RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .fill(.regularMaterial)
@@ -271,22 +256,7 @@ struct OnboardingView: View {
         .shadow(color: Color.black.opacity(0.08), radius: 18, x: 0, y: 10)
     }
 
-    private func cardDeck(accent: Color, availableWidth: CGFloat) -> some View {
-        LazyVGrid(columns: cardGridColumns(for: availableWidth), alignment: .leading, spacing: 24) {
-            ForEach(Array(cards.enumerated()), id: \.offset) { _, card in
-                OnboardingCard(content: card, accent: accent)
-            }
-        }
-        .frame(maxWidth: .infinity)
-    }
 
-    private func cardGridColumns(for availableWidth: CGFloat) -> [GridItem] {
-        let cardWidth: CGFloat = 288
-        let spacing: CGFloat = 24
-        // Estimate columns that fit into available width
-        let columns = max(1, min(3, Int(floor((availableWidth + spacing) / (cardWidth + spacing)))))
-        return Array(repeating: GridItem(.flexible(minimum: 260, maximum: 320), spacing: spacing, alignment: .top), count: columns)
-    }
 
     private func backgroundLayer(accent: Color) -> some View {
         GeometryReader { proxy in
@@ -394,82 +364,5 @@ private struct QuickStepItem: View {
             startPoint: .top,
             endPoint: .bottom
         )
-    }
-}
-
-private struct OnboardingCard: View {
-    let content: OnboardingCardContent
-    let accent: Color
-
-    @Environment(\.colorScheme) private var colorScheme
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(heroGradient)
-
-                onboardingImage(named: content.imageName)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(height: 110)
-                    .shadow(color: .black.opacity(0.12), radius: 9, x: 0, y: 6)
-            }
-            .frame(height: 140)
-            .overlay(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .stroke(Color.white.opacity(colorScheme == .dark ? 0.14 : 0.3), lineWidth: 1)
-            )
-
-            Text(content.title)
-                .font(.system(size: 19, weight: .semibold, design: .rounded))
-
-            Text(content.description)
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .lineSpacing(2)
-
-            Spacer(minLength: 8)
-
-            Button(content.buttonTitle) {
-                content.action()
-            }
-            .buttonStyle(.borderedProminent)
-            .buttonBorderShape(.capsule)
-            .controlSize(.large)
-        }
-        .padding(24)
-        .frame(width: 288, height: 320, alignment: .topLeading)
-        .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(.ultraThinMaterial)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .stroke(accent.opacity(colorScheme == .dark ? 0.24 : 0.14), lineWidth: 1)
-        )
-        .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.28 : 0.12), radius: 20, x: 0, y: 14)
-    }
-
-    private var heroGradient: LinearGradient {
-        LinearGradient(
-            colors: [
-                accent.opacity(colorScheme == .dark ? 0.55 : 0.35),
-                accent.opacity(colorScheme == .dark ? 0.22 : 0.16)
-            ],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
-    }
-
-    private func onboardingImage(named name: String) -> Image {
-        if let nsImage = NSImage(named: name) {
-            return Image(nsImage: nsImage)
-        }
-        if let systemImage = NSImage(systemSymbolName: "rectangle.grid.2x2", accessibilityDescription: nil) {
-            return Image(nsImage: systemImage)
-        }
-        return Image(systemName: "rectangle.grid.2x2")
     }
 }

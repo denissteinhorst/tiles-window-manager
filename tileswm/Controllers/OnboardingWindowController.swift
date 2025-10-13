@@ -27,10 +27,9 @@ final class OnboardingWindowController: BaseWindowController {
     }
 
     func showWindow() throws {
-        let cards = buildCardContent()
-        let view = OnboardingView(cards: cards) { [weak self] in
+        let view = OnboardingView(onCloseRequested: { [weak self] in
             self?.closeWindow()
-        }
+        })
         let hostingView = NSHostingView(rootView: view)
 
         try super.showWindow(
@@ -47,34 +46,4 @@ final class OnboardingWindowController: BaseWindowController {
         window.performClose(nil)
     }
 
-    private func buildCardContent() -> [OnboardingCardContent] {
-        return [
-            OnboardingCardContent(
-                title: "Grant Accessibility Access",
-                imageName: "OnboardingAccess",
-                description: "TilesWM needs Accessibility permission to move and arrange windows.",
-                buttonTitle: "Grant Access",
-                action: {
-                    AccessibilityHelper.shared.requestAccessibilityPermissionAndOpenSettings()
-                }
-            )
-        ]
-    }
-
-    private func openSettings(tab: SettingsTab) {
-        do {
-            try SettingsViewController.shared.showWindow(initialTab: tab)
-        } catch {
-            debugStore.addMessage(
-                source: "Onboarding",
-                message: "Unable to open settings (tab: \(tab.rawValue)): \(error.localizedDescription)",
-                group: "Error"
-            )
-        }
-    }
-
-    private func openDocumentation() {
-        guard let url = URL(string: "https://www.steinhorst.dev/tileswm") else { return }
-        NSWorkspace.shared.open(url)
-    }
 }
