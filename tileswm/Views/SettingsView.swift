@@ -28,6 +28,7 @@ struct SettingsView: View {
     @State private var showWipeProfilesModal = false
     @State private var showWipeDatabaseModal = false
     @State private var escKeyMonitor: Any?
+    // Reserved: additional state can be added here
 
     private let preferredInitialTab: SettingsTab?
 
@@ -303,17 +304,49 @@ struct SettingsView: View {
 
     private func handleWipeDatabase() {
         showWipeDatabaseModal = false
-        do {
-            try DatabaseService.shared.wipeDatabase()
-            ColorStore.shared.updateAccentColor(for: DefaultConfiguration.accentColorPreference)
-            debugStore.addMessage(
-                source: "SettingsView",
-                message: "Database wiped and recreated",
-                group: "Lifecycle"
-            )
-            presentAlert(title: "Success", message: "🟢Database wiped and recreated with default values.")
-        } catch {
-            presentAlert(title: "🟢Error", message: error.localizedDescription)
+        // Close Settings immediately after user confirms
+        DispatchQueue.main.async {
+            SettingsViewController.shared.currentWindow?.close()
+        }
+
+        // Perform the wipe in the background to avoid blocking UI teardown
+        DispatchQueue.global(qos: .userInitiated).async {
+            do {
+                try DatabaseService.shared.wipeDatabase()
+                DispatchQueue.main.async {
+                    ColorStore.shared.updateAccentColor(for: DefaultConfiguration.accentColorPreference)
+                    debugStore.addMessage(
+                        source: "SettingsView",
+                        message: "Database wiped and recreated",
+                        group: "Lifecycle"
+                    )
+                }
+            } catch {
+                DispatchQueue.main.async {
+                    DebugStore.shared.addMessage(
+                        source: "SettingsView",
+                        message: "Failed to wipe database during factory reset: \(error.localizedDescription)",
+                        group: "Error"
+                    )
+                }
+            }
+        }
+
+        // Open and focus the Onboarding window after a brief delay (approx. one second)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+            do {
+                try OnboardingWindowController.shared.showWindow()
+                if let win = OnboardingWindowController.shared.currentWindow {
+                    win.makeKeyAndOrderFront(nil)
+                    NSApp.activate(ignoringOtherApps: true)
+                }
+            } catch {
+                DebugStore.shared.addMessage(
+                    source: "SettingsView",
+                    message: "Failed to open onboarding after factory reset: \(error.localizedDescription)",
+                    group: "Error"
+                )
+            }
         }
     }
 
