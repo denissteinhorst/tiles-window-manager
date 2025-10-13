@@ -64,6 +64,19 @@ struct ProfilesView: View {
             .disabled(isAddInProgress)
             .keyboardShortcut(.init("n"), modifiers: [.command])
             .help(isAddInProgress ? "🟢Preparing to add profile…" : "🟢Click to add (hold disabled while animating) – ⌘N for instant add")
+            .overlay(
+                Group {
+                    if profileStore.profiles.isEmpty {
+                        ZStack {
+                            MagicGlow(cornerRadius: 8, color: ColorStore.shared.accentColor)
+                            RunningBorderGlow(cornerRadius: 8, color: ColorStore.shared.accentColor)
+                        }
+                        .padding(-4)
+                        .allowsHitTesting(false)
+                        .transition(.opacity)
+                    }
+                }
+            )
         }
         .padding(.horizontal, 4)
     }

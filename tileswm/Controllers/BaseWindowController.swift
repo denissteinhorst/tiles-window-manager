@@ -4,7 +4,7 @@ import AppKit
 private let _debugStore_baseWindow = DebugStore.shared
 
 enum SettingsWindowMetrics {
-    static let minHeight: CGFloat = 550
+    static let minHeight: CGFloat = 570
     static let maxHeight: CGFloat = 1162
 }
 
@@ -162,6 +162,13 @@ class BaseWindowController: NSObject, NSWindowDelegate {
                 try centerWindowOnScreen(window)
             }
         case .onboarding:
+            // Make the onboarding window appear borderless by using a transparent title bar
+            // and extending the content view into the title area, while keeping it closable.
+            window.titleVisibility = .hidden
+            window.titlebarAppearsTransparent = true
+            window.styleMask.insert(.fullSizeContentView)
+            window.isMovableByWindowBackground = true
+
             window.styleMask.remove(.resizable)
             window.styleMask.remove(.miniaturizable)
             window.standardWindowButton(.miniaturizeButton)?.isHidden = true
