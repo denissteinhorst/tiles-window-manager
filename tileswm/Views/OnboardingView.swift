@@ -10,6 +10,8 @@ struct OnboardingView: View {
 
     @State private var doNotShowAgain: Bool
     @State private var step3Completed: Bool = false
+    @State private var disableAnimations: Bool = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(onCloseRequested: @escaping () -> Void) {
         self.onCloseRequested = onCloseRequested
@@ -50,6 +52,7 @@ struct OnboardingView: View {
             // Mark the third onboarding step as completed as soon as any tile resize succeeds
             step3Completed = true
         }
+        // Do not auto-disable based on Reduce Motion to honor the user's explicit checkbox choice
     }
 
     private var footer: some View {
@@ -57,8 +60,8 @@ struct OnboardingView: View {
             Divider()
                 .opacity(0.35)
 
-            HStack(alignment: .bottom, spacing: 16) {
-                VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .center, spacing: 16) {
+                HStack(alignment: .center, spacing: 8) {
                     Toggle(isOn: $doNotShowAgain) {
                         Text("Do not show again.")
                     }
@@ -73,10 +76,20 @@ struct OnboardingView: View {
                         }
                     }
 
-                    Text("You can reopen the onboarding from Settings ▸ General at any time.")
-                        .font(.system(size: 11))
-                        .foregroundColor(.secondary)
+                    Text("|")
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 6)
+
+                    Toggle(isOn: $disableAnimations) {
+                        Text("Disable animations")
+                    }
+                    .toggleStyle(.checkbox)
+                    .font(.system(size: 13))
                 }
+
+                Text("You can reopen the onboarding from Settings ▸ General at any time.")
+                    .font(.system(size: 11))
+                    .foregroundColor(.secondary)
 
                 Spacer()
 
@@ -230,6 +243,7 @@ struct OnboardingView: View {
                 accent: accent,
                 isActive: !step1Complete,
                 isComplete: step1Complete,
+                animationsDisabled: disableAnimations,
                 disabled: false,
                 primaryButtonTitle: step1Complete ? "Open Settings" : "Grant Access",
                 primaryAction: {
@@ -249,6 +263,7 @@ struct OnboardingView: View {
                 accent: accent,
                 isActive: step1Complete && !step2Complete,
                 isComplete: step2Complete,
+                animationsDisabled: disableAnimations,
                 disabled: !step1Complete,
                 primaryButtonTitle: (!step2Complete && step1Complete) ? "Add your first profile" : nil,
                 primaryAction: {
@@ -269,6 +284,7 @@ struct OnboardingView: View {
                 accent: accent,
                 isActive: step2Complete && !step3Complete,
                 isComplete: step3Complete,
+                animationsDisabled: disableAnimations,
                 disabled: !step2Complete
             )
         }
@@ -335,6 +351,7 @@ private struct QuickStepItem: View {
     let accent: Color
     var isActive: Bool = false
     var isComplete: Bool = false
+    var animationsDisabled: Bool = false
     var disabled: Bool = false
     var primaryButtonTitle: String? = nil
     var primaryAction: (() -> Void)? = nil
@@ -376,10 +393,17 @@ private struct QuickStepItem: View {
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
                     .stroke(accent.opacity(colorScheme == .dark ? 0.18 : 0.12), lineWidth: 0.8)
 
-                // Animated running border when active
+                // Apple-like glow when active: animated "magic" glow by default, static glow if animations disabled
                 if isActive {
-                    AnimatedDashedBorder(cornerRadius: 18, color: accent.opacity(0.9), lineWidth: 1.6, dash: [6, 6], speed: 1.5)
-                        .shadow(color: accent.opacity(0.35), radius: 8, x: 0, y: 0)
+                    if animationsDisabled {
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .stroke(accent.opacity(0.65), lineWidth: 1.6)
+                            .shadow(color: accent.opacity(0.45), radius: 14)
+                            .shadow(color: accent.opacity(0.25), radius: 26)
+                            .padding(-2)
+                    } else {
+                        MagicGlow(cornerRadius: 18, color: accent)
+                    }
                 }
             }
         )
@@ -426,23 +450,35 @@ private struct QuickStepItem: View {
     }
 }
 
-// Animated dashed border overlay used to indicate the currently active onboarding step
-private struct AnimatedDashedBorder: View {
+// Animated Apple-like magic glow used for the active step
+private struct MagicGlow: View {
     let cornerRadius: CGFloat
     let color: Color
-    let lineWidth: CGFloat
-    let dash: [CGFloat]
-    let speed: CGFloat
+    @State private var animate: Bool = false
 
     var body: some View {
-        TimelineView(.animation) { timeline in
-            let t = timeline.date.timeIntervalSinceReferenceDate
-            // Advance dash phase over time. Higher speed means faster motion.
-            let phase = CGFloat(t * Double(speed) * 10).truncatingRemainder(dividingBy: 1000)
-
+        let progress = animate ? 1.0 : 0.0
+        return ZStack {
+            // Base stroke (matches box radius exactly)
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, dash: dash, dashPhase: phase))
+                .stroke(color.opacity(0.7), lineWidth: 1.2)
+
+            // Inner soft glow
+            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                .stroke(color.opacity(0.35 + 0.35 * progress), lineWidth: 3)
+                .blur(radius: 6 + 6 * progress)
+                .blendMode(.plusLighter)
+
+            // Outer halo
+            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                .stroke(color.opacity(0.20 + 0.30 * progress), lineWidth: 6)
+                .blur(radius: 12 + 12 * progress)
+                .blendMode(.plusLighter)
         }
+        .compositingGroup()
+        .onAppear { animate = true }
+        .onDisappear { animate = false }
+        .animation(.easeInOut(duration: 1.3).repeatForever(autoreverses: true), value: animate)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
