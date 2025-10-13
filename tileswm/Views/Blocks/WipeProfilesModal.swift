@@ -183,7 +183,7 @@ struct WipeDatabaseModal: View {
             iconName: "externaldrive.badge.exclamationmark",
             iconColor: .red,
             title: "🟢Wipe Database",
-            message: "🟢This will delete settings, profiles, and debug logs, then rebuild the database with default values. Make sure you have a backup before continuing.",
+            message: "🟢This will delete settings, profiles, and debug logs, then rebuild the database with default values. Make sure you have a backup before continuing.\n\nNote: Accessibility (AX) permissions cannot be revoked programmatically.",
             confirmButtonTitle: "🟢Yes, wipe everything",
             confirmTint: .red,
             confirmDelay: 4,

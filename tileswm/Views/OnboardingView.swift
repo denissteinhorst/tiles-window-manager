@@ -38,7 +38,7 @@ struct OnboardingView: View {
             minWidth: 920,
             idealWidth: 1024,
             maxWidth: .infinity,
-            minHeight: 570,
+            minHeight: 575,
             idealHeight: 680,
             maxHeight: .infinity,
             alignment: .top
@@ -82,22 +82,22 @@ struct OnboardingView: View {
                     .foregroundStyle(accent)
                     .shadow(color: accent.opacity(0.35), radius: 16, x: 0, y: 12)
 
-                Text("You're all set.")
+                Text("🟢You're all set.")
                     .font(.system(size: 34, weight: .bold, design: .rounded))
 
-                Text("Thank you for purchasing TilesWM. Your workspace is ready to adapt to every flow.")
+                Text("🟢Thank you for purchasing TilesWM. Your workspace is ready to adapt to every flow.")
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .lineSpacing(2)
                     .padding(.horizontal, 8)
 
-                Text("For any questions, visit us at:")
+                Text("🟢For any questions, visit us at:")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.secondary)
 
                 if let url = URL(string: "https://www.tileswm.app") {
-                    Link("tileswm.app", destination: url)
+                    Link("🟢tileswm.app", destination: url)
                         .font(.system(size: 13, weight: .semibold))
                         .tint(accent)
                 }
@@ -118,13 +118,13 @@ struct OnboardingView: View {
             VStack(alignment: .leading, spacing: 12) {
                 suppressOnboardingToggle
 
-                Text("You can revisit onboarding from Settings ▸ General whenever you’d like.")
+                Text("🟢You can revisit onboarding from Settings ▸ General whenever you’d like.")
                     .font(.system(size: 11))
                     .foregroundColor(.secondary)
             }
             .frame(maxWidth: 520, alignment: .leading)
 
-            Button("Close Window") {
+            Button("🟢Close Window") {
                 onCloseRequested()
             }
             .buttonStyle(.borderedProminent)
@@ -154,19 +154,19 @@ struct OnboardingView: View {
                         .padding(.horizontal, 6)
 
                     Toggle(isOn: $disableAnimations) {
-                        Text("Disable animations")
+                        Text("🟢Disable animations")
                     }
                     .toggleStyle(.checkbox)
                     .font(.system(size: 13))
                 }
 
-                Text("You can reopen the onboarding from Settings ▸ General at any time.")
+                Text("🟢You can reopen the onboarding from Settings ▸ General at any time.")
                     .font(.system(size: 11))
                     .foregroundColor(.secondary)
 
                 Spacer()
 
-                Button("Get Started") {
+                Button("🟢Get Started") {
                     onCloseRequested()
                 }
                 .buttonStyle(.borderedProminent)
@@ -179,7 +179,7 @@ struct OnboardingView: View {
 
     private var suppressOnboardingToggle: some View {
         Toggle(isOn: $doNotShowAgain) {
-            Text("Do not show again.")
+            Text("🟢Do not show again.")
         }
         .toggleStyle(.checkbox)
         .font(.system(size: 13))
@@ -196,10 +196,10 @@ struct OnboardingView: View {
     private func heroHeader(accent: Color) -> some View {
         HStack(alignment: .center, spacing: 36) {
             VStack(alignment: .leading, spacing: 14) {
-                Text("Welcome to TilesWM")
+                Text("🟢Welcome to TilesWM")
                     .font(.system(size: 32, weight: .bold, design: .rounded))
 
-                Text("Craft your workspace with fluid tiles, responsive controls, and layouts that follow your flow.")
+                Text("🟢Craft your workspace with fluid tiles, responsive controls, and layouts that follow your flow.")
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -260,7 +260,7 @@ struct OnboardingView: View {
                     .foregroundStyle(.white)
                     .shadow(color: .black.opacity(0.25), radius: 12, x: 0, y: 8)
 
-                Text("Guided Tiling")
+                Text("🟢Guided Tiling")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.92))
 
@@ -273,7 +273,7 @@ struct OnboardingView: View {
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(.white)
 
-                    Text("Curated presets")
+                    Text("🟢Curated presets")
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.white.opacity(0.85))
                 }
@@ -283,7 +283,7 @@ struct OnboardingView: View {
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(.white)
 
-                    Text("Adaptive monitors")
+                    Text("🟢Adaptive monitors")
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.white.opacity(0.85))
                 }
@@ -299,9 +299,9 @@ struct OnboardingView: View {
 
     @ViewBuilder
     private func featureBadges(accent: Color) -> some View {
-        featureBadge(title: "Personal layouts", systemImage: "sparkles", accent: accent)
-        featureBadge(title: "Multi-monitor ready", systemImage: "display.2", accent: accent)
-        featureBadge(title: "Shortcut friendly", systemImage: "command", accent: accent)
+        featureBadge(title: "🟢Personal layouts", systemImage: "sparkles", accent: accent)
+        featureBadge(title: "🟢Multi-monitor ready", systemImage: "display.2", accent: accent)
+        featureBadge(title: "🟢Shortcut friendly", systemImage: "command", accent: accent)
     }
 
     private func featureBadge(title: String, systemImage: String, accent: Color) -> some View {
@@ -328,14 +328,14 @@ struct OnboardingView: View {
             // Step 1 — Accessibility permission
             QuickStepItem(
                 index: 1,
-                title: step1Complete ? "Manage access" : "Grant access",
-                detail: step1Complete ? "Open System Settings ▸ Privacy ▸ Accessibility." : "Enable accessibility so TilesWM can guide your windows.",
+                title: step1Complete ? "🟢Manage access" : "🟢Grant access",
+                detail: step1Complete ? "🟢Open System Settings ▸ Privacy ▸ Accessibility." : "Enable accessibility so TilesWM can guide your windows.",
                 accent: accent,
                 isActive: isFocused && !step1Complete,
                 isComplete: step1Complete,
                 animationsDisabled: disableAnimations || !isFocused,
                 disabled: false,
-                primaryButtonTitle: step1Complete ? "Open Settings" : "Grant Access",
+                primaryButtonTitle: step1Complete ? "🟢Open Settings" : "🟢Grant Access",
                 primaryAction: {
                     if step1Complete {
                         AccessibilityHelper.shared.openAccessibilitySettingsPane()
@@ -348,14 +348,14 @@ struct OnboardingView: View {
             // Step 2 — Create first profile
             QuickStepItem(
                 index: 2,
-                title: "Add your first profile",
-                detail: "Choose a preset or start from a clean canvas in Profiles.",
+                title: "🟢Add your first profile",
+                detail: "🟢Choose a preset or start from a clean canvas in Profiles.",
                 accent: accent,
                 isActive: isFocused && step1Complete && !step2Complete,
                 isComplete: step2Complete,
                 animationsDisabled: disableAnimations || !isFocused,
                 disabled: !step1Complete,
-                primaryButtonTitle: step2Complete ? nil : "Add your first profile",
+                primaryButtonTitle: step2Complete ? nil : "🟢Add your first profile",
                 primaryAction: {
                     do {
                         try SettingsViewController.shared.showWindow(initialTab: .profiles)
@@ -369,8 +369,8 @@ struct OnboardingView: View {
             // Step 3 — Try a tile via drag + utility key
             QuickStepItem(
                 index: 3,
-                title: "Tile this onboarding window",
-                detail: "Drag this onboarding window, press and hold the key below, then drop it into a highlighted tile.",
+                title: "🟢Tile this onboarding window",
+                detail: "🟢Drag this onboarding window, press and hold the key below, then drop it into a highlighted tile.",
                 accent: accent,
                 isActive: isFocused && step2Complete && !step3Complete,
                 isComplete: step3Complete,
@@ -557,7 +557,7 @@ private struct QuickStepItem: View {
                         .fill(Color.green)
                 )
                 .shadow(color: Color.green.opacity(0.45), radius: 8, x: 0, y: 6)
-                .accessibilityLabel(Text("Step \(index) completed"))
+                .accessibilityLabel(Text("🟢Step \(index) completed"))
         } else {
             Text("\(index)")
                 .font(.system(size: 14, weight: .bold, design: .rounded))
@@ -568,7 +568,7 @@ private struct QuickStepItem: View {
                         .fill(stepGradient)
                 )
                 .shadow(color: accent.opacity(0.45), radius: 8, x: 0, y: 6)
-                .accessibilityLabel(Text("Step \(index) active"))
+                .accessibilityLabel(Text("🟢Step \(index) active"))
         }
     }
 }
@@ -591,34 +591,8 @@ private struct UtilityKeyBadge: View {
     }
 
     private var keyTokens: [String] {
-        switch key {
-        case .leftShift:
-            return ["⇧", "Left Shift"]
-        case .rightShift:
-            return ["⇧", "Right Shift"]
-        case .leftControl:
-            return ["⌃", "Left Control"]
-        case .rightControl:
-            return ["⌃", "Right Control"]
-        case .leftOption:
-            return ["⌥", "Left Option"]
-        case .rightOption:
-            return ["⌥", "Right Option"]
-        case .leftCommand:
-            return ["⌘", "Left Command"]
-        case .rightCommand:
-            return ["⌘", "Right Command"]
-        case .fn:
-            return ["fn"]
-        case .rightMouseButton:
-            return ["Mouse Button 2"]
-        case .centerMouseButton:
-            return ["Mouse Button 3"]
-        case .mouseButton4:
-            return ["Mouse Button 4"]
-        case .mouseButton5:
-            return ["Mouse Button 5"]
-        }
+        // Use naming from the model directly
+        return [key.displayName]
     }
 }
 
