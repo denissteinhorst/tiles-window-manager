@@ -4,6 +4,7 @@ import AppKit
 struct ProfilesView: View {
     @ObservedObject var controller: ProfileListViewController
     @ObservedObject private var profileStore = ProfileStore.shared
+    @ObservedObject private var globalStore = GlobalStore.shared
     @Environment(\.colorScheme) private var colorScheme
     @State private var keyMonitor: Any?
     // Deferred add profile state
@@ -66,7 +67,7 @@ struct ProfilesView: View {
             .help(isAddInProgress ? "🟢Preparing to add profile…" : "🟢Click to add (hold disabled while animating) – ⌘N for instant add")
             .overlay(
                 Group {
-                    if profileStore.profiles.isEmpty {
+                    if profileStore.profiles.isEmpty && !globalStore.suppressOnboarding {
                         ZStack {
                             MagicGlow(cornerRadius: 8, color: ColorStore.shared.accentColor)
                             RunningBorderGlow(cornerRadius: 8, color: ColorStore.shared.accentColor)
@@ -268,6 +269,7 @@ struct ProfilesView: View {
 private struct ProfileManagerRow: View {
     let profile: Profile
     @ObservedObject var controller: ProfileListViewController
+    @ObservedObject private var globalStore = GlobalStore.shared
     @Environment(\.colorScheme) private var colorScheme
     @State private var isEditing: Bool
     @State private var editingName: String
@@ -307,6 +309,8 @@ private struct ProfileManagerRow: View {
 
     var body: some View {
         let isSelectable = profile.monitors.map { matchStatus(for: $0) }.allSatisfy { $0 != .missing }
+        // First-profile onboarding context: only one profile exists and it's this one.
+        let isFirstProfileContext = (controller.profiles.count == 1) && (controller.profiles.first?.id == profile.id)
         let compatibility = isProfileOrientationCompatible(profile)
         GroupBox {
             HStack(alignment: .center, spacing: 12) {
@@ -332,13 +336,16 @@ private struct ProfileManagerRow: View {
                             .fixedSize(horizontal: true, vertical: false)
 
                         // Glow around the name while in edit mode (covers the whole content width)
-                        ZStack {
-                            MagicGlow(cornerRadius: 6, color: ColorStore.shared.accentColor)
-                            RunningBorderGlow(cornerRadius: 6, color: ColorStore.shared.accentColor)
+                        // Suppress this glow only for the onboarding "first profile" case when onboarding is suppressed.
+                        if !(globalStore.suppressOnboarding && isFirstProfileContext) {
+                            ZStack {
+                                MagicGlow(cornerRadius: 6, color: ColorStore.shared.accentColor)
+                                RunningBorderGlow(cornerRadius: 6, color: ColorStore.shared.accentColor)
+                            }
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                            .transition(.opacity)
                         }
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                        .transition(.opacity)
                     }
                     .frame(height: 22, alignment: .leading)
                     .fixedSize(horizontal: true, vertical: false)
@@ -421,14 +428,16 @@ private struct ProfileManagerRow: View {
                                 .contentShape(Rectangle())
                             // Overlay glow when the controller requests a hint for this profile
                             if controller.highlightEditorIconProfileId == profile.id {
-                                ZStack {
-                                    MagicGlow(cornerRadius: 6, color: ColorStore.shared.accentColor)
-                                    RunningBorderGlow(cornerRadius: 6, color: ColorStore.shared.accentColor)
+                                if !globalStore.suppressOnboarding {
+                                    ZStack {
+                                        MagicGlow(cornerRadius: 6, color: ColorStore.shared.accentColor)
+                                        RunningBorderGlow(cornerRadius: 6, color: ColorStore.shared.accentColor)
+                                    }
+                                    .frame(width: 24, height: 24)
+                                    .padding(-6)
+                                    .transition(.opacity)
+                                    .accessibilityHidden(true)
                                 }
-                                .frame(width: 24, height: 24)
-                                .padding(-6)
-                                .transition(.opacity)
-                                .accessibilityHidden(true)
                             }
                         }
                     }
@@ -540,7 +549,10 @@ private struct ProfileManagerRow: View {
 
         // If this is the first profile ever and we've just confirmed its name,
         // nudge the user toward the Profile Editor by highlighting its icon.
-        if controller.profiles.count == 1, let first = controller.profiles.first, first.id == updated.id {
+        if !globalStore.suppressOnboarding,
+           controller.profiles.count == 1,
+           let first = controller.profiles.first,
+           first.id == updated.id {
             controller.showEditorIconHint(for: updated.id)
         }
     }
