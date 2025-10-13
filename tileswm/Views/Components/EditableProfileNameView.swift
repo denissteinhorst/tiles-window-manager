@@ -7,6 +7,9 @@ struct EditableProfileNameView: View {
     @Environment(\.colorScheme) private var colorScheme
     let onSubmit: () -> Void
 
+    private let hintText = "- press Enter to confirm."
+    private let extraRightGlowPadding: CGFloat = 6
+
     private func measuredTextWidth(_ value: String) -> CGFloat {
         // Match the editor font used in CustomTextField
         let font = NSFont.systemFont(ofSize: 13, weight: .medium)
@@ -14,13 +17,23 @@ struct EditableProfileNameView: View {
         return ceil(size.width)
     }
 
+    private func measuredHintWidth() -> CGFloat {
+        let font = NSFont.systemFont(ofSize: 11)
+        let size = (hintText as NSString).size(withAttributes: [.font: font])
+        return ceil(size.width)
+    }
+
     var body: some View {
         ZStack(alignment: .leading) {
+            // Expand intrinsic width so overlays (like glow) include the hint area, not just the text field
+            Color.clear
+                .frame(width: measuredTextWidth(text) + 8 + measuredHintWidth() + extraRightGlowPadding, height: 0)
+
             CustomTextField(text: $text, onSubmit: onSubmit)
                 .frame(height: 24)
 
             // Inline hint that starts right after the typed text and moves as you type
-            Text("- press Enter to confirm.")
+            Text(hintText)
                 .font(.system(size: 11))
                 .foregroundColor(.secondary)
                 .offset(x: measuredTextWidth(text) + 8)

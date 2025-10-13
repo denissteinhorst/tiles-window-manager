@@ -325,10 +325,24 @@ private struct ProfileManagerRow: View {
                 VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center, spacing: 8) {
                 if isEditing {
-                    EditableProfileNameView(text: $editingName) { submitProfileName() }
-                        .frame(height: 22)
-                        .frame(width: 180)
-                        .onAppear { focusSoon() }
+                    ZStack(alignment: .leading) {
+                        EditableProfileNameView(text: $editingName) { submitProfileName() }
+                            .onAppear { focusSoon() }
+                            // Size to fit content (text + hint), but don't shrink below a baseline width
+                            .fixedSize(horizontal: true, vertical: false)
+
+                        // Glow around the name while in edit mode (covers the whole content width)
+                        ZStack {
+                            MagicGlow(cornerRadius: 6, color: ColorStore.shared.accentColor)
+                            RunningBorderGlow(cornerRadius: 6, color: ColorStore.shared.accentColor)
+                        }
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                        .transition(.opacity)
+                    }
+                    .frame(height: 22, alignment: .leading)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .frame(minWidth: 180, alignment: .leading)
                 } else {
                     Text(profile.name)
                         .font(.system(size: 13, weight: .medium))
@@ -398,11 +412,25 @@ private struct ProfileManagerRow: View {
 
                 HStack(spacing: 8) {
                     if !isUnavailable {
-                        Button(action: openProfileEditor) { Image(systemName: "slider.horizontal.3") }
-                            .buttonStyle(.plain)
-                            .help("🟢Open Profile Editor")
-                            .frame(height: 24)
-                            .pointerOnHover()
+                        ZStack {
+                            Button(action: openProfileEditor) { Image(systemName: "slider.horizontal.3") }
+                                .buttonStyle(.plain)
+                                .help("🟢Open Profile Editor")
+                                .frame(width: 24, height: 24)
+                                .pointerOnHover()
+                                .contentShape(Rectangle())
+                            // Overlay glow when the controller requests a hint for this profile
+                            if controller.highlightEditorIconProfileId == profile.id {
+                                ZStack {
+                                    MagicGlow(cornerRadius: 6, color: ColorStore.shared.accentColor)
+                                    RunningBorderGlow(cornerRadius: 6, color: ColorStore.shared.accentColor)
+                                }
+                                .frame(width: 24, height: 24)
+                                .padding(-6)
+                                .transition(.opacity)
+                                .accessibilityHidden(true)
+                            }
+                        }
                     }
                     Button(action: { onRequestDuplicate(profile) }) {
                         Image(systemName: "doc.on.doc")
@@ -499,6 +527,7 @@ private struct ProfileManagerRow: View {
 
     // MARK: - Actions
     private func openProfileEditor() {
+        controller.clearEditorIconHint()
         ProfileEditorViewController.shared.showWindow(with: profile)
     }
 
@@ -508,6 +537,12 @@ private struct ProfileManagerRow: View {
         updated.name = editingName
         controller.updateProfile(updated)
         isEditing = false
+
+        // If this is the first profile ever and we've just confirmed its name,
+        // nudge the user toward the Profile Editor by highlighting its icon.
+        if controller.profiles.count == 1, let first = controller.profiles.first, first.id == updated.id {
+            controller.showEditorIconHint(for: updated.id)
+        }
     }
 
     private func startDeletionTimer() {

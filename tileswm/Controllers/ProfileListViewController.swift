@@ -22,6 +22,9 @@ final class ProfileListViewController: ObservableObject {
     @Published private(set) var activeProfileId: UUID?
     @Published var shouldFinalizeEdits: Bool = false
     @Published private(set) var newProfileId: UUID?
+    // Hint UI: temporarily highlight the Profile Editor icon for a given profile
+    @Published var highlightEditorIconProfileId: UUID?
+    private var highlightResetTask: DispatchWorkItem?
 
     private init() {
         profiles = store.profiles.sorted { $0.order < $1.order }
@@ -103,6 +106,23 @@ final class ProfileListViewController: ObservableObject {
                 setActiveProfile(firstCompatible)
             }
         }
+    }
+
+    // MARK: - UI Hints
+    /// Temporarily request a glow highlight around the Profile Editor icon for the given profile.
+    /// Automatically clears after the provided duration or when `clearEditorIconHint()` is called.
+    func showEditorIconHint(for profileId: UUID, duration: TimeInterval = 4.0) {
+        highlightResetTask?.cancel()
+        highlightEditorIconProfileId = profileId
+        let task = DispatchWorkItem { [weak self] in self?.highlightEditorIconProfileId = nil }
+        highlightResetTask = task
+        DispatchQueue.main.asyncAfter(deadline: .now() + duration, execute: task)
+    }
+
+    /// Clear any active glow highlight request for the Profile Editor icon.
+    func clearEditorIconHint() {
+        highlightResetTask?.cancel(); highlightResetTask = nil
+        highlightEditorIconProfileId = nil
     }
 
     private func enforceActiveProfileCompatibility() {
