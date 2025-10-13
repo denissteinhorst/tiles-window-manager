@@ -3,6 +3,10 @@ import ApplicationServices.HIServices
 import Combine
 import SwiftUI  // Add SwiftUI import for NSHostingController
 
+extension Notification.Name {
+    static let windowTileApplied = Notification.Name("dev.steinhorst.tileswm.windowTileApplied")
+}
+
 class WindowManager {
     static let shared = WindowManager()
 
@@ -997,6 +1001,9 @@ class WindowManager {
                 message: "Window resize successful - cancelled utility key debounce",
                 group: "Debug"
             )
+
+            // Notify interested UI (e.g., onboarding) that a tile was successfully applied
+            NotificationCenter.default.post(name: .windowTileApplied, object: nil)
         } else {
             if outcome.attempts > 1 {
                 debugStore.addMessage(

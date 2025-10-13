@@ -5,9 +5,11 @@ import AppKit
 struct OnboardingView: View {
     @ObservedObject private var globalStore = GlobalStore.shared
     @ObservedObject private var colorStore = ColorStore.shared
+    @ObservedObject private var profileStore = ProfileStore.shared
     private let onCloseRequested: () -> Void
 
     @State private var doNotShowAgain: Bool
+    @State private var step3Completed: Bool = false
 
     init(onCloseRequested: @escaping () -> Void) {
         self.onCloseRequested = onCloseRequested
@@ -44,6 +46,10 @@ struct OnboardingView: View {
         )
         .accentColor(accent)
         .tint(accent)
+        .onReceive(NotificationCenter.default.publisher(for: .windowTileApplied)) { _ in
+            // Mark the third onboarding step as completed as soon as any tile resize succeeds
+            step3Completed = true
+        }
     }
 
     private var footer: some View {
@@ -210,16 +216,24 @@ struct OnboardingView: View {
 
     private func quickStartStrip(accent: Color) -> some View {
         let hasPerm = globalStore.global.hasAccessibilityPerm
+        let hasProfile = !profileStore.profiles.isEmpty
+        let step1Complete = hasPerm
+        let step2Complete = hasProfile
+        let step3Complete = step3Completed
+
         return HStack(spacing: 18) {
+            // Step 1 — Accessibility permission
             QuickStepItem(
                 index: 1,
-                title: hasPerm ? "Manage access" : "Grant access",
-                detail: hasPerm ? "Open System Settings ▸ Privacy ▸ Accessibility." : "Enable accessibility so TilesWM can guide your windows.",
+                title: step1Complete ? "Manage access" : "Grant access",
+                detail: step1Complete ? "Open System Settings ▸ Privacy ▸ Accessibility." : "Enable accessibility so TilesWM can guide your windows.",
                 accent: accent,
+                isActive: !step1Complete,
+                isComplete: step1Complete,
                 disabled: false,
-                primaryButtonTitle: hasPerm ? "Open Settings" : "Grant Access",
+                primaryButtonTitle: step1Complete ? "Open Settings" : "Grant Access",
                 primaryAction: {
-                    if hasPerm {
+                    if step1Complete {
                         AccessibilityHelper.shared.openAccessibilitySettingsPane()
                     } else {
                         AccessibilityHelper.shared.requestAccessibilityPermissionAndOpenSettings()
@@ -227,20 +241,35 @@ struct OnboardingView: View {
                 }
             )
 
+            // Step 2 — Create first profile
             QuickStepItem(
                 index: 2,
-                title: "Pick a layout",
-                detail: "Choose a preset profile or start from a clean canvas.",
+                title: "Add your first profile",
+                detail: "Choose a preset or start from a clean canvas in Profiles.",
                 accent: accent,
-                disabled: !hasPerm
+                isActive: step1Complete && !step2Complete,
+                isComplete: step2Complete,
+                disabled: !step1Complete,
+                primaryButtonTitle: (!step2Complete && step1Complete) ? "Add your first profile" : nil,
+                primaryAction: {
+                    do {
+                        try SettingsViewController.shared.showWindow(initialTab: .profiles)
+                    } catch {
+                        // Best-effort: ensure Settings window shows Profiles tab if already open
+                        SettingsViewController.shared.ensureTab(.profiles)
+                    }
+                }
             )
 
+            // Step 3 — Try a tile via drag + utility key
             QuickStepItem(
                 index: 3,
-                title: "Activate & glide",
-                detail: "Hold your utility key and drag to snap instantly.",
+                title: "Try tiling a window",
+                detail: "Drag any other app window, hold \(globalStore.global.utilityKey.displayName), then drop over a tile highlight.",
                 accent: accent,
-                disabled: !hasPerm
+                isActive: step2Complete && !step3Complete,
+                isComplete: step3Complete,
+                disabled: !step2Complete
             )
         }
         .padding(.vertical, 14)
@@ -304,6 +333,8 @@ private struct QuickStepItem: View {
     let title: String
     let detail: String
     let accent: Color
+    var isActive: Bool = false
+    var isComplete: Bool = false
     var disabled: Bool = false
     var primaryButtonTitle: String? = nil
     var primaryAction: (() -> Void)? = nil
@@ -312,15 +343,7 @@ private struct QuickStepItem: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
-            Text("\(index)")
-                .font(.system(size: 14, weight: .bold, design: .rounded))
-                .foregroundStyle(.white)
-                .frame(width: 28, height: 28)
-                .background(
-                    Circle()
-                        .fill(stepGradient)
-                )
-                .shadow(color: accent.opacity(0.45), radius: 8, x: 0, y: 6)
+            stepBadge
 
             VStack(alignment: .leading, spacing: 8) {
                 Text(title)
@@ -332,7 +355,7 @@ private struct QuickStepItem: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .lineSpacing(1.5)
 
-                if let label = primaryButtonTitle, let action = primaryAction {
+                if let label = primaryButtonTitle, let action = primaryAction, isActive {
                     Button(label) { action() }
                         .buttonStyle(.borderedProminent)
                         .buttonBorderShape(.capsule)
@@ -348,8 +371,17 @@ private struct QuickStepItem: View {
                 .fill(.thinMaterial)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .stroke(accent.opacity(colorScheme == .dark ? 0.18 : 0.12), lineWidth: 0.8)
+            ZStack {
+                // Base subtle border
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .stroke(accent.opacity(colorScheme == .dark ? 0.18 : 0.12), lineWidth: 0.8)
+
+                // Animated running border when active
+                if isActive {
+                    AnimatedDashedBorder(cornerRadius: 18, color: accent.opacity(0.9), lineWidth: 1.6, dash: [6, 6], speed: 1.5)
+                        .shadow(color: accent.opacity(0.35), radius: 8, x: 0, y: 0)
+                }
+            }
         )
         .opacity(disabled ? 0.5 : 1.0)
         .allowsHitTesting(!disabled || primaryAction != nil)
@@ -364,5 +396,54 @@ private struct QuickStepItem: View {
             startPoint: .top,
             endPoint: .bottom
         )
+    }
+
+    @ViewBuilder
+    private var stepBadge: some View {
+        if isComplete {
+            Image(systemName: "checkmark")
+                .font(.system(size: 14, weight: .bold, design: .rounded))
+                .foregroundStyle(Color.white)
+                .frame(width: 28, height: 28)
+                .background(
+                    Circle()
+                        .fill(Color.green)
+                )
+                .shadow(color: Color.green.opacity(0.45), radius: 8, x: 0, y: 6)
+                .accessibilityLabel(Text("Step \(index) completed"))
+        } else {
+            Text("\(index)")
+                .font(.system(size: 14, weight: .bold, design: .rounded))
+                .foregroundStyle(.white)
+                .frame(width: 28, height: 28)
+                .background(
+                    Circle()
+                        .fill(stepGradient)
+                )
+                .shadow(color: accent.opacity(0.45), radius: 8, x: 0, y: 6)
+                .accessibilityLabel(Text("Step \(index) active"))
+        }
+    }
+}
+
+// Animated dashed border overlay used to indicate the currently active onboarding step
+private struct AnimatedDashedBorder: View {
+    let cornerRadius: CGFloat
+    let color: Color
+    let lineWidth: CGFloat
+    let dash: [CGFloat]
+    let speed: CGFloat
+
+    var body: some View {
+        TimelineView(.animation) { timeline in
+            let t = timeline.date.timeIntervalSinceReferenceDate
+            // Advance dash phase over time. Higher speed means faster motion.
+            let phase = CGFloat(t * Double(speed) * 10).truncatingRemainder(dividingBy: 1000)
+
+            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, dash: dash, dashPhase: phase))
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
