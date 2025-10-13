@@ -13,6 +13,7 @@ enum WindowType: String {
     case settings
     case preferences
     case error
+    case onboarding
 
     var id: String {
         return self.rawValue
@@ -153,11 +154,27 @@ class BaseWindowController: NSObject, NSWindowDelegate {
         window.configureAsTitlelessWindow(title: title)
         // For the Settings window specifically, hide the zoom (green) button to avoid
         // oversized states via standard zoom/fullscreen actions.
-        if windowType == .settings {
+        switch windowType {
+        case .settings:
             window.standardWindowButton(.zoomButton)?.isHidden = true
-        }
-        let didRestore = restoreSettingsWindowState(for: window)
-        if !didRestore {
+            let didRestore = restoreSettingsWindowState(for: window)
+            if !didRestore {
+                try centerWindowOnScreen(window)
+            }
+        case .onboarding:
+            window.styleMask.remove(.resizable)
+            window.styleMask.remove(.miniaturizable)
+            window.standardWindowButton(.miniaturizeButton)?.isHidden = true
+            window.standardWindowButton(.zoomButton)?.isHidden = true
+            window.level = .modalPanel
+            // Enforce fixed size 920x540 for the onboarding modal
+            let w = Theme.Window.onboarding.width
+            let h = Theme.Window.onboarding.height
+            window.setContentSize(NSSize(width: w, height: h))
+            window.minSize = NSSize(width: w, height: h)
+            window.maxSize = NSSize(width: w, height: h)
+            try centerWindowOnActiveScreen(window)
+        default:
             try centerWindowOnScreen(window)
         }
         window.isReleasedWhenClosed = true

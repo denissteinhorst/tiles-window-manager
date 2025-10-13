@@ -15,6 +15,7 @@ struct AppSettings: Equatable {
     var utilityKey: UtilityKey
     var settingsViewHeight: Double?
     var settingsViewPosition: SettingsWindowPosition?
+    var suppressOnboarding: Bool
 
     init(
         accentColorPreference: AccentColorPreference = DefaultConfiguration.accentColorPreference,
@@ -29,7 +30,8 @@ struct AppSettings: Equatable {
         tileOverlayOpacity: Double = DefaultConfiguration.tileOverlayOpacity,
         utilityKey: UtilityKey = DefaultConfiguration.utilityKey,
         settingsViewHeight: Double? = nil,
-        settingsViewPosition: SettingsWindowPosition? = nil
+        settingsViewPosition: SettingsWindowPosition? = nil,
+        suppressOnboarding: Bool = DefaultConfiguration.suppressOnboarding
     ) {
         self.accentColorPreference = accentColorPreference
         self.debounceDelay = debounceDelay
@@ -44,6 +46,7 @@ struct AppSettings: Equatable {
         self.utilityKey = utilityKey
         self.settingsViewHeight = settingsViewHeight
         self.settingsViewPosition = settingsViewPosition
+        self.suppressOnboarding = suppressOnboarding
     }
 
     static func defaults() -> AppSettings { AppSettings() }

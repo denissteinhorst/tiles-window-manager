@@ -13,6 +13,7 @@ final class ProfileStore: ObservableObject {
     private let debugStore = DebugStore.shared
     private let globalStore = GlobalStore.shared
     private let workerQueue = DispatchQueue(label: "dev.steinhorst.tileswm.profileStore", qos: .userInitiated)
+    private var onboardingCheckScheduled = false
 
     private init() {
         loadProfilesFromDatabase()
@@ -161,6 +162,7 @@ final class ProfileStore: ObservableObject {
                     let adjustedProfiles = normalized
 
                     self.profiles = adjustedProfiles
+                    self.evaluateOnboardingDisplay(for: adjustedProfiles)
 
                     if let active = adjustedProfiles.first(where: { $0.isActive }) {
                         self.activeProfile = active
@@ -195,6 +197,17 @@ final class ProfileStore: ObservableObject {
     }
 
     @objc private func handleDatabaseReset() {
+        onboardingCheckScheduled = false
         loadProfilesFromDatabase()
+    }
+
+    private func evaluateOnboardingDisplay(for profiles: [Profile]) {
+        guard profiles.isEmpty else { return }
+        guard !globalStore.suppressOnboarding else { return }
+        guard !onboardingCheckScheduled else { return }
+        onboardingCheckScheduled = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+            OnboardingWindowController.shared.showIfNeededForEmptyProfiles()
+        }
     }
 }

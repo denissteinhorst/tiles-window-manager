@@ -1193,8 +1193,8 @@ class WindowManager {
                 _ = AXUIElementPerformAction(workingWindow, kAXRaiseAction as CFString)
             }
 
-            var posValue = targetPosition
-            var sizeValue = targetSize
+            let posValue = targetPosition
+            let sizeValue = targetSize
             var writeFailed = false
             let prioritiseSize = isElectron || (attempt % 2 == 1)
 

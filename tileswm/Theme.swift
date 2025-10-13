@@ -56,6 +56,12 @@ struct Theme {
             height: 320,
             title: "🟢About"
         )
+
+        static let onboarding = WindowConfig(
+            width: 920,
+            height: 540,
+            title: "TilesWM: Onboarding"
+        )
     }
 }
 

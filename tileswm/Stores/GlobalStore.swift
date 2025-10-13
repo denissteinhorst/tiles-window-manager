@@ -6,6 +6,7 @@ final class GlobalStore: ObservableObject {
 	@Published private(set) var global: Global
 	@Published private(set) var settings: AppSettings
 	@Published var showError = false
+	@Published var suppressOnboarding: Bool
 
 	static let shared = GlobalStore()
 
@@ -28,6 +29,7 @@ final class GlobalStore: ObservableObject {
 				}
 			}
 			self.settings = sanitizedSettings
+			self.suppressOnboarding = sanitizedSettings.suppressOnboarding
 			self.global = Global(
 				isAdvancedDebugEnabled: sanitizedSettings.isAdvancedDebugEnabled,
 				isBasicDebugEnabled: sanitizedSettings.isBasicDebugEnabled,
@@ -41,6 +43,7 @@ final class GlobalStore: ObservableObject {
 		} catch {
 			let defaults = AppSettings.defaults()
 			self.settings = defaults
+			self.suppressOnboarding = defaults.suppressOnboarding
 			self.global = Global(
 				isAdvancedDebugEnabled: defaults.isAdvancedDebugEnabled,
 				isBasicDebugEnabled: defaults.isBasicDebugEnabled,
@@ -225,6 +228,7 @@ final class GlobalStore: ObservableObject {
 	func resetSettingsToDefaults() {
 		let defaults = AppSettings.defaults()
 		updateSettings(andPersist: defaults)
+		suppressOnboarding = defaults.suppressOnboarding
 		debugStore.addMessage(
 			source: "GlobalStore",
 			message: "Settings reset to defaults",
@@ -240,6 +244,12 @@ final class GlobalStore: ObservableObject {
 			message: "Accent color preference updated to: \(preference.rawValue)",
 			group: "Settings"
 		)
+	}
+
+	func updateSuppressOnboarding(_ suppress: Bool) {
+		guard settings.suppressOnboarding != suppress else { return }
+		updateSettings { $0.suppressOnboarding = suppress }
+		suppressOnboarding = suppress
 	}
 
 	func updateSettingsViewHeight(_ height: Double) {
@@ -347,6 +357,7 @@ final class GlobalStore: ObservableObject {
 	private func updateSettings(andPersist updated: AppSettings) {
 		guard updated != settings else { return }
 		settings = updated
+		suppressOnboarding = updated.suppressOnboarding
 		applySettingsToGlobal(updated)
 		debugStore.isDebugEnabled = updated.isAdvancedDebugEnabled
 		colorStore.updateAccentColor(for: updated.accentColorPreference)
@@ -401,6 +412,7 @@ final class GlobalStore: ObservableObject {
 		}
 		DispatchQueue.main.async {
 			self.settings = sanitized
+			self.suppressOnboarding = sanitized.suppressOnboarding
 			self.applySettingsToGlobal(sanitized)
 			self.debugStore.isDebugEnabled = sanitized.isAdvancedDebugEnabled
 			if advancedDisabled {

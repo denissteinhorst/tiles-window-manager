@@ -30,4 +30,7 @@ struct DefaultConfiguration {
     static let accentColorPreference: AccentColorPreference = .system
     static let overlayOpacity: Double = 0.33        // Overlay brightness
     static let tileOverlayOpacity: Double = 0.15    // Highlight opacity
+
+    // Onboarding
+    static let suppressOnboarding: Bool = false
 }
