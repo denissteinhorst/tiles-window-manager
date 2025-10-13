@@ -142,10 +142,25 @@ struct ProfileEditorView: View {
                         )
                     }
 
-                    // Profile name VStack
+                    // Profile name or onboarding hint
                     VStack(spacing: 20) {
                         if let profile = windowController.updatedProfile {
-                            Text(profile.name)
+                            // Onboarding text appears only for the first profile when onboarding isn't suppressed and editor is not overlay.
+                            let isFirstProfile = profileController.profiles.count == 1 && profileController.profiles.first?.id == profile.id
+                            let tileCount = profile.monitors.reduce(0) { $0 + $1.tiles.count }
+                            let onboardingEnabled = (!isOverlayMode && !globalStore.suppressOnboarding && isFirstProfile)
+
+                            let displayText: String = {
+                                guard onboardingEnabled else { return profile.name }
+                                if tileCount == 0 {
+                                    return "Press, drag, and release the mouse button to create your first tile."
+                                } else {
+                                    // Persist while the window is open as long as there is at least one tile.
+                                    return "Drag corners or sides to adjust size; press Esc or the X‑button to finish."
+                                }
+                            }()
+
+                            Text(displayText)
                                 .font(.system(size: 40, weight: .bold))
                                 .foregroundColor(Color.primary.opacity(0.5))
                                 .opacity(isOverlayMode ? 0.5 : 1.0)
