@@ -42,9 +42,8 @@ class WindowManager {
     private var activeDraggingAXWindow: AXUIElement? // Cached AX window during an active drag
     private var lastExternalWindowPID: pid_t?        // Last successfully targeted non-self application PID
     private var wasDraggingSelfWindow: Bool = false  // Whether the current drag originated from our own (TilesWM) window
-    private var electronStabilizers: [pid_t: DispatchWorkItem] = [:]
-    private let electronStabilizerQueue = DispatchQueue(label: "com.tileswm.windowmanager.electron-stabilizer", qos: .userInitiated)
-    private let electronStabilizerLock = NSLock()
+    private var manualAccessibilityEnabledPIDs: Set<pid_t> = []
+    private let manualAccessibilityLock = NSLock()
 
     private struct WindowGeometryOutcome {
         let finalPosition: CGPoint?
@@ -202,11 +201,6 @@ class WindowManager {
         stopTileMatching()
         cancellables.forEach { $0.cancel() }
         overlayWindow?.close()
-    electronStabilizerLock.lock()
-    let pendingStabilizers = Array(electronStabilizers.values)
-    electronStabilizers.removeAll()
-    electronStabilizerLock.unlock()
-    pendingStabilizers.forEach { $0.cancel() }
     }
 
     // MARK: - Private Methods
@@ -245,29 +239,6 @@ class WindowManager {
                 group: "Informal"
             )
         }
-    }
-
-    private func cancelElectronStabilizer(for pid: pid_t) {
-        electronStabilizerLock.lock()
-        if let existing = electronStabilizers[pid] {
-            existing.cancel()
-            electronStabilizers.removeValue(forKey: pid)
-        }
-        electronStabilizerLock.unlock()
-    }
-
-    private func registerElectronStabilizer(_ workItem: DispatchWorkItem, for pid: pid_t) {
-        electronStabilizerLock.lock()
-        electronStabilizers[pid] = workItem
-        electronStabilizerLock.unlock()
-    }
-
-    private func clearElectronStabilizer(for pid: pid_t, workItem: DispatchWorkItem) {
-        electronStabilizerLock.lock()
-        if let current = electronStabilizers[pid], current === workItem {
-            electronStabilizers.removeValue(forKey: pid)
-        }
-        electronStabilizerLock.unlock()
     }
 
     // Handles the start of tile matching when utility key + dragging is detected (precondition based timer)
@@ -456,16 +427,10 @@ class WindowManager {
 
     // Tried to find a matching tile in the Profile based on the current cursor position
     private func findMatchingTile() {
-        debugStore.addMessage(
-            source: "WindowManager",
-            message: "Finding matching tile among \(currentMonitorTiles.count) tiles",
-            group: "Debug"
-        )
-
-        // If there's no active profile or we have no tiles, don't bother
-        guard activeProfile != nil && !currentMonitorTiles.isEmpty else {
+        // If there's no active profile, don't bother
+        guard let activeProfile = activeProfile else {
             if currentMatchedTile != nil {
-                // Clear any existing highlight if we have no valid tiles
+                // Clear any existing highlight if we have no active profile
                 lastMatchedTileId = nil
                 currentMatchedTile = nil
                 currentMatchedMonitorDevice = nil
@@ -476,42 +441,54 @@ class WindowManager {
 
         let cursorPosition = EventTapManager.shared.getCurrentCursorPosition()
         let globalPoint = cursorPosition.cgPoint
-        // Convert cursor to monitor-local for matching (top-left to top-left)
-        var localPoint = globalPoint
-        if let activeProfile = activeProfile,
-           let currentMonitor = activeProfile.monitors.first(where: { $0.device == state.currentMonitorName }),
-           let monitorID = MonitorManager.shared.displayID(forName: currentMonitor.device),
-           let runtimeMonitor = MonitorManager.shared.monitor(withID: monitorID) {
-            localPoint = runtimeMonitor.globalToLocal(globalPoint)
-        } else if let activeProfile = activeProfile,
-                  let currentMonitor = activeProfile.monitors.first(where: { $0.device == state.currentMonitorName }) {
-            // Fallback approximation using stored frame offsets (top-left to top-left)
-            localPoint = CGPoint(x: globalPoint.x - currentMonitor.frameX,
-                                 y: globalPoint.y - currentMonitor.frameY)
+
+        // Check tiles across ALL monitors in the active profile
+        var bestMatch: (tile: Tile, monitor: String)? = nil
+
+        for monitor in activeProfile.monitors {
+            guard !monitor.tiles.isEmpty else { continue }
+
+            // Convert global cursor position to monitor-local coordinates
+            var localPoint = globalPoint
+            if let monitorID = MonitorManager.shared.displayID(forName: monitor.device),
+               let runtimeMonitor = MonitorManager.shared.monitor(withID: monitorID) {
+                localPoint = runtimeMonitor.globalToLocal(globalPoint)
+            } else {
+                // Fallback approximation using stored frame offsets (top-left to top-left)
+                localPoint = CGPoint(x: globalPoint.x - monitor.frameX,
+                                     y: globalPoint.y - monitor.frameY)
+            }
+
+            // Use shared utility so editor + runtime share identical prioritization semantics
+            // Only apply hysteresis if we're already on this monitor
+            let isCurrentMonitor = (currentMatchedMonitorDevice == monitor.device)
+            let matchedTile = TileUtils.findMatchingTile(
+                cursorPosition: localPoint,
+                tiles: monitor.tiles,
+                previousHighlightedId: isCurrentMonitor ? lastMatchedTileId : nil,
+                hysteresis: isCurrentMonitor ? 8 : 0,  // Only apply hysteresis on current monitor
+                softEdge: 6         // Match editor behaviour for edge forgiveness
+            )
+
+            if let tile = matchedTile {
+                bestMatch = (tile, monitor.device)
+                break  // Found a match, stop searching
+            }
         }
 
-        // Use shared utility so editor + runtime share identical prioritization semantics
-        let matchedTile = TileUtils.findMatchingTile(
-            cursorPosition: localPoint,
-            tiles: currentMonitorTiles,
-            previousHighlightedId: lastMatchedTileId,
-            hysteresis: 8,      // Slightly larger in runtime for smoother movement
-            softEdge: 6         // Match editor behaviour for edge forgiveness
-        )
-
-        if let tile = matchedTile {
-            if lastMatchedTileId != tile.id {
-                // Only log when entering a new tile
+        if let match = bestMatch {
+            if lastMatchedTileId != match.tile.id || currentMatchedMonitorDevice != match.monitor {
+                // Only log when entering a new tile or switching monitors
                 debugStore.addMessage(
                     source: "WindowManager",
-                    message: "Entered tile: \(tile.id), bounds: (\(tile.startX),\(tile.startY)) - (\(tile.endX),\(tile.endY)) z:\(tile.zIndex)",
+                    message: "Entered tile: \(match.tile.id) on monitor: \(match.monitor), bounds: (\(match.tile.startX),\(match.tile.startY)) - (\(match.tile.endX),\(match.tile.endY)) z:\(match.tile.zIndex)",
                     group: "Debug"
                 )
 
-                lastMatchedTileId = tile.id
-                currentMatchedTile = tile
-                currentMatchedMonitorDevice = self.state.currentMonitorName
-                highlightMatchingTile(state: true, tile: tile)
+                lastMatchedTileId = match.tile.id
+                currentMatchedTile = match.tile
+                currentMatchedMonitorDevice = match.monitor
+                highlightMatchingTile(state: true, tile: match.tile)
             }
         } else if lastMatchedTileId != nil {
             // Only log when leaving a tile
@@ -1117,21 +1094,72 @@ class WindowManager {
         return false
     }
 
+    // Ensures AXManualAccessibility is enabled for Electron apps so geometry writes stick reliably.
+    // Reference: https://www.electronjs.org/docs/latest/tutorial/accessibility#macos
+    private func ensureManualAccessibilityEnabled(for app: NSRunningApplication) {
+        guard isElectronApp(app) else { return }
+        let pid = app.processIdentifier
+
+        manualAccessibilityLock.lock()
+        let alreadyEnabled = manualAccessibilityEnabledPIDs.contains(pid)
+        manualAccessibilityLock.unlock()
+
+        if alreadyEnabled { return }
+
+        let axApp = AXUIElementCreateApplication(pid)
+        let status = AXUIElementSetAttributeValue(axApp, "AXManualAccessibility" as CFString, kCFBooleanTrue)
+        let appName = app.localizedName ?? "Unknown"
+
+        manualAccessibilityLock.lock()
+        switch status {
+        case .success, .attributeUnsupported:
+            manualAccessibilityEnabledPIDs.insert(pid)
+        default:
+            manualAccessibilityEnabledPIDs.remove(pid)
+        }
+        manualAccessibilityLock.unlock()
+
+        switch status {
+        case .success:
+            debugStore.addMessage(
+                source: "WindowManager",
+                message: "Enabled AXManualAccessibility for Electron app PID=\(pid) (\(appName))",
+                group: "Informal"
+            )
+        case .attributeUnsupported:
+            debugStore.addMessage(
+                source: "WindowManager",
+                message: "Electron app PID=\(pid) does not expose AXManualAccessibility attribute",
+                group: "Informal"
+            )
+        default:
+            debugStore.addMessage(
+                source: "WindowManager",
+                message: "Failed to enable AXManualAccessibility for PID=\(pid) status=\(status.rawValue)",
+                group: "Error"
+            )
+        }
+    }
+
     private func enforceWindowGeometry(on window: AXUIElement,
                                        targetPosition: CGPoint,
                                        targetSize: CGSize,
                                        app: NSRunningApplication,
                                        appDisplayName: String) -> WindowGeometryOutcome {
         let isElectron = isElectronApp(app)
-        let pid = app.processIdentifier
+
         if isElectron {
-            cancelElectronStabilizer(for: pid)
+            ensureManualAccessibilityEnabled(for: app)
+            debugStore.addMessage(
+                source: "WindowManager",
+                message: "Detected Electron app: applying AXManualAccessibility safeguards for \(appDisplayName)",
+                group: "Debug"
+            )
         }
 
         var workingWindow = resolveWindowElement(for: app, hintedElement: window) ?? window
 
-        // Electron apps need more attempts but NO initial delay (apply immediately!)
-        let maxAttempts = isElectron ? 12 : 6
+        let maxAttempts = isElectron ? 8 : 6
         let epsilon: CGFloat = isElectron ? 0.75 : 1.0
         var attemptsUsed = 0
         var finalPosition: CGPoint?
@@ -1139,15 +1167,6 @@ class WindowManager {
         var sizeMatches = false
         var positionMatches = false
 
-        if isElectron {
-            debugStore.addMessage(
-                source: "WindowManager",
-                message: "Detected Electron app: \(appDisplayName) - using enhanced retry logic",
-                group: "Debug"
-            )
-        }
-
-        // Raise window immediately (no delays)
         let raiseError = AXUIElementPerformAction(workingWindow, kAXRaiseAction as CFString)
         if raiseError == .success {
             debugStore.addMessage(
@@ -1166,58 +1185,51 @@ class WindowManager {
         for attempt in 1...maxAttempts {
             attemptsUsed = attempt
 
-            // Re-raise on retries only (not first attempt - that would delay initial resize)
-            if isElectron && attempt > 1 {
-                if let refreshed = resolveWindowElement(for: app, hintedElement: workingWindow) {
-                    workingWindow = refreshed
-                }
-                _ = AXUIElementPerformAction(workingWindow, kAXRaiseAction as CFString)
+            if attempt > 1, let refreshed = resolveWindowElement(for: app, hintedElement: workingWindow) {
+                workingWindow = refreshed
             }
 
-            if let refreshed = resolveWindowElement(for: app, hintedElement: workingWindow) {
-                workingWindow = refreshed
+            if isElectron && attempt > 1 {
+                _ = AXUIElementPerformAction(workingWindow, kAXRaiseAction as CFString)
             }
 
             var posValue = targetPosition
             var sizeValue = targetSize
             var writeFailed = false
+            let prioritiseSize = isElectron || (attempt % 2 == 1)
 
-            // For Electron: size-first is more reliable
-            // For native: alternate approach
-            let setSizeFirst = isElectron ? true : (attempt % 2 == 1)
-
-            // IMMEDIATE application - no pre-delays
-            if setSizeFirst {
-                if let axSize = AXValueCreate(.cgSize, &sizeValue) {
+            if prioritiseSize {
+                var sizeToApply = sizeValue
+                if let axSize = AXValueCreate(.cgSize, &sizeToApply) {
                     let result = AXUIElementSetAttributeValue(workingWindow, kAXSizeAttribute as CFString, axSize)
                     writeFailed = writeFailed || (result != .success && result != .noValue)
                 }
-                if let axPosition = AXValueCreate(.cgPoint, &posValue) {
+                var posToApply = posValue
+                if let axPosition = AXValueCreate(.cgPoint, &posToApply) {
                     let result = AXUIElementSetAttributeValue(workingWindow, kAXPositionAttribute as CFString, axPosition)
                     writeFailed = writeFailed || (result != .success && result != .noValue)
                 }
             } else {
-                if let axPosition = AXValueCreate(.cgPoint, &posValue) {
+                var posToApply = posValue
+                if let axPosition = AXValueCreate(.cgPoint, &posToApply) {
                     let result = AXUIElementSetAttributeValue(workingWindow, kAXPositionAttribute as CFString, axPosition)
                     writeFailed = writeFailed || (result != .success && result != .noValue)
                 }
-                if let axSize = AXValueCreate(.cgSize, &sizeValue) {
+                var sizeToApply = sizeValue
+                if let axSize = AXValueCreate(.cgSize, &sizeToApply) {
                     let result = AXUIElementSetAttributeValue(workingWindow, kAXSizeAttribute as CFString, axSize)
                     writeFailed = writeFailed || (result != .success && result != .noValue)
                 }
             }
 
-            // For Electron: immediate reaffirmation (no delay before)
-            // This fights compositor without waiting
-            if isElectron || attempt >= 2 {
-                var reaffirmSize = targetSize
-                var reaffirmPos = targetPosition
-
-                if let axSize = AXValueCreate(.cgSize, &reaffirmSize) {
+            if isElectron {
+                var reinforceSize = targetSize
+                if let axSize = AXValueCreate(.cgSize, &reinforceSize) {
                     let result = AXUIElementSetAttributeValue(workingWindow, kAXSizeAttribute as CFString, axSize)
                     writeFailed = writeFailed || (result != .success && result != .noValue)
                 }
-                if let axPosition = AXValueCreate(.cgPoint, &reaffirmPos) {
+                var reinforcePos = targetPosition
+                if let axPosition = AXValueCreate(.cgPoint, &reinforcePos) {
                     let result = AXUIElementSetAttributeValue(workingWindow, kAXPositionAttribute as CFString, axPosition)
                     writeFailed = writeFailed || (result != .success && result != .noValue)
                 }
@@ -1231,24 +1243,11 @@ class WindowManager {
                         group: "Debug"
                     )
                 }
-                if let refreshed = resolveWindowElement(for: app, hintedElement: workingWindow) {
-                    workingWindow = refreshed
-                }
-                usleep(isElectron ? 60_000 : 30_000)
+                usleep(isElectron ? 50_000 : 30_000)
                 continue
             }
 
-            // Minimal verification delays - just enough to read back values
-            let delay: useconds_t = {
-                if isElectron {
-                    // Aggressive timing: 25ms first attempts, 60ms for retries
-                    return attempt <= 3 ? 25_000 : 60_000
-                } else {
-                    // Native apps stay fast
-                    return attempt <= 2 ? 20_000 : 40_000
-                }
-            }()
-            usleep(delay)
+            usleep(isElectron ? 40_000 : 25_000)
 
             var posRef: CFTypeRef?
             var sizeRef: CFTypeRef?
@@ -1283,94 +1282,14 @@ class WindowManager {
             }
 
             if sizeMatches && positionMatches {
-                // For Electron apps: quick double-check then background stabilization
-                if isElectron {
-                    // Single fast verification (40ms)
-                    usleep(40_000)
-
-                    var verifyPosRef: CFTypeRef?
-                    var verifySizeRef: CFTypeRef?
-                    var verifyPos = CGPoint.zero
-                    var verifySize = CGSize.zero
-
-                    if AXUIElementCopyAttributeValue(workingWindow, kAXPositionAttribute as CFString, &verifyPosRef) == .success,
-                       let verifyPosRef, CFGetTypeID(verifyPosRef) == AXValueGetTypeID() {
-                        AXValueGetValue(verifyPosRef as! AXValue, .cgPoint, &verifyPos)
-                    }
-
-                    if AXUIElementCopyAttributeValue(workingWindow, kAXSizeAttribute as CFString, &verifySizeRef) == .success,
-                       let verifySizeRef, CFGetTypeID(verifySizeRef) == AXValueGetTypeID() {
-                        AXValueGetValue(verifySizeRef as! AXValue, .cgSize, &verifySize)
-                    }
-
-                    let verifyPosMatches = abs(verifyPos.x - targetPosition.x) < epsilon &&
-                                          abs(verifyPos.y - targetPosition.y) < epsilon
-                    let verifySizeMatches = abs(verifySize.width - targetSize.width) < epsilon &&
-                                           abs(verifySize.height - targetSize.height) < epsilon
-
-                    if !verifyPosMatches || !verifySizeMatches {
-                        // Immediate correction without waiting
-                        if !verifySizeMatches {
-                            var correctSize = targetSize
-                            if let axSize = AXValueCreate(.cgSize, &correctSize) {
-                                _ = AXUIElementSetAttributeValue(workingWindow, kAXSizeAttribute as CFString, axSize)
-                            }
-                        }
-                        if !verifyPosMatches {
-                            var correctPos = targetPosition
-                            if let axPosition = AXValueCreate(.cgPoint, &correctPos) {
-                                _ = AXUIElementSetAttributeValue(workingWindow, kAXPositionAttribute as CFString, axPosition)
-                            }
-                        }
-
-                        // Only retry if we haven't exhausted attempts
-                        if attempt < maxAttempts {
-                            debugStore.addMessage(
-                                source: "WindowManager",
-                                message: "Quick verification failed - correcting (attempt \(attempt))",
-                                group: "Informal"
-                            )
-                            continue
-                        }
-                    }
-
-                    // Launch background stabilization (async - doesn't block return)
-                    if attempt <= 3 {
-                        var workItem: DispatchWorkItem!
-                        workItem = DispatchWorkItem { [weak self] in
-                            guard let self else { return }
-                            let shouldCancel = { workItem.isCancelled }
-                            self.stabilizeElectronWindow(
-                                window: workingWindow,
-                                targetPosition: targetPosition,
-                                targetSize: targetSize,
-                                app: app,
-                                appName: appDisplayName,
-                                shouldCancel: shouldCancel
-                            )
-                            self.clearElectronStabilizer(for: pid, workItem: workItem)
-                        }
-                        registerElectronStabilizer(workItem, for: pid)
-                        electronStabilizerQueue.async(execute: workItem)
-                    }
-
+                if attempt > 1 {
                     debugStore.addMessage(
                         source: "WindowManager",
-                        message: "Electron resize applied after \(attempt) attempts (background stabilization active)",
+                        message: "Resize stabilized after \(attempt) attempts for \(appDisplayName)",
                         group: "Debug"
                     )
-                    break
-                } else {
-                    // Native apps: immediate success
-                    if attempt > 1 {
-                        debugStore.addMessage(
-                            source: "WindowManager",
-                            message: "Resize stabilized after \(attempt) attempts for \(appDisplayName)",
-                            group: "Debug"
-                        )
-                    }
-                    break
                 }
+                break
             }
 
             if attempt < maxAttempts {
@@ -1390,89 +1309,6 @@ class WindowManager {
             attempts: attemptsUsed
         )
     }
-
-    // Background stabilization for Electron apps - continues correcting after initial resize
-    private func stabilizeElectronWindow(window: AXUIElement,
-                                         targetPosition: CGPoint,
-                                         targetSize: CGSize,
-                                         app: NSRunningApplication,
-                                         appName: String,
-                                         shouldCancel: @escaping () -> Bool) {
-        let epsilon: CGFloat = 1.0
-        let maxStabilizationChecks = 8
-        var workingWindow = window
-
-        for check in 1...maxStabilizationChecks {
-            if shouldCancel() { break }
-            // Progressive delays: 60ms, 100ms, 150ms, then 200ms
-            let delay: useconds_t = {
-                switch check {
-                case 1...2: return 60_000
-                case 3...4: return 100_000
-                case 5...6: return 150_000
-                default: return 200_000
-                }
-            }()
-            usleep(delay)
-            if shouldCancel() { break }
-
-            var posRef: CFTypeRef?
-            var sizeRef: CFTypeRef?
-            var currentPos = CGPoint.zero
-            var currentSize = CGSize.zero
-
-            if check > 1, let refreshed = resolveWindowElement(for: app, hintedElement: workingWindow) {
-                workingWindow = refreshed
-            }
-
-            if AXUIElementCopyAttributeValue(workingWindow, kAXPositionAttribute as CFString, &posRef) == .success,
-               let posRef, CFGetTypeID(posRef) == AXValueGetTypeID() {
-                AXValueGetValue(posRef as! AXValue, .cgPoint, &currentPos)
-            } else {
-                break // Window might have closed or become invalid
-            }
-
-            if AXUIElementCopyAttributeValue(workingWindow, kAXSizeAttribute as CFString, &sizeRef) == .success,
-               let sizeRef, CFGetTypeID(sizeRef) == AXValueGetTypeID() {
-                AXValueGetValue(sizeRef as! AXValue, .cgSize, &currentSize)
-            } else {
-                break
-            }
-
-            let posMatches = abs(currentPos.x - targetPosition.x) < epsilon &&
-                           abs(currentPos.y - targetPosition.y) < epsilon
-            let sizeMatches = abs(currentSize.width - targetSize.width) < epsilon &&
-                            abs(currentSize.height - targetSize.height) < epsilon
-
-            if posMatches && sizeMatches {
-                debugStore.addMessage(
-                    source: "WindowManager",
-                    message: "Background stabilization confirmed stable for \(appName) after check \(check)",
-                    group: "Debug"
-                )
-                break // Geometry is stable
-            } else {
-                if shouldCancel() { break }
-                // Compositor drifted - correct it
-                debugStore.addMessage(
-                    source: "WindowManager",
-                    message: "Background correction \(check) for \(appName) (posMatch=\(posMatches), sizeMatch=\(sizeMatches))",
-                    group: "Informal"
-                )
-
-                // Re-apply geometry
-                var correctSize = targetSize
-                var correctPos = targetPosition
-                if let axSize = AXValueCreate(.cgSize, &correctSize) {
-                    _ = AXUIElementSetAttributeValue(workingWindow, kAXSizeAttribute as CFString, axSize)
-                }
-                if let axPosition = AXValueCreate(.cgPoint, &correctPos) {
-                    _ = AXUIElementSetAttributeValue(workingWindow, kAXPositionAttribute as CFString, axPosition)
-                }
-            }
-        }
-    }
-
     // Convenience method to calculate the window coordinates and dimensions based on a tile's dimensions
     private func maximizeWindowIntoTileSpace() {
         // Re-validate drag origin at drop time to avoid false self-window detection after editor closed
