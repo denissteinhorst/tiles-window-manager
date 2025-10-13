@@ -35,12 +35,16 @@ class WindowManager {
     private var tileMatchTimer: Timer?              // Tile matching timer
     private var lastMatchedTileId: UUID?            // Last matched tile ID
     private var currentMatchedTile: Tile?           // Current matched tile
+    private var currentMatchedMonitorDevice: String? // Device name of monitor containing the matched tile
     private var overlayWindow: NSWindow?            // Highlight overlay window
     private var lastDraggingState: Bool = false     // Last dragging state
     private var currentProfileId: UUID?             // Track current profile ID to detect changes
     private var activeDraggingAXWindow: AXUIElement? // Cached AX window during an active drag
     private var lastExternalWindowPID: pid_t?        // Last successfully targeted non-self application PID
     private var wasDraggingSelfWindow: Bool = false  // Whether the current drag originated from our own (TilesWM) window
+    private var electronStabilizers: [pid_t: DispatchWorkItem] = [:]
+    private let electronStabilizerQueue = DispatchQueue(label: "com.tileswm.windowmanager.electron-stabilizer", qos: .userInitiated)
+    private let electronStabilizerLock = NSLock()
 
     private struct WindowGeometryOutcome {
         let finalPosition: CGPoint?
@@ -198,6 +202,11 @@ class WindowManager {
         stopTileMatching()
         cancellables.forEach { $0.cancel() }
         overlayWindow?.close()
+    electronStabilizerLock.lock()
+    let pendingStabilizers = Array(electronStabilizers.values)
+    electronStabilizers.removeAll()
+    electronStabilizerLock.unlock()
+    pendingStabilizers.forEach { $0.cancel() }
     }
 
     // MARK: - Private Methods
@@ -238,6 +247,29 @@ class WindowManager {
         }
     }
 
+    private func cancelElectronStabilizer(for pid: pid_t) {
+        electronStabilizerLock.lock()
+        if let existing = electronStabilizers[pid] {
+            existing.cancel()
+            electronStabilizers.removeValue(forKey: pid)
+        }
+        electronStabilizerLock.unlock()
+    }
+
+    private func registerElectronStabilizer(_ workItem: DispatchWorkItem, for pid: pid_t) {
+        electronStabilizerLock.lock()
+        electronStabilizers[pid] = workItem
+        electronStabilizerLock.unlock()
+    }
+
+    private func clearElectronStabilizer(for pid: pid_t, workItem: DispatchWorkItem) {
+        electronStabilizerLock.lock()
+        if let current = electronStabilizers[pid], current === workItem {
+            electronStabilizers.removeValue(forKey: pid)
+        }
+        electronStabilizerLock.unlock()
+    }
+
     // Handles the start of tile matching when utility key + dragging is detected (precondition based timer)
     private func startTileMatching() {
         // Ensure this timer runs on the main run loop
@@ -258,6 +290,7 @@ class WindowManager {
         tileMatchTimer = nil
         lastMatchedTileId = nil
         currentMatchedTile = nil
+        currentMatchedMonitorDevice = nil
     }
 
     // Reactively updates the current monitor tiles based on the active profile and current monitor name
@@ -273,6 +306,7 @@ class WindowManager {
             if currentMatchedTile != nil {
                 currentMatchedTile = nil
                 lastMatchedTileId = nil
+                currentMatchedMonitorDevice = nil
                 highlightMatchingTile(state: false)
             }
             return
@@ -310,6 +344,7 @@ class WindowManager {
                 highlightMatchingTile(state: false)
                 currentMatchedTile = nil
                 lastMatchedTileId = nil
+                currentMatchedMonitorDevice = nil
 
                 // Force an immediate tile match check if preconditions are met
                 if isPreconditionMet {
@@ -325,6 +360,7 @@ class WindowManager {
             highlightMatchingTile(state: false)
             currentMatchedTile = nil
             lastMatchedTileId = nil
+            currentMatchedMonitorDevice = nil
 
             debugStore.addMessage(
                 source: "WindowManager",
@@ -432,6 +468,7 @@ class WindowManager {
                 // Clear any existing highlight if we have no valid tiles
                 lastMatchedTileId = nil
                 currentMatchedTile = nil
+                currentMatchedMonitorDevice = nil
                 highlightMatchingTile(state: false)
             }
             return
@@ -473,6 +510,7 @@ class WindowManager {
 
                 lastMatchedTileId = tile.id
                 currentMatchedTile = tile
+                currentMatchedMonitorDevice = self.state.currentMonitorName
                 highlightMatchingTile(state: true, tile: tile)
             }
         } else if lastMatchedTileId != nil {
@@ -485,6 +523,7 @@ class WindowManager {
 
             lastMatchedTileId = nil
             currentMatchedTile = nil
+            currentMatchedMonitorDevice = nil
             highlightMatchingTile(state: false)
         }
     }
@@ -496,14 +535,20 @@ class WindowManager {
 
             if (!state) {
                 self.overlayWindow?.orderOut(nil)
+                self.currentMatchedMonitorDevice = nil
                 return
             }
 
             guard let tileToHighlight = tile ?? self.currentMatchedTile,
-                  let activeProfile = self.activeProfile,
-                  let currentMonitor = activeProfile.monitors.first(where: { $0.device == self.state.currentMonitorName }) else {
+                  let activeProfile = self.activeProfile else {
                 return
             }
+
+            let monitorDevice = self.currentMatchedMonitorDevice ?? self.state.currentMonitorName
+            guard let currentMonitor = activeProfile.monitors.first(where: { $0.device == monitorDevice }) else {
+                return
+            }
+            self.currentMatchedMonitorDevice = currentMonitor.device
 
             // Compute overlay rect using AppKit's bottom-left coordinates to match EditorView's highlight.
             let overlayRect: NSRect = TileUtils.calculateOverlayRectAppKit(for: tileToHighlight, on: currentMonitor, padding: 0)
@@ -1078,6 +1123,11 @@ class WindowManager {
                                        app: NSRunningApplication,
                                        appDisplayName: String) -> WindowGeometryOutcome {
         let isElectron = isElectronApp(app)
+        let pid = app.processIdentifier
+        if isElectron {
+            cancelElectronStabilizer(for: pid)
+        }
+
         var workingWindow = resolveWindowElement(for: app, hintedElement: window) ?? window
 
         // Electron apps need more attempts but NO initial delay (apply immediately!)
@@ -1286,9 +1336,22 @@ class WindowManager {
 
                     // Launch background stabilization (async - doesn't block return)
                     if attempt <= 3 {
-                        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-                            self?.stabilizeElectronWindow(window: workingWindow, targetPosition: targetPosition, targetSize: targetSize, app: app, appName: appDisplayName)
+                        var workItem: DispatchWorkItem!
+                        workItem = DispatchWorkItem { [weak self] in
+                            guard let self else { return }
+                            let shouldCancel = { workItem.isCancelled }
+                            self.stabilizeElectronWindow(
+                                window: workingWindow,
+                                targetPosition: targetPosition,
+                                targetSize: targetSize,
+                                app: app,
+                                appName: appDisplayName,
+                                shouldCancel: shouldCancel
+                            )
+                            self.clearElectronStabilizer(for: pid, workItem: workItem)
                         }
+                        registerElectronStabilizer(workItem, for: pid)
+                        electronStabilizerQueue.async(execute: workItem)
                     }
 
                     debugStore.addMessage(
@@ -1329,12 +1392,18 @@ class WindowManager {
     }
 
     // Background stabilization for Electron apps - continues correcting after initial resize
-    private func stabilizeElectronWindow(window: AXUIElement, targetPosition: CGPoint, targetSize: CGSize, app: NSRunningApplication, appName: String) {
+    private func stabilizeElectronWindow(window: AXUIElement,
+                                         targetPosition: CGPoint,
+                                         targetSize: CGSize,
+                                         app: NSRunningApplication,
+                                         appName: String,
+                                         shouldCancel: @escaping () -> Bool) {
         let epsilon: CGFloat = 1.0
         let maxStabilizationChecks = 8
         var workingWindow = window
 
         for check in 1...maxStabilizationChecks {
+            if shouldCancel() { break }
             // Progressive delays: 60ms, 100ms, 150ms, then 200ms
             let delay: useconds_t = {
                 switch check {
@@ -1345,6 +1414,7 @@ class WindowManager {
                 }
             }()
             usleep(delay)
+            if shouldCancel() { break }
 
             var posRef: CFTypeRef?
             var sizeRef: CFTypeRef?
@@ -1382,6 +1452,7 @@ class WindowManager {
                 )
                 break // Geometry is stable
             } else {
+                if shouldCancel() { break }
                 // Compositor drifted - correct it
                 debugStore.addMessage(
                     source: "WindowManager",
@@ -1426,17 +1497,18 @@ class WindowManager {
         var y = tileToMaximize.startY
         var width = tileToMaximize.endX - tileToMaximize.startX
         var height = tileToMaximize.endY - tileToMaximize.startY
-        if let activeProfile = activeProfile,
-           let currentMonitor = activeProfile.monitors.first(where: { $0.device == state.currentMonitorName }),
-           let monitorID = MonitorManager.shared.displayID(forName: currentMonitor.device),
+          let targetMonitorDevice = currentMatchedMonitorDevice ?? state.currentMonitorName
+          if let activeProfile = activeProfile,
+              let currentMonitor = activeProfile.monitors.first(where: { $0.device == targetMonitorDevice }),
+              let monitorID = MonitorManager.shared.displayID(forName: currentMonitor.device),
            let runtimeMonitor = MonitorManager.shared.monitor(withID: monitorID) {
             let global = runtimeMonitor.localToGlobal(CGRect(x: x, y: y, width: width, height: height))
             x = global.minX; y = global.minY; width = global.width; height = global.height
             // Adjust Y by menu bar height to account for editor-local coordinates excluding the menu bar region
             let menuBarHeight = getMacOsTaskbarHeight(forMonitor: currentMonitor.device)
             y += menuBarHeight
-        } else if let activeProfile = activeProfile,
-                  let currentMonitor = activeProfile.monitors.first(where: { $0.device == state.currentMonitorName }) {
+          } else if let activeProfile = activeProfile,
+                        let currentMonitor = activeProfile.monitors.first(where: { $0.device == targetMonitorDevice }) {
             // Fallback using stored frame offsets (top-left spaces)
             x = currentMonitor.frameX + x
             // Include menu bar height to align with visible area used by tiles
