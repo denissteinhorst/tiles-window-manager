@@ -18,10 +18,6 @@ struct OnboardingView: View {
 
     @State private var doNotShowAgain: Bool
 
-    private var gridColumns: [GridItem] {
-        [GridItem(.adaptive(minimum: 260), spacing: 20, alignment: .top)]
-    }
-
     init(cards: [OnboardingCardContent], onCloseRequested: @escaping () -> Void) {
         self.cards = cards
         self.onCloseRequested = onCloseRequested
@@ -32,34 +28,30 @@ struct OnboardingView: View {
         let accent = colorStore.accentColor
 
         return ZStack {
-            LinearGradient(
-                colors: [
-                    Color(nsColor: .windowBackgroundColor),
-                    accent.opacity(0.06)
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            .ignoresSafeArea()
+            backgroundLayer(accent: accent)
 
-            ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 28) {
-                    heroHeader(accent: accent)
+            VStack(alignment: .leading, spacing: 32) {
+                heroHeader(accent: accent)
 
-                    LazyVGrid(columns: gridColumns, alignment: .leading, spacing: 20) {
-                        ForEach(Array(cards.enumerated()), id: \.offset) { _, card in
-                            OnboardingCard(content: card, accent: accent)
-                        }
-                    }
+                quickStartStrip(accent: accent)
 
-                    footer
-                }
-                .padding(.vertical, 36)
-                .padding(.horizontal, 32)
-                .frame(maxWidth: 860)
-                .frame(maxWidth: .infinity)
+                cardDeck(accent: accent)
+
+                footer
             }
+            .padding(.horizontal, 44)
+            .padding(.vertical, 36)
+            .frame(maxWidth: 1024, alignment: .topLeading)
         }
+        .frame(
+            minWidth: 960,
+            idealWidth: 1024,
+            maxWidth: .infinity,
+            minHeight: 640,
+            idealHeight: 680,
+            maxHeight: .infinity,
+            alignment: .top
+        )
         .accentColor(accent)
         .tint(accent)
     }
@@ -90,6 +82,7 @@ struct OnboardingView: View {
                     onCloseRequested()
                 }
                 .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.capsule)
                 .controlSize(.large)
                 .keyboardShortcut(.defaultAction)
             }
@@ -101,60 +94,107 @@ struct OnboardingView: View {
     }
 
     private func heroHeader(accent: Color) -> some View {
-        VStack(alignment: .leading, spacing: 18) {
-            HStack(alignment: .top, spacing: 18) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [
-                                    accent.opacity(0.75),
-                                    accent.opacity(0.55)
-                                ],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                        .frame(width: 64, height: 64)
+        HStack(alignment: .center, spacing: 36) {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("Welcome to TilesWM")
+                    .font(.system(size: 32, weight: .bold, design: .rounded))
 
-                    Image(systemName: "rectangle.grid.3x2.fill")
-                        .font(.system(size: 28, weight: .semibold))
-                        .foregroundColor(.white)
-                        .shadow(color: .black.opacity(0.2), radius: 6, x: 0, y: 4)
-                }
+                Text("Craft your workspace with fluid tiles, responsive controls, and layouts that follow your flow.")
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(2)
 
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Welcome to TilesWM")
-                        .font(.system(size: 30, weight: .bold))
-
-                    Text("A guided setup to help you tile windows the Apple way—thoughtful, delightful, and fully in control.")
-                        .font(.system(size: 15))
-                        .foregroundColor(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                heroHighlights(accent: accent)
+                    .padding(.top, 10)
             }
 
-            ViewThatFits(in: .vertical) {
-                HStack(spacing: 12) {
-                    featureBadges(accent: accent)
-                }
+            Spacer(minLength: 0)
 
-                VStack(alignment: .leading, spacing: 8) {
-                    featureBadges(accent: accent)
-                }
-            }
+            heroVisual(accent: accent)
+                .frame(width: 260, height: 220)
         }
-        .padding(28)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(30)
         .background(
-            RoundedRectangle(cornerRadius: 26, style: .continuous)
+            RoundedRectangle(cornerRadius: 28, style: .continuous)
                 .fill(.ultraThinMaterial)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 26, style: .continuous)
-                .stroke(accent.opacity(0.12), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 28, style: .continuous)
+                .stroke(accent.opacity(0.16), lineWidth: 1)
         )
-        .shadow(color: accent.opacity(0.16), radius: 24, x: 0, y: 16)
+        .shadow(color: accent.opacity(0.18), radius: 28, x: 0, y: 18)
+    }
+
+    @ViewBuilder
+    private func heroHighlights(accent: Color) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                featureBadges(accent: accent)
+            }
+
+            VStack(alignment: .leading, spacing: 10) {
+                featureBadges(accent: accent)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func heroVisual(accent: Color) -> some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 28, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            accent.opacity(0.78),
+                            accent.opacity(0.35)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+
+            VStack(spacing: 12) {
+                Image(systemName: "macwindow.on.rectangle")
+                    .font(.system(size: 48, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .shadow(color: .black.opacity(0.25), radius: 12, x: 0, y: 8)
+
+                Text("Guided Tiling")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.92))
+
+                Capsule(style: .continuous)
+                    .fill(.white.opacity(0.25))
+                    .frame(width: 140, height: 2)
+
+                HStack(spacing: 10) {
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.white)
+
+                    Text("Curated presets")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.85))
+                }
+
+                HStack(spacing: 10) {
+                    Image(systemName: "rectangle.connected.to.line.below")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.white)
+
+                    Text("Adaptive monitors")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.85))
+                }
+            }
+            .padding(24)
+        }
+        .shadow(color: accent.opacity(0.35), radius: 30, x: 0, y: 24)
+        .overlay(
+            RoundedRectangle(cornerRadius: 28, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.16), lineWidth: 1.2)
+        )
     }
 
     @ViewBuilder
@@ -175,6 +215,153 @@ struct OnboardingView: View {
                     .fill(accent.opacity(0.12))
             )
     }
+
+    private func quickStartStrip(accent: Color) -> some View {
+        HStack(spacing: 18) {
+            QuickStepItem(
+                index: 1,
+                title: "Grant access",
+                detail: "Enable accessibility so TilesWM can guide your windows.",
+                accent: accent
+            )
+
+            QuickStepItem(
+                index: 2,
+                title: "Pick a layout",
+                detail: "Choose a preset profile or start from a clean canvas.",
+                accent: accent
+            )
+
+            QuickStepItem(
+                index: 3,
+                title: "Activate & glide",
+                detail: "Hold your utility key and drag to snap instantly.",
+                accent: accent
+            )
+        }
+        .padding(.vertical, 18)
+        .padding(.horizontal, 20)
+        .background(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .fill(.regularMaterial)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .stroke(accent.opacity(0.14), lineWidth: 1)
+        )
+        .shadow(color: Color.black.opacity(0.08), radius: 18, x: 0, y: 10)
+    }
+
+    private func cardDeck(accent: Color) -> some View {
+        LazyVGrid(columns: cardGridColumns, alignment: .leading, spacing: 24) {
+            ForEach(Array(cards.enumerated()), id: \.offset) { _, card in
+                OnboardingCard(content: card, accent: accent)
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var cardGridColumns: [GridItem] {
+        Array(
+            repeating: GridItem(.flexible(minimum: 260, maximum: 320), spacing: 24, alignment: .top),
+            count: 3
+        )
+    }
+
+    private func backgroundLayer(accent: Color) -> some View {
+        GeometryReader { proxy in
+            let width = max(proxy.size.width, 1)
+            let height = max(proxy.size.height, 1)
+
+            let gradient = LinearGradient(
+                colors: [
+                    Color(nsColor: .windowBackgroundColor),
+                    accent.opacity(0.08)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+
+            gradient
+                .overlay(
+                    ZStack {
+                        Circle()
+                            .fill(accent.opacity(0.18))
+                            .frame(width: max(width * 0.6, 360))
+                            .blur(radius: 70)
+                            .offset(x: width * 0.35, y: -height * 0.25)
+
+                        Circle()
+                            .fill(accent.opacity(0.12))
+                            .frame(width: max(width * 0.7, 420))
+                            .blur(radius: 90)
+                            .offset(x: -width * 0.4, y: height * 0.45)
+
+                        Circle()
+                            .fill(Color.white.opacity(0.12))
+                            .frame(width: 260)
+                            .blur(radius: 40)
+                            .offset(x: -width * 0.25, y: -height * 0.35)
+                    }
+                )
+                .ignoresSafeArea()
+        }
+    }
+}
+
+private struct QuickStepItem: View {
+    let index: Int
+    let title: String
+    let detail: String
+    let accent: Color
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 14) {
+            Text("\(index)")
+                .font(.system(size: 14, weight: .bold, design: .rounded))
+                .foregroundStyle(.white)
+                .frame(width: 28, height: 28)
+                .background(
+                    Circle()
+                        .fill(stepGradient)
+                )
+                .shadow(color: accent.opacity(0.45), radius: 8, x: 0, y: 6)
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .font(.system(size: 14, weight: .semibold))
+
+                Text(detail)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(1.5)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(.thinMaterial)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .stroke(accent.opacity(colorScheme == .dark ? 0.18 : 0.12), lineWidth: 0.8)
+        )
+    }
+
+    private var stepGradient: LinearGradient {
+        LinearGradient(
+            colors: [
+                accent,
+                accent.opacity(0.6)
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
 }
 
 private struct OnboardingCard: View {
@@ -185,53 +372,58 @@ private struct OnboardingCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text(content.title)
-                .font(.system(size: 20, weight: .semibold))
+            ZStack {
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .fill(heroGradient)
 
-            onboardingImage(named: content.imageName)
-                .resizable()
-                .scaledToFit()
-                .frame(maxWidth: .infinity)
-                .frame(height: 140)
-                .padding(16)
-                .background(imageBackground)
-                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .stroke(Color.white.opacity(colorScheme == .dark ? 0.18 : 0.35), lineWidth: 1)
-                )
+                onboardingImage(named: content.imageName)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(height: 110)
+                    .shadow(color: .black.opacity(0.12), radius: 9, x: 0, y: 6)
+            }
+            .frame(height: 140)
+            .overlay(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .stroke(Color.white.opacity(colorScheme == .dark ? 0.14 : 0.3), lineWidth: 1)
+            )
+
+            Text(content.title)
+                .font(.system(size: 19, weight: .semibold, design: .rounded))
 
             Text(content.description)
-                .font(.system(size: 13))
-                .foregroundColor(.secondary)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+                .lineSpacing(2)
 
-            Spacer(minLength: 0)
+            Spacer(minLength: 8)
 
             Button(content.buttonTitle) {
                 content.action()
             }
             .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
             .controlSize(.large)
         }
-        .padding(22)
-        .frame(maxWidth: .infinity, minHeight: 320, alignment: .topLeading)
+        .padding(24)
+        .frame(width: 288, height: 320, alignment: .topLeading)
         .background(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(.regularMaterial)
+                .fill(.ultraThinMaterial)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .stroke(Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.08), lineWidth: 1)
+                .stroke(accent.opacity(colorScheme == .dark ? 0.24 : 0.14), lineWidth: 1)
         )
-        .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.25 : 0.1), radius: 18, x: 0, y: 12)
+        .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.28 : 0.12), radius: 20, x: 0, y: 14)
     }
 
-    private var imageBackground: LinearGradient {
+    private var heroGradient: LinearGradient {
         LinearGradient(
             colors: [
-                accent.opacity(colorScheme == .dark ? 0.45 : 0.28),
-                accent.opacity(0.08)
+                accent.opacity(colorScheme == .dark ? 0.55 : 0.35),
+                accent.opacity(colorScheme == .dark ? 0.22 : 0.16)
             ],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
