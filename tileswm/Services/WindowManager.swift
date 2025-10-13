@@ -7,6 +7,12 @@ extension Notification.Name {
     static let windowTileApplied = Notification.Name("dev.steinhorst.tileswm.windowTileApplied")
 }
 
+enum WindowTileAppliedUserInfoKey {
+    static let bundleIdentifier = "bundleIdentifier"
+    static let processIdentifier = "processIdentifier"
+    static let windowTitle = "windowTitle"
+}
+
 class WindowManager {
     static let shared = WindowManager()
 
@@ -1003,7 +1009,15 @@ class WindowManager {
             )
 
             // Notify interested UI (e.g., onboarding) that a tile was successfully applied
-            NotificationCenter.default.post(name: .windowTileApplied, object: nil)
+            var userInfo: [String: Any] = [
+                WindowTileAppliedUserInfoKey.windowTitle: windowTitle,
+                WindowTileAppliedUserInfoKey.processIdentifier: app.processIdentifier
+            ]
+            if let bundleIdentifier = app.bundleIdentifier {
+                userInfo[WindowTileAppliedUserInfoKey.bundleIdentifier] = bundleIdentifier
+            }
+
+            NotificationCenter.default.post(name: .windowTileApplied, object: nil, userInfo: userInfo)
         } else {
             if outcome.attempts > 1 {
                 debugStore.addMessage(

@@ -11,6 +11,7 @@ struct OnboardingView: View {
     @State private var doNotShowAgain: Bool
     @State private var step3Completed: Bool = false
     @State private var disableAnimations: Bool = false
+    @State private var showCompletionScreen: Bool = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(onCloseRequested: @escaping () -> Void) {
@@ -24,17 +25,10 @@ struct OnboardingView: View {
         return ZStack {
             backgroundLayer(accent: accent)
 
-            ScrollView(.vertical, showsIndicators: true) {
-                VStack(alignment: .leading, spacing: 24) {
-                    heroHeader(accent: accent)
-
-                    quickStartStrip(accent: accent)
-
-                    footer
-                }
-                .padding(.horizontal, 36)
-                .padding(.vertical, 28)
-                .frame(maxWidth: 1024, alignment: .topLeading)
+            if showCompletionScreen {
+                completionView(accent: accent)
+            } else {
+                onboardingContent(accent: accent)
             }
         }
         .frame(
@@ -48,11 +42,93 @@ struct OnboardingView: View {
         )
         .accentColor(accent)
         .tint(accent)
-        .onReceive(NotificationCenter.default.publisher(for: .windowTileApplied)) { _ in
-            // Mark the third onboarding step as completed as soon as any tile resize succeeds
-            step3Completed = true
+        .onReceive(NotificationCenter.default.publisher(for: .windowTileApplied)) { notification in
+            handleTileApplied(notification)
         }
         // Do not auto-disable based on Reduce Motion to honor the user's explicit checkbox choice
+    }
+
+    private func onboardingContent(accent: Color) -> some View {
+        ScrollView(.vertical, showsIndicators: true) {
+            VStack(alignment: .leading, spacing: 24) {
+                heroHeader(accent: accent)
+
+                quickStartStrip(accent: accent)
+
+                footer
+            }
+            .padding(.horizontal, 36)
+            .padding(.vertical, 28)
+            .frame(maxWidth: 1024, alignment: .topLeading)
+        }
+    }
+
+    private func completionView(accent: Color) -> some View {
+        VStack(spacing: 36) {
+            Spacer(minLength: 48)
+
+            VStack(spacing: 20) {
+                Image(systemName: "sparkles.rectangle.stack")
+                    .font(.system(size: 52, weight: .semibold))
+                    .foregroundStyle(accent)
+                    .shadow(color: accent.opacity(0.35), radius: 16, x: 0, y: 12)
+
+                Text("You're all set.")
+                    .font(.system(size: 34, weight: .bold, design: .rounded))
+
+                Text("Thank you for purchasing TilesWM. Your workspace is ready to adapt to every flow.")
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .lineSpacing(2)
+                    .padding(.horizontal, 8)
+
+                Text("For any questions, visit us at:")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.secondary)
+
+                if let url = URL(string: "https://www.tileswm.app") {
+                    Link("tileswm.app", destination: url)
+                        .font(.system(size: 13, weight: .semibold))
+                        .tint(accent)
+                }
+            }
+            .padding(.vertical, 36)
+            .padding(.horizontal, 40)
+            .frame(maxWidth: 520)
+            .background(
+                RoundedRectangle(cornerRadius: 28, style: .continuous)
+                    .fill(.ultraThinMaterial)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 28, style: .continuous)
+                    .stroke(accent.opacity(0.18), lineWidth: 1)
+            )
+            .shadow(color: accent.opacity(0.22), radius: 30, x: 0, y: 22)
+
+            VStack(alignment: .leading, spacing: 12) {
+                suppressOnboardingToggle
+
+                Text("You can revisit onboarding from Settings ▸ General whenever you’d like.")
+                    .font(.system(size: 11))
+                    .foregroundColor(.secondary)
+            }
+            .frame(maxWidth: 520, alignment: .leading)
+
+            Button("Close Window") {
+                onCloseRequested()
+            }
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
+            .controlSize(.large)
+            .keyboardShortcut(.defaultAction)
+
+            Spacer(minLength: 40)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.horizontal, 36)
+        .padding(.vertical, 48)
+        .transition(.opacity.combined(with: .scale))
     }
 
     private var footer: some View {
@@ -62,19 +138,7 @@ struct OnboardingView: View {
 
             HStack(alignment: .center, spacing: 16) {
                 HStack(alignment: .center, spacing: 8) {
-                    Toggle(isOn: $doNotShowAgain) {
-                        Text("Do not show again.")
-                    }
-                    .toggleStyle(.checkbox)
-                    .font(.system(size: 13))
-                    .onChange(of: doNotShowAgain) { _, newValue in
-                        globalStore.updateSuppressOnboarding(newValue)
-                    }
-                    .onReceive(globalStore.$suppressOnboarding) { newValue in
-                        if newValue != doNotShowAgain {
-                            doNotShowAgain = newValue
-                        }
-                    }
+                    suppressOnboardingToggle
 
                     Text("|")
                         .foregroundStyle(.secondary)
@@ -100,6 +164,22 @@ struct OnboardingView: View {
                 .buttonBorderShape(.capsule)
                 .controlSize(.large)
                 .keyboardShortcut(.defaultAction)
+            }
+        }
+    }
+
+    private var suppressOnboardingToggle: some View {
+        Toggle(isOn: $doNotShowAgain) {
+            Text("Do not show again.")
+        }
+        .toggleStyle(.checkbox)
+        .font(.system(size: 13))
+        .onChange(of: doNotShowAgain) { _, newValue in
+            globalStore.updateSuppressOnboarding(newValue)
+        }
+        .onReceive(globalStore.$suppressOnboarding) { newValue in
+            if newValue != doNotShowAgain {
+                doNotShowAgain = newValue
             }
         }
     }
@@ -265,7 +345,7 @@ struct OnboardingView: View {
                 isComplete: step2Complete,
                 animationsDisabled: disableAnimations,
                 disabled: !step1Complete,
-                primaryButtonTitle: (!step2Complete && step1Complete) ? "Add your first profile" : nil,
+                primaryButtonTitle: step2Complete ? nil : "Add your first profile",
                 primaryAction: {
                     do {
                         try SettingsViewController.shared.showWindow(initialTab: .profiles)
@@ -279,13 +359,14 @@ struct OnboardingView: View {
             // Step 3 — Try a tile via drag + utility key
             QuickStepItem(
                 index: 3,
-                title: "Try tiling a window",
-                detail: "Drag any other app window, hold \(globalStore.global.utilityKey.displayName), then drop over a tile highlight.",
+                title: "Tile this onboarding window",
+                detail: "Drag this onboarding window, press and hold the key below, then drop it into a highlighted tile.",
                 accent: accent,
                 isActive: step2Complete && !step3Complete,
                 isComplete: step3Complete,
                 animationsDisabled: disableAnimations,
-                disabled: !step2Complete
+                disabled: !step2Complete,
+                accessory: AnyView(UtilityKeyBadge(key: globalStore.global.utilityKey))
             )
         }
         .padding(.vertical, 14)
@@ -299,6 +380,29 @@ struct OnboardingView: View {
                 .stroke(accent.opacity(0.14), lineWidth: 1)
         )
         .shadow(color: Color.black.opacity(0.08), radius: 18, x: 0, y: 10)
+    }
+
+    private func handleTileApplied(_ notification: Notification) {
+        if let info = notification.userInfo {
+            let windowTitle = info[WindowTileAppliedUserInfoKey.windowTitle] as? String
+            let postedBundle = info[WindowTileAppliedUserInfoKey.bundleIdentifier] as? String
+            let ownBundle = Bundle.main.bundleIdentifier
+            let bundleMatches = (postedBundle == nil && ownBundle == nil) || (postedBundle != nil && postedBundle == ownBundle)
+
+            if windowTitle == Theme.Window.onboarding.title && (bundleMatches || postedBundle == nil) {
+                step3Completed = true
+            }
+        }
+
+        guard !showCompletionScreen else { return }
+
+        if disableAnimations {
+            showCompletionScreen = true
+        } else {
+            withAnimation(.spring(response: 0.6, dampingFraction: 0.82, blendDuration: 0.2)) {
+                showCompletionScreen = true
+            }
+        }
     }
 
 
@@ -355,6 +459,7 @@ private struct QuickStepItem: View {
     var disabled: Bool = false
     var primaryButtonTitle: String? = nil
     var primaryAction: (() -> Void)? = nil
+    var accessory: AnyView? = nil
 
     @Environment(\.colorScheme) private var colorScheme
 
@@ -372,12 +477,19 @@ private struct QuickStepItem: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .lineSpacing(1.5)
 
-                if let label = primaryButtonTitle, let action = primaryAction, isActive {
+                if let accessory = accessory {
+                    accessory
+                        .padding(.top, 4)
+                }
+
+                if let label = primaryButtonTitle, let action = primaryAction {
                     Button(label) { action() }
                         .buttonStyle(.borderedProminent)
                         .buttonBorderShape(.capsule)
                         .controlSize(.small)
+                        .tint(isActive ? accent : accent.opacity(0.45))
                         .padding(.top, 2)
+                        .disabled(disabled)
                 }
             }
         }
@@ -519,5 +631,70 @@ private struct RunningBorderGlow: View {
             .onDisappear { phase = 0 }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
+    }
+}
+
+private struct UtilityKeyBadge: View {
+    let key: UtilityKey
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(keyTokens, id: \.self) { token in
+                KeyboardKeycap(label: token)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(keyTokens.joined(separator: " ")))
+    }
+
+    private var keyTokens: [String] {
+        switch key {
+        case .leftShift:
+            return ["⇧", "Left Shift"]
+        case .rightShift:
+            return ["⇧", "Right Shift"]
+        case .leftControl:
+            return ["⌃", "Left Control"]
+        case .rightControl:
+            return ["⌃", "Right Control"]
+        case .leftOption:
+            return ["⌥", "Left Option"]
+        case .rightOption:
+            return ["⌥", "Right Option"]
+        case .leftCommand:
+            return ["⌘", "Left Command"]
+        case .rightCommand:
+            return ["⌘", "Right Command"]
+        case .fn:
+            return ["fn"]
+        case .rightMouseButton:
+            return ["Mouse Button 2"]
+        case .centerMouseButton:
+            return ["Mouse Button 3"]
+        case .mouseButton4:
+            return ["Mouse Button 4"]
+        case .mouseButton5:
+            return ["Mouse Button 5"]
+        }
+    }
+}
+
+private struct KeyboardKeycap: View {
+    let label: String
+
+    var body: some View {
+        Text(label)
+            .font(.system(size: 12, weight: .semibold, design: .rounded))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(.thinMaterial)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .stroke(Color.primary.opacity(0.14), lineWidth: 0.6)
+                    )
+            )
+            .foregroundStyle(.primary)
     }
 }
