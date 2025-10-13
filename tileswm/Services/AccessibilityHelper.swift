@@ -6,14 +6,16 @@ class AccessibilityHelper {
     private let globalStore: GlobalStore
     private let debugStore: DebugStore
     private var permissionCheckTimer: Timer?
+    private var pendingPromptWorkItem: DispatchWorkItem?
+    private var hasRequestedInitialPrompt = false
 
 
     private init() {
         self.globalStore = GlobalStore.shared
         self.debugStore = DebugStore.shared
-        // Run permission check immediately on the main thread for instant prompt
+        // Update state on main; do not trigger any system prompts automatically
         DispatchQueue.main.async { [weak self] in
-            self?.checkInitialAccessibilityPermission()
+            self?.syncInitialAccessibilityState()
         }
     }
 
@@ -27,18 +29,18 @@ class AccessibilityHelper {
                 group: "Informal"
             )
 
-            // Trigger the system trust prompt first
-            self.requestSystemAccessibility()
-
-            // Then open the Accessibility pane to let the user toggle the switch
-            // Small delay lets the system register the app in the list first
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+            // If we're already trusted, open System Settings to let the user manage access.
+            // Otherwise, only trigger the official system prompt. Modern macOS versions
+            // will guide the user to System Settings from that prompt, avoiding duplicate opens.
+            if AXIsProcessTrusted() {
                 self.openAccessibilitySettings()
+            } else {
+                self.requestSystemAccessibility()
             }
         }
     }
 
-    private func checkInitialAccessibilityPermission() {
+    private func checkInitialAccessibilityPermission(shouldPrompt: Bool) {
         let hasPermission = AXIsProcessTrusted()
 
         DispatchQueue.main.async { [weak self] in
@@ -57,13 +59,50 @@ class AccessibilityHelper {
             } else {
                 self.debugStore.addMessage(
                     source: "AccessibilityHelper",
-                    message: "No initial accessibility permission — requesting trust prompt",
+                    message: shouldPrompt
+                        ? "No accessibility permission — requesting trust prompt"
+                        : "No accessibility permission — idle (no auto-prompt)",
                     group: "Informal"
                 )
                 // Trigger the system trust prompt immediately to auto-add the app
                 // to the Accessibility list. Do not open System Settings automatically.
-                self.requestSystemAccessibility()
+                if shouldPrompt {
+                    self.requestSystemAccessibility()
+                }
             }
+        }
+    }
+
+    private func syncInitialAccessibilityState() {
+        let hasPermission = AXIsProcessTrusted()
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.globalStore.updateAccessibilityPermission(hasPermission)
+            self.startPermissionMonitoring()
+            if hasPermission { EventTapManager.shared.startEventTap() }
+        }
+    }
+
+    func requestInitialPromptIfNeeded(delayedBy delay: TimeInterval) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+            guard !self.hasRequestedInitialPrompt else { return }
+            guard !AXIsProcessTrusted() else { return }
+
+            self.pendingPromptWorkItem?.cancel()
+
+            let safeDelay = max(delay, 0)
+            let workItem = DispatchWorkItem { [weak self] in
+                guard let self = self else { return }
+                defer { self.pendingPromptWorkItem = nil }
+
+                guard !AXIsProcessTrusted() else { return }
+                self.hasRequestedInitialPrompt = true
+                self.checkInitialAccessibilityPermission(shouldPrompt: true)
+            }
+
+            self.pendingPromptWorkItem = workItem
+            DispatchQueue.main.asyncAfter(deadline: .now() + safeDelay, execute: workItem)
         }
     }
 
@@ -100,9 +139,13 @@ class AccessibilityHelper {
                 group: "Informal"
             )
 
-            // Do not auto-open System Settings here. Provide a dedicated user action (button)
-            // to open the Accessibility pane if needed.
+            // Do not auto-open System Settings here by default.
         }
+    }
+
+    // Public entry to open System Settings > Privacy > Accessibility without prompting
+    func openAccessibilitySettingsPane() {
+        openAccessibilitySettings()
     }
 
     private func openAccessibilitySettings() {

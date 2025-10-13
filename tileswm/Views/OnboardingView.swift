@@ -30,24 +30,31 @@ struct OnboardingView: View {
         return ZStack {
             backgroundLayer(accent: accent)
 
-            VStack(alignment: .leading, spacing: 32) {
-                heroHeader(accent: accent)
+            ScrollView(.vertical, showsIndicators: true) {
+                VStack(alignment: .leading, spacing: 32) {
+                    heroHeader(accent: accent)
 
-                quickStartStrip(accent: accent)
+                    quickStartStrip(accent: accent)
 
-                cardDeck(accent: accent)
+                    GeometryReader { proxy in
+                        let available = proxy.size.width
+                        cardDeck(accent: accent, availableWidth: available)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .frame(minHeight: 0)
 
-                footer
+                    footer
+                }
+                .padding(.horizontal, 44)
+                .padding(.vertical, 36)
+                .frame(maxWidth: 1024, alignment: .topLeading)
             }
-            .padding(.horizontal, 44)
-            .padding(.vertical, 36)
-            .frame(maxWidth: 1024, alignment: .topLeading)
         }
         .frame(
-            minWidth: 960,
+            minWidth: 920,
             idealWidth: 1024,
             maxWidth: .infinity,
-            minHeight: 640,
+            minHeight: 560,
             idealHeight: 680,
             maxHeight: .infinity,
             alignment: .top
@@ -217,26 +224,38 @@ struct OnboardingView: View {
     }
 
     private func quickStartStrip(accent: Color) -> some View {
-        HStack(spacing: 18) {
+        let hasPerm = globalStore.global.hasAccessibilityPerm
+        return HStack(spacing: 18) {
             QuickStepItem(
                 index: 1,
-                title: "Grant access",
-                detail: "Enable accessibility so TilesWM can guide your windows.",
-                accent: accent
+                title: hasPerm ? "Manage access" : "Grant access",
+                detail: hasPerm ? "Open System Settings ▸ Privacy ▸ Accessibility." : "Enable accessibility so TilesWM can guide your windows.",
+                accent: accent,
+                disabled: false,
+                primaryButtonTitle: hasPerm ? "Open Settings" : "Grant Access",
+                primaryAction: {
+                    if hasPerm {
+                        AccessibilityHelper.shared.openAccessibilitySettingsPane()
+                    } else {
+                        AccessibilityHelper.shared.requestAccessibilityPermissionAndOpenSettings()
+                    }
+                }
             )
 
             QuickStepItem(
                 index: 2,
                 title: "Pick a layout",
                 detail: "Choose a preset profile or start from a clean canvas.",
-                accent: accent
+                accent: accent,
+                disabled: !hasPerm
             )
 
             QuickStepItem(
                 index: 3,
                 title: "Activate & glide",
                 detail: "Hold your utility key and drag to snap instantly.",
-                accent: accent
+                accent: accent,
+                disabled: !hasPerm
             )
         }
         .padding(.vertical, 18)
@@ -252,8 +271,8 @@ struct OnboardingView: View {
         .shadow(color: Color.black.opacity(0.08), radius: 18, x: 0, y: 10)
     }
 
-    private func cardDeck(accent: Color) -> some View {
-        LazyVGrid(columns: cardGridColumns, alignment: .leading, spacing: 24) {
+    private func cardDeck(accent: Color, availableWidth: CGFloat) -> some View {
+        LazyVGrid(columns: cardGridColumns(for: availableWidth), alignment: .leading, spacing: 24) {
             ForEach(Array(cards.enumerated()), id: \.offset) { _, card in
                 OnboardingCard(content: card, accent: accent)
             }
@@ -261,11 +280,12 @@ struct OnboardingView: View {
         .frame(maxWidth: .infinity)
     }
 
-    private var cardGridColumns: [GridItem] {
-        Array(
-            repeating: GridItem(.flexible(minimum: 260, maximum: 320), spacing: 24, alignment: .top),
-            count: 3
-        )
+    private func cardGridColumns(for availableWidth: CGFloat) -> [GridItem] {
+        let cardWidth: CGFloat = 288
+        let spacing: CGFloat = 24
+        // Estimate columns that fit into available width
+        let columns = max(1, min(3, Int(floor((availableWidth + spacing) / (cardWidth + spacing)))))
+        return Array(repeating: GridItem(.flexible(minimum: 260, maximum: 320), spacing: spacing, alignment: .top), count: columns)
     }
 
     private func backgroundLayer(accent: Color) -> some View {
@@ -314,6 +334,9 @@ private struct QuickStepItem: View {
     let title: String
     let detail: String
     let accent: Color
+    var disabled: Bool = false
+    var primaryButtonTitle: String? = nil
+    var primaryAction: (() -> Void)? = nil
 
     @Environment(\.colorScheme) private var colorScheme
 
@@ -329,7 +352,7 @@ private struct QuickStepItem: View {
                 )
                 .shadow(color: accent.opacity(0.45), radius: 8, x: 0, y: 6)
 
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 8) {
                 Text(title)
                     .font(.system(size: 14, weight: .semibold))
 
@@ -338,6 +361,14 @@ private struct QuickStepItem: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .lineSpacing(1.5)
+
+                if let label = primaryButtonTitle, let action = primaryAction {
+                    Button(label) { action() }
+                        .buttonStyle(.borderedProminent)
+                        .buttonBorderShape(.capsule)
+                        .controlSize(.small)
+                        .padding(.top, 2)
+                }
             }
         }
         .padding(.horizontal, 14)
@@ -350,6 +381,8 @@ private struct QuickStepItem: View {
             RoundedRectangle(cornerRadius: 18, style: .continuous)
                 .stroke(accent.opacity(colorScheme == .dark ? 0.18 : 0.12), lineWidth: 0.8)
         )
+        .opacity(disabled ? 0.5 : 1.0)
+        .allowsHitTesting(!disabled || primaryAction != nil)
     }
 
     private var stepGradient: LinearGradient {

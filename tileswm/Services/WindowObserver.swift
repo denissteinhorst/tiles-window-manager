@@ -136,8 +136,10 @@ final class WindowObserver {
     }
 
     private func setupAccessibilityPermissions() {
-        let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true]
-        let accessibilityEnabled = AXIsProcessTrustedWithOptions(options as CFDictionary)
+        // Check accessibility permission state without triggering a system prompt.
+        // The prompt should only appear when the user explicitly requests it
+        // via the Onboarding "Grant Access" action.
+        let accessibilityEnabled = AXIsProcessTrusted()
 
         if !accessibilityEnabled {
             debugStore.addMessage(

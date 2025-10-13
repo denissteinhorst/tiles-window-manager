@@ -50,30 +50,12 @@ final class OnboardingWindowController: BaseWindowController {
     private func buildCardContent() -> [OnboardingCardContent] {
         return [
             OnboardingCardContent(
-                title: "Create Your First Layout",
-                imageName: "OnboardingProfiles",
-                description: "Profiles define how TilesWM arranges windows on each monitor. Start by creating a profile and assigning tiles to build your ideal workspace.",
-                buttonTitle: "Open Profiles",
-                action: { [weak self] in
-                    self?.openSettings(tab: .profiles)
-                }
-            ),
-            OnboardingCardContent(
-                title: "Configure Shortcuts",
-                imageName: "OnboardingShortcuts",
-                description: "Assign keyboard or mouse activation shortcuts to toggle TilesWM quickly. Customize the utility key and profile manager shortcuts for fast access.",
-                buttonTitle: "Open General Settings",
-                action: { [weak self] in
-                    self?.openSettings(tab: .general)
-                }
-            ),
-            OnboardingCardContent(
-                title: "Explore Documentation",
-                imageName: "OnboardingDocs",
-                description: "Learn more about advanced layouts, automation, and backup options inside the TilesWM documentation portal.",
-                buttonTitle: "Open Docs",
-                action: { [weak self] in
-                    self?.openDocumentation()
+                title: "Grant Accessibility Access",
+                imageName: "OnboardingAccess",
+                description: "TilesWM needs Accessibility permission to move and arrange windows.",
+                buttonTitle: "Grant Access",
+                action: {
+                    AccessibilityHelper.shared.requestAccessibilityPermissionAndOpenSettings()
                 }
             )
         ]

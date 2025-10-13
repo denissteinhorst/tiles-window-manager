@@ -21,7 +21,7 @@ struct tileswmApp: App {
     private let windowManager = AppWindowManager()
 
     init() {
-        // Initialize on main to avoid delaying permission prompt
+        // Initialize helper to keep permission state in sync (no auto-prompt)
         _ = AccessibilityHelper.shared
         DispatchQueue.global(qos: .userInitiated).async {
             _ = WindowObserver.shared // Initialize window observer

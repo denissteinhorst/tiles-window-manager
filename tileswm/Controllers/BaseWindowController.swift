@@ -166,7 +166,7 @@ class BaseWindowController: NSObject, NSWindowDelegate {
             window.styleMask.remove(.miniaturizable)
             window.standardWindowButton(.miniaturizeButton)?.isHidden = true
             window.standardWindowButton(.zoomButton)?.isHidden = true
-            window.level = .modalPanel
+            // Keep default window level so the macOS Accessibility prompt can surface above onboarding
             // Enforce fixed size 920x540 for the onboarding modal
             let w = Theme.Window.onboarding.width
             let h = Theme.Window.onboarding.height
