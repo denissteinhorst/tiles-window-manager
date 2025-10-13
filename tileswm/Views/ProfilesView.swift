@@ -327,6 +327,7 @@ private struct ProfileManagerRow: View {
                 if isEditing {
                     EditableProfileNameView(text: $editingName) { submitProfileName() }
                         .frame(height: 22)
+                        .frame(width: 180)
                         .onAppear { focusSoon() }
                 } else {
                     Text(profile.name)

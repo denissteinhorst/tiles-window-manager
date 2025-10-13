@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 
 // Reusable inline editable text field used across profile lists
 struct EditableProfileNameView: View {
@@ -6,9 +7,30 @@ struct EditableProfileNameView: View {
     @Environment(\.colorScheme) private var colorScheme
     let onSubmit: () -> Void
 
+    private func measuredTextWidth(_ value: String) -> CGFloat {
+        // Match the editor font used in CustomTextField
+        let font = NSFont.systemFont(ofSize: 13, weight: .medium)
+        let size = (value as NSString).size(withAttributes: [.font: font])
+        return ceil(size.width)
+    }
+
     var body: some View {
-        CustomTextField(text: $text, onSubmit: onSubmit)
-            .frame(height: 24)
+        ZStack(alignment: .leading) {
+            CustomTextField(text: $text, onSubmit: onSubmit)
+                .frame(height: 24)
+
+            // Inline hint that starts right after the typed text and moves as you type
+            Text("- press Enter to confirm.")
+                .font(.system(size: 11))
+                .foregroundColor(.secondary)
+                .offset(x: measuredTextWidth(text) + 8)
+                .contentShape(Rectangle())
+                .onTapGesture { onSubmit() }
+                .help("Click to confirm name")
+                .pointerOnHover()
+                .allowsHitTesting(true)
+        }
+        .frame(height: 24)
     }
 }
 
@@ -69,7 +91,15 @@ struct CustomTextField: NSViewRepresentable {
         }
 
         func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
+            // Enter key -> confirm/submit
             if commandSelector == #selector(NSResponder.insertNewline(_:)) {
+                DispatchQueue.main.async { [weak self] in
+                    self?.onSubmit()
+                }
+                return true
+            }
+            // ESC key -> confirm/submit (and consume so the window doesn't close)
+            if commandSelector == #selector(NSResponder.cancelOperation(_:)) {
                 DispatchQueue.main.async { [weak self] in
                     self?.onSubmit()
                 }
