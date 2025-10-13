@@ -23,7 +23,7 @@ enum DatabaseServiceError: Error {
 final class DatabaseService {
     static let shared = DatabaseService()
 
-    private enum SchemaVersion: Int64 { case v1 = 1, v2 = 2, v3 = 3, v4 = 4, v5 = 5, v6 = 6, v7 = 7, v8 = 8 }
+    private enum SchemaVersion: Int64 { case v1 = 1, v2 = 2, v3 = 3, v4 = 4, v5 = 5, v6 = 6, v7 = 7, v8 = 8, v9 = 9 }
 
     private let fileManager = FileManager.default
     private let writerQueue = DispatchQueue(label: "dev.steinhorst.tileswm.db.writer", qos: .userInitiated)
@@ -58,6 +58,7 @@ final class DatabaseService {
     private let settingsViewHeight = Expression<Double?>("settings_view_height")
     private let settingsViewPosition = Expression<String?>("settings_view_position")
     private let settingsSuppressOnboarding = Expression<Bool>("suppress_onboarding")
+    private let settingsAnimationsDisabled = Expression<Bool>("animations_disabled")
     private let settingsUpdatedAt = Expression<Date>("updated_at")
 
     // Profiles columns
@@ -191,6 +192,7 @@ final class DatabaseService {
                         settingsViewHeight <- settings.settingsViewHeight,
                         settingsViewPosition <- encodeSettingsWindowPosition(settings.settingsViewPosition),
                         settingsSuppressOnboarding <- settings.suppressOnboarding,
+                        settingsAnimationsDisabled <- settings.animationsDisabled,
                         settingsUpdatedAt <- Date()
                     )) == 0 {
                         try insertSettings(settings, using: db)
@@ -582,6 +584,11 @@ final class DatabaseService {
                     currentVersion = SchemaVersion.v8.rawValue
                     try db.run("PRAGMA user_version = \(SchemaVersion.v8.rawValue)")
                 }
+                if currentVersion < SchemaVersion.v9.rawValue {
+                    try migrateSchemaToV9_AddAnimationsDisabled(using: db)
+                    currentVersion = SchemaVersion.v9.rawValue
+                    try db.run("PRAGMA user_version = \(SchemaVersion.v9.rawValue)")
+                }
             }
         }
     }
@@ -605,6 +612,7 @@ final class DatabaseService {
             table.column(settingsViewHeight)
             table.column(settingsViewPosition)
             table.column(settingsSuppressOnboarding, defaultValue: DefaultConfiguration.suppressOnboarding)
+            table.column(settingsAnimationsDisabled, defaultValue: DefaultConfiguration.animationsDisabled)
             table.column(settingsUpdatedAt)
         })
 
@@ -827,6 +835,20 @@ final class DatabaseService {
         }
     }
 
+    private func migrateSchemaToV9_AddAnimationsDisabled(using db: Connection) throws {
+        var existingColumns: Set<String> = []
+        for row in try db.prepare("PRAGMA table_info(settings)") {
+            if let name = row[1] as? String {
+                existingColumns.insert(name)
+            }
+        }
+        if !existingColumns.contains("animations_disabled") {
+            try db.run("ALTER TABLE settings ADD COLUMN animations_disabled INTEGER NOT NULL DEFAULT 0")
+            let defaultValue = DefaultConfiguration.animationsDisabled ? 1 : 0
+            try db.run(settingsTable.update(settingsAnimationsDisabled <- (defaultValue != 0)))
+        }
+    }
+
     /// Remove all existing profiles as they may contain global coordinates. This is a one-time cleanup.
     private func invalidateLegacyProfiles(using db: Connection) throws {
         try db.transaction {
@@ -855,6 +877,7 @@ final class DatabaseService {
                                         settingsViewHeight <- settings.settingsViewHeight,
                                         settingsViewPosition <- encodeSettingsWindowPosition(settings.settingsViewPosition),
                                         settingsSuppressOnboarding <- settings.suppressOnboarding,
+                                        settingsAnimationsDisabled <- settings.animationsDisabled,
                                         settingsUpdatedAt <- Date()))
     }
 
@@ -913,6 +936,7 @@ final class DatabaseService {
         settings.settingsViewHeight = row[settingsViewHeight]
         settings.settingsViewPosition = try decodeSettingsWindowPosition(row[settingsViewPosition])
         settings.suppressOnboarding = row[settingsSuppressOnboarding]
+        settings.animationsDisabled = (try? row.get(settingsAnimationsDisabled)) ?? DefaultConfiguration.animationsDisabled
         return settings
     }
 

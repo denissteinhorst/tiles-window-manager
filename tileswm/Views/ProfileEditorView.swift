@@ -5,6 +5,7 @@ struct ProfileEditorView: View {
     @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var profileController: ProfileListViewController
     @ObservedObject private var windowController: ProfileEditorViewController
+    @ObservedObject private var globalStore = GlobalStore.shared
 
     // Add this property to control view mode
     private let isOverlayMode: Bool
@@ -163,6 +164,11 @@ struct ProfileEditorView: View {
                     closeButton
                         .zIndex(999) // Ensure it's always on top
                 }
+            }
+        }
+        .transaction { tx in
+            if globalStore.animationsDisabled {
+                tx.disablesAnimations = true
             }
         }
         .onAppear {

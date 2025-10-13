@@ -7,6 +7,8 @@ final class GlobalStore: ObservableObject {
 	@Published private(set) var settings: AppSettings
 	@Published var showError = false
 	@Published var suppressOnboarding: Bool
+    // Global UI preference to disable custom animations
+    @Published var animationsDisabled: Bool
 
 	static let shared = GlobalStore()
 
@@ -30,6 +32,7 @@ final class GlobalStore: ObservableObject {
 			}
 			self.settings = sanitizedSettings
 			self.suppressOnboarding = sanitizedSettings.suppressOnboarding
+			self.animationsDisabled = sanitizedSettings.animationsDisabled
 			self.global = Global(
 				isAdvancedDebugEnabled: sanitizedSettings.isAdvancedDebugEnabled,
 				isBasicDebugEnabled: sanitizedSettings.isBasicDebugEnabled,
@@ -44,6 +47,7 @@ final class GlobalStore: ObservableObject {
 			let defaults = AppSettings.defaults()
 			self.settings = defaults
 			self.suppressOnboarding = defaults.suppressOnboarding
+			self.animationsDisabled = defaults.animationsDisabled
 			self.global = Global(
 				isAdvancedDebugEnabled: defaults.isAdvancedDebugEnabled,
 				isBasicDebugEnabled: defaults.isBasicDebugEnabled,
@@ -413,6 +417,7 @@ final class GlobalStore: ObservableObject {
 		DispatchQueue.main.async {
 			self.settings = sanitized
 			self.suppressOnboarding = sanitized.suppressOnboarding
+			self.animationsDisabled = sanitized.animationsDisabled
 			self.applySettingsToGlobal(sanitized)
 			self.debugStore.isDebugEnabled = sanitized.isAdvancedDebugEnabled
 			if advancedDisabled {
@@ -421,4 +426,11 @@ final class GlobalStore: ObservableObject {
 			self.colorStore.updateAccentColor(for: sanitized.accentColorPreference)
 		}
 	}
+
+    // MARK: - UI Preferences
+    func updateAnimationsDisabled(_ disabled: Bool) {
+        guard settings.animationsDisabled != disabled else { return }
+        updateSettings { $0.animationsDisabled = disabled }
+        animationsDisabled = disabled
+    }
 }

@@ -27,6 +27,9 @@ struct ProfilesView: View {
                 .padding(.top, 4)
         }
         .padding(16)
+        .transaction { tx in
+            if globalStore.animationsDisabled { tx.disablesAnimations = true }
+        }
         .onAppear { installKeyMonitor() }
         .onDisappear { removeKeyMonitor() }
     }
@@ -69,12 +72,19 @@ struct ProfilesView: View {
                 Group {
                     if profileStore.profiles.isEmpty && !globalStore.suppressOnboarding {
                         ZStack {
-                            MagicGlow(cornerRadius: 8, color: ColorStore.shared.accentColor)
-                            RunningBorderGlow(cornerRadius: 8, color: ColorStore.shared.accentColor)
+                            if globalStore.animationsDisabled {
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .stroke(ColorStore.shared.accentColor.opacity(0.7), lineWidth: 2)
+                                    .shadow(color: ColorStore.shared.accentColor.opacity(0.55), radius: 16)
+                                    .shadow(color: ColorStore.shared.accentColor.opacity(0.30), radius: 28)
+                            } else {
+                                MagicGlow(cornerRadius: 8, color: ColorStore.shared.accentColor)
+                                RunningBorderGlow(cornerRadius: 8, color: ColorStore.shared.accentColor)
+                            }
                         }
                         .padding(-4)
                         .allowsHitTesting(false)
-                        .transition(.opacity)
+                        .transition(globalStore.animationsDisabled ? .identity : .opacity)
                     }
                 }
             )
@@ -339,12 +349,19 @@ private struct ProfileManagerRow: View {
                         // Suppress this glow only for the onboarding "first profile" case when onboarding is suppressed.
                         if !(globalStore.suppressOnboarding && isFirstProfileContext) {
                             ZStack {
-                                MagicGlow(cornerRadius: 6, color: ColorStore.shared.accentColor)
-                                RunningBorderGlow(cornerRadius: 6, color: ColorStore.shared.accentColor)
+                                if GlobalStore.shared.animationsDisabled {
+                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                        .stroke(ColorStore.shared.accentColor.opacity(0.7), lineWidth: 2)
+                                        .shadow(color: ColorStore.shared.accentColor.opacity(0.55), radius: 12)
+                                        .shadow(color: ColorStore.shared.accentColor.opacity(0.30), radius: 20)
+                                } else {
+                                    MagicGlow(cornerRadius: 6, color: ColorStore.shared.accentColor)
+                                    RunningBorderGlow(cornerRadius: 6, color: ColorStore.shared.accentColor)
+                                }
                             }
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
-                            .transition(.opacity)
+                            .transition(GlobalStore.shared.animationsDisabled ? .identity : .opacity)
                         }
                     }
                     .frame(height: 22, alignment: .leading)
@@ -430,12 +447,19 @@ private struct ProfileManagerRow: View {
                             if controller.highlightEditorIconProfileId == profile.id {
                                 if !globalStore.suppressOnboarding {
                                     ZStack {
-                                        MagicGlow(cornerRadius: 6, color: ColorStore.shared.accentColor)
-                                        RunningBorderGlow(cornerRadius: 6, color: ColorStore.shared.accentColor)
+                                        if GlobalStore.shared.animationsDisabled {
+                                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                                .stroke(ColorStore.shared.accentColor.opacity(0.7), lineWidth: 2)
+                                                .shadow(color: ColorStore.shared.accentColor.opacity(0.55), radius: 10)
+                                                .shadow(color: ColorStore.shared.accentColor.opacity(0.30), radius: 18)
+                                        } else {
+                                            MagicGlow(cornerRadius: 6, color: ColorStore.shared.accentColor)
+                                            RunningBorderGlow(cornerRadius: 6, color: ColorStore.shared.accentColor)
+                                        }
                                     }
                                     .frame(width: 24, height: 24)
                                     .padding(-6)
-                                    .transition(.opacity)
+                                    .transition(GlobalStore.shared.animationsDisabled ? .identity : .opacity)
                                     .accessibilityHidden(true)
                                 }
                             }

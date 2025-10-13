@@ -16,6 +16,8 @@ struct AppSettings: Equatable {
     var settingsViewHeight: Double?
     var settingsViewPosition: SettingsWindowPosition?
     var suppressOnboarding: Bool
+    // Global UI preference to disable animations across the app's custom effects
+    var animationsDisabled: Bool
 
     init(
         accentColorPreference: AccentColorPreference = DefaultConfiguration.accentColorPreference,
@@ -31,7 +33,8 @@ struct AppSettings: Equatable {
         utilityKey: UtilityKey = DefaultConfiguration.utilityKey,
         settingsViewHeight: Double? = nil,
         settingsViewPosition: SettingsWindowPosition? = nil,
-        suppressOnboarding: Bool = DefaultConfiguration.suppressOnboarding
+        suppressOnboarding: Bool = DefaultConfiguration.suppressOnboarding,
+        animationsDisabled: Bool = DefaultConfiguration.animationsDisabled
     ) {
         self.accentColorPreference = accentColorPreference
         self.debounceDelay = debounceDelay
@@ -47,6 +50,7 @@ struct AppSettings: Equatable {
         self.settingsViewHeight = settingsViewHeight
         self.settingsViewPosition = settingsViewPosition
         self.suppressOnboarding = suppressOnboarding
+        self.animationsDisabled = animationsDisabled
     }
 
     static func defaults() -> AppSettings { AppSettings() }

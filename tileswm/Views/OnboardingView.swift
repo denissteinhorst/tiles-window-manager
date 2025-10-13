@@ -11,7 +11,7 @@ struct OnboardingView: View {
 
     @State private var doNotShowAgain: Bool
     @State private var step3Completed: Bool = false
-    @State private var disableAnimations: Bool = false
+    @State private var disableAnimations: Bool = GlobalStore.shared.animationsDisabled
     @State private var showCompletionScreen: Bool = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -52,6 +52,9 @@ struct OnboardingView: View {
         .animation(isFocused ? .default : nil, value: isFocused)
         .transaction { tx in
             if !isFocused { tx.disablesAnimations = true }
+        }
+        .onReceive(globalStore.$animationsDisabled) { newValue in
+            if newValue != disableAnimations { disableAnimations = newValue }
         }
     }
 
@@ -158,6 +161,9 @@ struct OnboardingView: View {
                     }
                     .toggleStyle(.checkbox)
                     .font(.system(size: 13))
+                    .onChange(of: disableAnimations) { _, newValue in
+                        GlobalStore.shared.updateAnimationsDisabled(newValue)
+                    }
                 }
 
                 Text("🟢You can reopen the onboarding from Settings ▸ General at any time.")
@@ -406,7 +412,7 @@ struct OnboardingView: View {
 
         guard !showCompletionScreen else { return }
 
-        let effectiveDisable = disableAnimations || !focusModel.isFocused
+    let effectiveDisable = disableAnimations || !focusModel.isFocused
         if effectiveDisable {
             showCompletionScreen = true
         } else {

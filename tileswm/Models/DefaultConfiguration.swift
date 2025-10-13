@@ -33,4 +33,7 @@ struct DefaultConfiguration {
 
     // Onboarding
     static let suppressOnboarding: Bool = false
+
+    // UI / Animations
+    static let animationsDisabled: Bool = false
 }
