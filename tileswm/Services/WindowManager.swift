@@ -533,6 +533,123 @@ class WindowManager {
         }
     }
 
+    private func windowElementSupportsGeometry(_ element: AXUIElement) -> Bool {
+        var positionRef: CFTypeRef?
+        var sizeRef: CFTypeRef?
+        let positionResult = AXUIElementCopyAttributeValue(element, kAXPositionAttribute as CFString, &positionRef)
+        let sizeResult = AXUIElementCopyAttributeValue(element, kAXSizeAttribute as CFString, &sizeRef)
+
+        var isSettable = DarwinBoolean(false)
+        let positionSettable = AXUIElementIsAttributeSettable(element, kAXPositionAttribute as CFString, &isSettable) == .success && isSettable.boolValue
+        isSettable = false
+        let sizeSettable = AXUIElementIsAttributeSettable(element, kAXSizeAttribute as CFString, &isSettable) == .success && isSettable.boolValue
+
+        let positionSupported = positionResult == .success || positionSettable
+        let sizeSupported = sizeResult == .success || sizeSettable
+
+        return positionSupported && sizeSupported
+    }
+
+    private func canonicalWindowElement(_ candidate: AXUIElement,
+                                        for app: NSRunningApplication,
+                                        depth: Int = 0) -> AXUIElement? {
+        if depth > 8 { return nil }
+
+        var pid: pid_t = 0
+        AXUIElementGetPid(candidate, &pid)
+        if pid != 0 && pid != app.processIdentifier {
+            return nil
+        }
+
+        if windowElementSupportsGeometry(candidate) {
+            return candidate
+        }
+
+        var roleRef: CFTypeRef?
+        if AXUIElementCopyAttributeValue(candidate, kAXRoleAttribute as CFString, &roleRef) == .success,
+           let role = roleRef as? String,
+           role == (kAXWindowRole as String) {
+            return candidate
+        }
+
+        var childrenRef: CFTypeRef?
+        if AXUIElementCopyAttributeValue(candidate, kAXChildrenAttribute as CFString, &childrenRef) == .success,
+           let children = childrenRef as? [AXUIElement] {
+            for child in children {
+                if let window = canonicalWindowElement(child, for: app, depth: depth + 1) {
+                    return window
+                }
+            }
+        }
+
+        return nil
+    }
+
+    private func resolveWindowElement(for app: NSRunningApplication,
+                                      hintedElement: AXUIElement? = nil) -> AXUIElement? {
+        let axApp = AXUIElementCreateApplication(app.processIdentifier)
+
+        func sanitize(_ element: AXUIElement?) -> AXUIElement? {
+            guard let element else { return nil }
+            return canonicalWindowElement(element, for: app)
+        }
+
+        func attributeValue(_ attribute: CFString) -> AXUIElement? {
+            var lastError: AXError = .success
+            for attempt in 0..<5 {
+                var value: CFTypeRef?
+                let result = AXUIElementCopyAttributeValue(axApp, attribute, &value)
+                lastError = result
+                if result == .success, let value,
+                   CFGetTypeID(value) == AXUIElementGetTypeID() {
+                    let element = value as! AXUIElement
+                    return element
+                }
+                if result == .cannotComplete {
+                    usleep(40_000)
+                } else if attempt < 4 {
+                    usleep(20_000)
+                }
+            }
+            if lastError != .success && lastError != .cannotComplete && globalStore.global.isAdvancedDebugEnabled {
+                debugStore.addMessage(
+                    source: "WindowManager",
+                    message: "resolveWindowElement attribute \(attribute) failed with error \(lastError.rawValue)",
+                    group: "Debug"
+                )
+            }
+            return nil
+        }
+
+        if let hinted = sanitize(hintedElement) {
+            return hinted
+        }
+
+        let priorityAttributes: [CFString] = [
+            kAXFocusedWindowAttribute as CFString,
+            kAXMainWindowAttribute as CFString
+        ]
+
+        for attribute in priorityAttributes {
+            if let candidate = attributeValue(attribute),
+               let sanitized = sanitize(candidate) {
+                return sanitized
+            }
+        }
+
+        var windowsRef: CFTypeRef?
+        if AXUIElementCopyAttributeValue(axApp, kAXWindowsAttribute as CFString, &windowsRef) == .success,
+           let windows = windowsRef as? [AXUIElement] {
+            for candidate in windows {
+                if let sanitized = sanitize(candidate) {
+                    return sanitized
+                }
+            }
+        }
+
+        return nil
+    }
+
     // Resizes the focused window using the Accessibility API
     private func resizeWindowUsingAxApi(applicationPID: String? = nil, windowElement: AXUIElement? = nil, coordinates: (x: Int, y: Int)? = nil, dimensions: (w: Int, h: Int)? = nil) {
         // Guard for accessibility permission (sandbox can transiently claim no permission for a split second after prompt acceptance)
@@ -551,93 +668,71 @@ class WindowManager {
             let window: AXUIElement
         }
 
-        func resolveFocusedWindow(pidOverride: pid_t?) -> AXResolvedWindow? {
-            // Order of attempts:
-            // 1. If PID provided use that app
-            // 2. System-wide kAXFocusedApplicationAttribute (preferred in sandbox)
-            // 3. NSWorkspace.frontmostApplication fallback
+        func resolveFocusedWindow(pidOverride: pid_t?, preferredWindow: AXUIElement?) -> AXResolvedWindow? {
+            var candidates: [NSRunningApplication] = []
+            var seenPids = Set<pid_t>()
 
-            let targetApp: NSRunningApplication? = {
-                if let pid = pidOverride, let explicit = NSRunningApplication(processIdentifier: pid) { return explicit }
-                return nil
-            }()
+            if let pid = pidOverride,
+               let explicit = NSRunningApplication(processIdentifier: pid),
+               seenPids.insert(explicit.processIdentifier).inserted {
+                candidates.append(explicit)
+            }
 
             let systemWide = AXUIElementCreateSystemWide()
             var focusedAppRef: CFTypeRef?
-            let focusedAppResult = AXUIElementCopyAttributeValue(systemWide, kAXFocusedApplicationAttribute as CFString, &focusedAppRef)
+            if AXUIElementCopyAttributeValue(systemWide, kAXFocusedApplicationAttribute as CFString, &focusedAppRef) == .success,
+               let focusedAppRef,
+               CFGetTypeID(focusedAppRef) == AXUIElementGetTypeID() {
+                var focusedPid: pid_t = 0
+                AXUIElementGetPid(focusedAppRef as! AXUIElement, &focusedPid)
+                if let focused = NSRunningApplication(processIdentifier: focusedPid),
+                   seenPids.insert(focusedPid).inserted {
+                    candidates.append(focused)
+                }
+            }
 
-            // Prefer explicit PID, else focused application ref, else workspace frontmost
-            let resolvedApp: NSRunningApplication? = targetApp ?? {
-                if focusedAppResult == .success, let focusedAppRef, CFGetTypeID(focusedAppRef) == AXUIElementGetTypeID() {
-                    // Extract PID from AXUIElement
+            if let frontmost = NSWorkspace.shared.frontmostApplication,
+               seenPids.insert(frontmost.processIdentifier).inserted {
+                candidates.append(frontmost)
+            }
+
+            for app in candidates {
+                let hint: AXUIElement? = {
+                    guard let preferredWindow else { return nil }
                     var pid: pid_t = 0
-                    AXUIElementGetPid(focusedAppRef as! AXUIElement, &pid)
-                    return NSRunningApplication(processIdentifier: pid)
-                }
-                return NSWorkspace.shared.frontmostApplication
-            }()
+                    AXUIElementGetPid(preferredWindow, &pid)
+                    return (pid == 0 || pid == app.processIdentifier) ? preferredWindow : nil
+                }()
 
-            guard let app = resolvedApp else { return nil }
-
-            // Attempt to fetch focused window with small retry loop to mitigate kAXErrorCannotComplete (-25204)
-            let axApp = AXUIElementCreateApplication(app.processIdentifier)
-            var attemptWindow: AXUIElement?
-            var lastErr: AXError = .success
-            for _ in 0..<5 { // ~5 * 40ms = 200ms worst-case
-                var winRef: CFTypeRef?
-                let err = AXUIElementCopyAttributeValue(axApp, kAXFocusedWindowAttribute as CFString, &winRef)
-                lastErr = err
-                if err == .success, let winRef, CFGetTypeID(winRef) == AXUIElementGetTypeID() {
-                    attemptWindow = (winRef as! AXUIElement)
-                    break
-                }
-                if err == .cannotComplete { // transient while window is mid-drag or animating
-                    usleep(40_000) // 40ms
-                    continue
-                } else {
-                    // For other errors, still retry a couple times briefly
-                    usleep(20_000)
+                if let window = resolveWindowElement(for: app, hintedElement: hint) ?? resolveWindowElement(for: app) {
+                    return AXResolvedWindow(app: app, window: window)
                 }
             }
 
-            // Fallback: enumerate windows list if focused failed
-            if attemptWindow == nil {
-                var windowsRef: CFTypeRef?
-                let listErr = AXUIElementCopyAttributeValue(axApp, kAXWindowsAttribute as CFString, &windowsRef)
-                if listErr == .success, let arr = windowsRef as? [AXUIElement], let first = arr.first {
-                    attemptWindow = first
-                    debugStore.addMessage(
-                        source: "WindowManager",
-                        message: "Focused window fallback used (kAXWindowsAttribute) after error \(lastErr.rawValue)",
-                        group: "Debug"
-                    )
-                }
-            }
-
-            guard let windowEl = attemptWindow else {
+            if globalStore.global.isAdvancedDebugEnabled {
                 debugStore.addMessage(
                     source: "WindowManager",
-                    message: "Error: Could not resolve focused window (last AX error: \(lastErr.rawValue))",
-                    group: lastErr == .cannotComplete ? "Informal" : "Error"
+                    message: "resolveFocusedWindow failed for provided candidates",
+                    group: "Informal"
                 )
-                return nil
             }
-
-            return AXResolvedWindow(app: app, window: windowEl)
+            return nil
         }
 
         // Attempt resolution (if we just ended drag the window may still be moving; small delay can help)
         // Introduce a tiny deferred run if mouse just released (<50ms ago) could be implemented later; for now immediate.
         let pidParam: pid_t? = applicationPID.flatMap { pid_t($0) }
         let resolved: (app: NSRunningApplication, window: AXUIElement)? = {
-            if let w = windowElement { // If caller supplied window, derive its app PID
+            if let w = windowElement {
                 var pid: pid_t = 0
                 AXUIElementGetPid(w, &pid)
                 if let app = NSRunningApplication(processIdentifier: pid) {
-                    return (app, w)
+                    if let target = resolveWindowElement(for: app, hintedElement: w) ?? resolveWindowElement(for: app) {
+                        return (app, target)
+                    }
                 }
             }
-            if let r = resolveFocusedWindow(pidOverride: pidParam) { return (r.app, r.window) }
+            if let r = resolveFocusedWindow(pidOverride: pidParam, preferredWindow: windowElement) { return (r.app, r.window) }
             return nil
         }()
 
@@ -670,18 +765,7 @@ class WindowManager {
             }
 
             func windowForApp(_ candidate: NSRunningApplication) -> AXUIElement? {
-                let axApp = AXUIElementCreateApplication(candidate.processIdentifier)
-                var winRef: CFTypeRef?
-                if AXUIElementCopyAttributeValue(axApp, kAXFocusedWindowAttribute as CFString, &winRef) == .success,
-                   let winRef, CFGetTypeID(winRef) == AXUIElementGetTypeID() {
-                    return (winRef as! AXUIElement)
-                }
-                var windowsRef: CFTypeRef?
-                if AXUIElementCopyAttributeValue(axApp, kAXWindowsAttribute as CFString, &windowsRef) == .success,
-                   let arr = windowsRef as? [AXUIElement], let first = arr.first {
-                    return first
-                }
-                return nil
+                resolveWindowElement(for: candidate)
             }
 
             // Priority 0: GlobalStore activeWindowPid (if present, external, and different from self)
@@ -752,6 +836,20 @@ class WindowManager {
         // Update last external PID when we are resizing a non-self app window
         if let bundleID = Bundle.main.bundleIdentifier, app.bundleIdentifier != bundleID {
             lastExternalWindowPID = app.processIdentifier
+        }
+
+        // Ensure the application is active so accessibility writes target the intended window.
+        if !app.isActive {
+            let activateApp = {
+                _ = app.activate(options: [])
+            }
+            if Thread.isMainThread {
+                activateApp()
+            } else {
+                DispatchQueue.main.sync(execute: activateApp)
+            }
+            // Give macOS a short moment to bring the app forward before issuing geometry commands.
+            usleep(40_000)
         }
 
         // Retrieve window title for debug clarity
@@ -857,6 +955,7 @@ class WindowManager {
             on: window,
             targetPosition: targetPosition,
             targetSize: targetSize,
+            app: app,
             appDisplayName: appDisplayName
         )
 
@@ -942,19 +1041,64 @@ class WindowManager {
         }
     }
 
+    // Detects if an app is Electron-based by checking bundle identifier patterns and executable name
+    private func isElectronApp(_ app: NSRunningApplication) -> Bool {
+        // Check bundle identifier patterns common to Electron apps
+        if let bundleID = app.bundleIdentifier {
+            let electronPatterns = [
+                "com.microsoft.VSCode",
+                "com.tinyspeck.slackmacgap",
+                "com.hnc.Discord",
+                "com.electron.",
+                ".electron.",
+                "com.github.",
+                "com.spotify.client"
+            ]
+            for pattern in electronPatterns {
+                if bundleID.contains(pattern) {
+                    return true
+                }
+            }
+        }
+
+        // Check if the executable path contains "Electron" or "Frameworks/Electron Framework"
+        if let executableURL = app.executableURL {
+            let path = executableURL.path
+            if path.contains("Electron") || path.contains("Frameworks/Electron Framework") {
+                return true
+            }
+        }
+
+        return false
+    }
+
     private func enforceWindowGeometry(on window: AXUIElement,
                                        targetPosition: CGPoint,
                                        targetSize: CGSize,
+                                       app: NSRunningApplication,
                                        appDisplayName: String) -> WindowGeometryOutcome {
-        let maxAttempts = 6
-        let epsilon: CGFloat = 1.0
+        let isElectron = isElectronApp(app)
+        var workingWindow = resolveWindowElement(for: app, hintedElement: window) ?? window
+
+        // Electron apps need more attempts but NO initial delay (apply immediately!)
+        let maxAttempts = isElectron ? 12 : 6
+        let epsilon: CGFloat = isElectron ? 0.75 : 1.0
         var attemptsUsed = 0
         var finalPosition: CGPoint?
         var finalSize: CGSize?
         var sizeMatches = false
         var positionMatches = false
 
-        let raiseError = AXUIElementPerformAction(window, kAXRaiseAction as CFString)
+        if isElectron {
+            debugStore.addMessage(
+                source: "WindowManager",
+                message: "Detected Electron app: \(appDisplayName) - using enhanced retry logic",
+                group: "Debug"
+            )
+        }
+
+        // Raise window immediately (no delays)
+        let raiseError = AXUIElementPerformAction(workingWindow, kAXRaiseAction as CFString)
         if raiseError == .success {
             debugStore.addMessage(
                 source: "WindowManager",
@@ -972,52 +1116,93 @@ class WindowManager {
         for attempt in 1...maxAttempts {
             attemptsUsed = attempt
 
+            // Re-raise on retries only (not first attempt - that would delay initial resize)
+            if isElectron && attempt > 1 {
+                if let refreshed = resolveWindowElement(for: app, hintedElement: workingWindow) {
+                    workingWindow = refreshed
+                }
+                _ = AXUIElementPerformAction(workingWindow, kAXRaiseAction as CFString)
+            }
+
+            if let refreshed = resolveWindowElement(for: app, hintedElement: workingWindow) {
+                workingWindow = refreshed
+            }
+
             var posValue = targetPosition
             var sizeValue = targetSize
-            let setSizeFirst = attempt % 2 == 1
+            var writeFailed = false
 
+            // For Electron: size-first is more reliable
+            // For native: alternate approach
+            let setSizeFirst = isElectron ? true : (attempt % 2 == 1)
+
+            // IMMEDIATE application - no pre-delays
             if setSizeFirst {
                 if let axSize = AXValueCreate(.cgSize, &sizeValue) {
-                    _ = AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, axSize)
+                    let result = AXUIElementSetAttributeValue(workingWindow, kAXSizeAttribute as CFString, axSize)
+                    writeFailed = writeFailed || (result != .success && result != .noValue)
                 }
                 if let axPosition = AXValueCreate(.cgPoint, &posValue) {
-                    _ = AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, axPosition)
+                    let result = AXUIElementSetAttributeValue(workingWindow, kAXPositionAttribute as CFString, axPosition)
+                    writeFailed = writeFailed || (result != .success && result != .noValue)
                 }
             } else {
                 if let axPosition = AXValueCreate(.cgPoint, &posValue) {
-                    _ = AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, axPosition)
+                    let result = AXUIElementSetAttributeValue(workingWindow, kAXPositionAttribute as CFString, axPosition)
+                    writeFailed = writeFailed || (result != .success && result != .noValue)
                 }
                 if let axSize = AXValueCreate(.cgSize, &sizeValue) {
-                    _ = AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, axSize)
+                    let result = AXUIElementSetAttributeValue(workingWindow, kAXSizeAttribute as CFString, axSize)
+                    writeFailed = writeFailed || (result != .success && result != .noValue)
                 }
             }
 
-            if attempt >= 2 {
-                var reaffirmPos = targetPosition
+            // For Electron: immediate reaffirmation (no delay before)
+            // This fights compositor without waiting
+            if isElectron || attempt >= 2 {
                 var reaffirmSize = targetSize
-                if setSizeFirst {
-                    if let axSize = AXValueCreate(.cgSize, &reaffirmSize) {
-                        _ = AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, axSize)
-                    }
-                    if let axPosition = AXValueCreate(.cgPoint, &reaffirmPos) {
-                        _ = AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, axPosition)
-                    }
-                } else {
-                    if let axPosition = AXValueCreate(.cgPoint, &reaffirmPos) {
-                        _ = AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, axPosition)
-                    }
-                    if let axSize = AXValueCreate(.cgSize, &reaffirmSize) {
-                        _ = AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, axSize)
-                    }
+                var reaffirmPos = targetPosition
+
+                if let axSize = AXValueCreate(.cgSize, &reaffirmSize) {
+                    let result = AXUIElementSetAttributeValue(workingWindow, kAXSizeAttribute as CFString, axSize)
+                    writeFailed = writeFailed || (result != .success && result != .noValue)
+                }
+                if let axPosition = AXValueCreate(.cgPoint, &reaffirmPos) {
+                    let result = AXUIElementSetAttributeValue(workingWindow, kAXPositionAttribute as CFString, axPosition)
+                    writeFailed = writeFailed || (result != .success && result != .noValue)
                 }
             }
 
-            let delay: useconds_t = attempt <= 2 ? 40_000 : 80_000
+            if writeFailed {
+                if globalStore.global.isAdvancedDebugEnabled {
+                    debugStore.addMessage(
+                        source: "WindowManager",
+                        message: "AX write failed for \(appDisplayName) on attempt \(attempt); retrying",
+                        group: "Debug"
+                    )
+                }
+                if let refreshed = resolveWindowElement(for: app, hintedElement: workingWindow) {
+                    workingWindow = refreshed
+                }
+                usleep(isElectron ? 60_000 : 30_000)
+                continue
+            }
+
+            // Minimal verification delays - just enough to read back values
+            let delay: useconds_t = {
+                if isElectron {
+                    // Aggressive timing: 25ms first attempts, 60ms for retries
+                    return attempt <= 3 ? 25_000 : 60_000
+                } else {
+                    // Native apps stay fast
+                    return attempt <= 2 ? 20_000 : 40_000
+                }
+            }()
             usleep(delay)
 
             var posRef: CFTypeRef?
             var sizeRef: CFTypeRef?
-            if AXUIElementCopyAttributeValue(window, kAXPositionAttribute as CFString, &posRef) == .success,
+            if AXUIElementCopyAttributeValue(workingWindow, kAXPositionAttribute as CFString, &posRef) == .success,
                let posRef,
                CFGetTypeID(posRef) == AXValueGetTypeID() {
                 var extracted = CGPoint.zero
@@ -1025,7 +1210,7 @@ class WindowManager {
                 finalPosition = extracted
             }
 
-            if AXUIElementCopyAttributeValue(window, kAXSizeAttribute as CFString, &sizeRef) == .success,
+            if AXUIElementCopyAttributeValue(workingWindow, kAXSizeAttribute as CFString, &sizeRef) == .success,
                let sizeRef,
                CFGetTypeID(sizeRef) == AXValueGetTypeID() {
                 var extracted = CGSize.zero
@@ -1048,14 +1233,81 @@ class WindowManager {
             }
 
             if sizeMatches && positionMatches {
-                if attempt > 1 {
+                // For Electron apps: quick double-check then background stabilization
+                if isElectron {
+                    // Single fast verification (40ms)
+                    usleep(40_000)
+
+                    var verifyPosRef: CFTypeRef?
+                    var verifySizeRef: CFTypeRef?
+                    var verifyPos = CGPoint.zero
+                    var verifySize = CGSize.zero
+
+                    if AXUIElementCopyAttributeValue(workingWindow, kAXPositionAttribute as CFString, &verifyPosRef) == .success,
+                       let verifyPosRef, CFGetTypeID(verifyPosRef) == AXValueGetTypeID() {
+                        AXValueGetValue(verifyPosRef as! AXValue, .cgPoint, &verifyPos)
+                    }
+
+                    if AXUIElementCopyAttributeValue(workingWindow, kAXSizeAttribute as CFString, &verifySizeRef) == .success,
+                       let verifySizeRef, CFGetTypeID(verifySizeRef) == AXValueGetTypeID() {
+                        AXValueGetValue(verifySizeRef as! AXValue, .cgSize, &verifySize)
+                    }
+
+                    let verifyPosMatches = abs(verifyPos.x - targetPosition.x) < epsilon &&
+                                          abs(verifyPos.y - targetPosition.y) < epsilon
+                    let verifySizeMatches = abs(verifySize.width - targetSize.width) < epsilon &&
+                                           abs(verifySize.height - targetSize.height) < epsilon
+
+                    if !verifyPosMatches || !verifySizeMatches {
+                        // Immediate correction without waiting
+                        if !verifySizeMatches {
+                            var correctSize = targetSize
+                            if let axSize = AXValueCreate(.cgSize, &correctSize) {
+                                _ = AXUIElementSetAttributeValue(workingWindow, kAXSizeAttribute as CFString, axSize)
+                            }
+                        }
+                        if !verifyPosMatches {
+                            var correctPos = targetPosition
+                            if let axPosition = AXValueCreate(.cgPoint, &correctPos) {
+                                _ = AXUIElementSetAttributeValue(workingWindow, kAXPositionAttribute as CFString, axPosition)
+                            }
+                        }
+
+                        // Only retry if we haven't exhausted attempts
+                        if attempt < maxAttempts {
+                            debugStore.addMessage(
+                                source: "WindowManager",
+                                message: "Quick verification failed - correcting (attempt \(attempt))",
+                                group: "Informal"
+                            )
+                            continue
+                        }
+                    }
+
+                    // Launch background stabilization (async - doesn't block return)
+                    if attempt <= 3 {
+                        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                            self?.stabilizeElectronWindow(window: workingWindow, targetPosition: targetPosition, targetSize: targetSize, app: app, appName: appDisplayName)
+                        }
+                    }
+
                     debugStore.addMessage(
                         source: "WindowManager",
-                        message: "Resize stabilized after \(attempt) attempts for \(appDisplayName)",
+                        message: "Electron resize applied after \(attempt) attempts (background stabilization active)",
                         group: "Debug"
                     )
+                    break
+                } else {
+                    // Native apps: immediate success
+                    if attempt > 1 {
+                        debugStore.addMessage(
+                            source: "WindowManager",
+                            message: "Resize stabilized after \(attempt) attempts for \(appDisplayName)",
+                            group: "Debug"
+                        )
+                    }
+                    break
                 }
-                break
             }
 
             if attempt < maxAttempts {
@@ -1074,6 +1326,80 @@ class WindowManager {
             positionMatches: positionMatches,
             attempts: attemptsUsed
         )
+    }
+
+    // Background stabilization for Electron apps - continues correcting after initial resize
+    private func stabilizeElectronWindow(window: AXUIElement, targetPosition: CGPoint, targetSize: CGSize, app: NSRunningApplication, appName: String) {
+        let epsilon: CGFloat = 1.0
+        let maxStabilizationChecks = 8
+        var workingWindow = window
+
+        for check in 1...maxStabilizationChecks {
+            // Progressive delays: 60ms, 100ms, 150ms, then 200ms
+            let delay: useconds_t = {
+                switch check {
+                case 1...2: return 60_000
+                case 3...4: return 100_000
+                case 5...6: return 150_000
+                default: return 200_000
+                }
+            }()
+            usleep(delay)
+
+            var posRef: CFTypeRef?
+            var sizeRef: CFTypeRef?
+            var currentPos = CGPoint.zero
+            var currentSize = CGSize.zero
+
+            if check > 1, let refreshed = resolveWindowElement(for: app, hintedElement: workingWindow) {
+                workingWindow = refreshed
+            }
+
+            if AXUIElementCopyAttributeValue(workingWindow, kAXPositionAttribute as CFString, &posRef) == .success,
+               let posRef, CFGetTypeID(posRef) == AXValueGetTypeID() {
+                AXValueGetValue(posRef as! AXValue, .cgPoint, &currentPos)
+            } else {
+                break // Window might have closed or become invalid
+            }
+
+            if AXUIElementCopyAttributeValue(workingWindow, kAXSizeAttribute as CFString, &sizeRef) == .success,
+               let sizeRef, CFGetTypeID(sizeRef) == AXValueGetTypeID() {
+                AXValueGetValue(sizeRef as! AXValue, .cgSize, &currentSize)
+            } else {
+                break
+            }
+
+            let posMatches = abs(currentPos.x - targetPosition.x) < epsilon &&
+                           abs(currentPos.y - targetPosition.y) < epsilon
+            let sizeMatches = abs(currentSize.width - targetSize.width) < epsilon &&
+                            abs(currentSize.height - targetSize.height) < epsilon
+
+            if posMatches && sizeMatches {
+                debugStore.addMessage(
+                    source: "WindowManager",
+                    message: "Background stabilization confirmed stable for \(appName) after check \(check)",
+                    group: "Debug"
+                )
+                break // Geometry is stable
+            } else {
+                // Compositor drifted - correct it
+                debugStore.addMessage(
+                    source: "WindowManager",
+                    message: "Background correction \(check) for \(appName) (posMatch=\(posMatches), sizeMatch=\(sizeMatches))",
+                    group: "Informal"
+                )
+
+                // Re-apply geometry
+                var correctSize = targetSize
+                var correctPos = targetPosition
+                if let axSize = AXValueCreate(.cgSize, &correctSize) {
+                    _ = AXUIElementSetAttributeValue(workingWindow, kAXSizeAttribute as CFString, axSize)
+                }
+                if let axPosition = AXValueCreate(.cgPoint, &correctPos) {
+                    _ = AXUIElementSetAttributeValue(workingWindow, kAXPositionAttribute as CFString, axPosition)
+                }
+            }
+        }
     }
 
     // Convenience method to calculate the window coordinates and dimensions based on a tile's dimensions
@@ -1386,18 +1712,7 @@ class WindowManager {
         let selfBundle = Bundle.main.bundleIdentifier
 
         func attemptWindow(for app: NSRunningApplication) -> AXUIElement? {
-            let axApp = AXUIElementCreateApplication(app.processIdentifier)
-            var winRef: CFTypeRef?
-            if AXUIElementCopyAttributeValue(axApp, kAXFocusedWindowAttribute as CFString, &winRef) == .success,
-               let winRef, CFGetTypeID(winRef) == AXUIElementGetTypeID() {
-                return (winRef as! AXUIElement)
-            }
-            var windowsRef: CFTypeRef?
-            if AXUIElementCopyAttributeValue(axApp, kAXWindowsAttribute as CFString, &windowsRef) == .success,
-               let arr = windowsRef as? [AXUIElement], let first = arr.first {
-                return first
-            }
-            return nil
+            resolveWindowElement(for: app)
         }
 
         var sawSelfFocus = false
