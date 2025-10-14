@@ -230,10 +230,14 @@ struct OnboardingView: View {
 
     private var currentOnboardingStep: Int {
         let hasPerm = globalStore.global.hasAccessibilityPerm
-        let hasProfile = !profileStore.profiles.isEmpty
+        let hasProfileWithTiles = profileStore.profiles.contains { profile in
+            profile.monitors.contains { monitor in
+                !monitor.tiles.isEmpty
+            }
+        }
 
         if !hasPerm { return 1 }
-        if !hasProfile { return 2 }
+        if !hasProfileWithTiles { return 2 }
         if !step3Completed { return 3 }
         return 4 // All done
     }
@@ -345,7 +349,7 @@ struct OnboardingView: View {
         case 1:
             return "🟢Grant Accessibility"
         case 2:
-            return "🟢Create Your First Profile"
+            return "🟢First Profile & Tile"
         case 3:
             return "🟢Try it out"
         default:
@@ -527,8 +531,13 @@ struct OnboardingView: View {
     private func quickStartStrip(accent: Color) -> some View {
         let hasPerm = globalStore.global.hasAccessibilityPerm
         let hasProfile = !profileStore.profiles.isEmpty
+        let hasProfileWithTiles = profileStore.profiles.contains { profile in
+            profile.monitors.contains { monitor in
+                !monitor.tiles.isEmpty
+            }
+        }
         let step1Complete = hasPerm
-        let step2Complete = hasProfile
+        let step2Complete = hasProfileWithTiles
         let step3Complete = step3Completed
         let isFocused = focusModel.isFocused
 
@@ -552,11 +561,11 @@ struct OnboardingView: View {
                 reportsHeight: true
             )
 
-            // Step 2 — Create first profile
+            // Step 2 — First Profile & Tile
             QuickStepItem(
                 index: 2,
-                title: "🟢Create Your First Profile",
-                detail: "🟢Tell TilesWM where windows belong, draw your tiles the way you need them to be.",
+                title: "🟢First Profile & Tile",
+                detail: "🟢Tell TilesWM where windows belong. Proceed and let the on-screen guide show you how.",
                 accent: accent,
                 isActive: isFocused && step1Complete && !step2Complete,
                 isComplete: step2Complete,
