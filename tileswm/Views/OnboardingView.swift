@@ -254,8 +254,8 @@ struct OnboardingView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .lineSpacing(2)
 
-                heroHighlights(accent: accent)
-                    .padding(.top, 10)
+                languageSelector(accent: accent)
+                    .padding(.top, 14)
             }
 
             Spacer(minLength: 0)
@@ -276,15 +276,27 @@ struct OnboardingView: View {
     }
 
     @ViewBuilder
-    private func heroHighlights(accent: Color) -> some View {
-        ViewThatFits(in: .horizontal) {
+    private func languageSelector(accent: Color) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 12) {
-                featureBadges(accent: accent)
+                Text("🟢Pick a language to get started")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.primary)
+
+                Spacer(minLength: 0)
+
+                selectBox(
+                    title: "🟢Language",
+                    items: Language.allCases,
+                    selectedItem: globalStore.global.language ?? .english
+                ) { language in
+                    globalStore.updateLanguage(language)
+                }
             }
 
-            VStack(alignment: .leading, spacing: 10) {
-                featureBadges(accent: accent)
-            }
+            Text("🟢You can change this anytime in Settings")
+                .font(.system(size: 11, weight: .regular))
+                .foregroundStyle(.secondary)
         }
     }
 
@@ -507,32 +519,6 @@ struct OnboardingView: View {
                 }
             }
         }
-    }
-
-    @ViewBuilder
-    private func featureBadges(accent: Color) -> some View {
-        featureBadge(title: "🟢Layouts you can fully personalize", systemImage: "rectangle.split.3x3", accent: accent)
-        featureBadge(title: "🟢As many profiles as you need", systemImage: "square.stack.3d.up", accent: accent)
-        featureBadge(title: "🟢Full support for Multi-monitor rigs", systemImage: "display.2", accent: accent)
-    }
-
-    private func featureBadge(title: String, systemImage: String, accent: Color) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: systemImage)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.primary)
-                .frame(width: 16, alignment: .center)
-
-            Text(title)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.primary)
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
-        .background(
-            Capsule(style: .continuous)
-                .fill(accent.opacity(0.12))
-        )
     }
 
     private func quickStartStrip(accent: Color) -> some View {
