@@ -39,7 +39,7 @@ struct OnboardingView: View {
             minWidth: 920,
             idealWidth: 1024,
             maxWidth: .infinity,
-            minHeight: 575,
+            minHeight: 580,
             idealHeight: 680,
             maxHeight: .infinity,
             alignment: .top
@@ -399,8 +399,8 @@ struct OnboardingView: View {
             // Step 3 — Try a tile via drag + utility key
             QuickStepItem(
                 index: 3,
-                title: "🟢Tile this onboarding window",
-                detail: "🟢Drag this onboarding window, press and hold the key below, then drop it into a highlighted tile.",
+                title: "🟢Use it!",
+                detail: "🟢Drag any window, press and hold the UtilityKey, then drop it into a highlighted tile.",
                 accent: accent,
                 isActive: isFocused && step2Complete && !step3Complete,
                 isComplete: step3Complete,
