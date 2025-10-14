@@ -99,8 +99,8 @@ struct OnboardingView: View {
     }
 
     private func completionView(accent: Color) -> some View {
-        VStack(spacing: 36) {
-            Spacer(minLength: 48)
+        VStack(spacing: 0) {
+            Spacer()
 
             VStack(spacing: 20) {
                 Image(systemName: "sparkles.rectangle.stack")
@@ -108,29 +108,39 @@ struct OnboardingView: View {
                     .foregroundStyle(accent)
                     .shadow(color: accent.opacity(0.35), radius: 16, x: 0, y: 12)
 
-                Text("🟢You're all set.")
+                Text("🟢You're all set. Time to make it yours.")
                     .font(.system(size: 34, weight: .bold, design: .rounded))
+                    .multilineTextAlignment(.center)
 
-                Text("🟢Thank you for purchasing TilesWM. Your workspace is ready to adapt to every flow.")
+                Text("🟢Thanks for adding TilesWM to your toolkit. With onboarding behind you, it's time to craft advanced profiles, tweak every setting, and experience the complete feature set to unlock TilesWM's full potential.")
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .lineSpacing(2)
-                    .padding(.horizontal, 8)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 50)
 
-                Text("🟢For any questions, visit us at:")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.secondary)
+                HStack(spacing: 4) {
+                    Text("🟢Help is just a tap away. Visit")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.secondary)
 
-                if let url = URL(string: "https://www.tileswm.app") {
-                    Link("🟢tileswm.app", destination: url)
-                        .font(.system(size: 13, weight: .semibold))
-                        .tint(accent)
+                    if let url = URL(string: "https://www.tileswm.app") {
+                        Link("🟢www.tileswm.app", destination: url)
+                            .font(.system(size: 13, weight: .semibold))
+                            .tint(accent)
+                    }
+
+                    Text("🟢for tutorials, FAQs, and expert support.")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.secondary)
                 }
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.vertical, 36)
-            .padding(.horizontal, 40)
-            .frame(maxWidth: 520)
+            .padding(.vertical, 48)
+            .padding(.horizontal, 60)
+            .frame(maxWidth: 720)
             .background(
                 RoundedRectangle(cornerRadius: 28, style: .continuous)
                     .fill(.ultraThinMaterial)
@@ -140,28 +150,21 @@ struct OnboardingView: View {
                     .stroke(accent.opacity(0.18), lineWidth: 1)
             )
             .shadow(color: accent.opacity(0.22), radius: 30, x: 0, y: 22)
+            .frame(maxWidth: .infinity)
 
-            VStack(alignment: .leading, spacing: 12) {
-                suppressOnboardingToggle
+            Spacer()
 
-                Text("🟢You can revisit onboarding from Settings ▸ General whenever you’d like.")
-                    .font(.system(size: 11))
-                    .foregroundColor(.secondary)
-            }
-            .frame(maxWidth: 520, alignment: .leading)
-
-            Button("🟢Close Window") {
+            Button("🟢Finish Onboarding") {
+                globalStore.updateSuppressOnboarding(true)
                 onCloseRequested()
             }
             .buttonStyle(.borderedProminent)
             .buttonBorderShape(.capsule)
             .controlSize(.large)
             .keyboardShortcut(.defaultAction)
-
-            Spacer(minLength: 40)
+            .padding(.bottom, 48)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(.horizontal, 36)
         .padding(.vertical, 48)
         .transition(.opacity.combined(with: .scale))
     }
@@ -538,6 +541,7 @@ struct OnboardingView: View {
                 accent: accent,
                 isActive: isFocused && !step1Complete,
                 isComplete: step1Complete,
+                isInactive: step1Complete,
                 animationsDisabled: disableAnimations || !isFocused,
                 disabled: step1Complete,
                 primaryButtonTitle: "🟢Open Settings",
@@ -556,6 +560,7 @@ struct OnboardingView: View {
                 accent: accent,
                 isActive: isFocused && step1Complete && !step2Complete,
                 isComplete: step2Complete,
+                isInactive: step2Complete,
                 animationsDisabled: disableAnimations || !isFocused,
                 disabled: step2Complete,
                 primaryButtonTitle: "🟢Open Profiles",
@@ -579,6 +584,7 @@ struct OnboardingView: View {
                 accent: accent,
                 isActive: isFocused && step2Complete && !step3Complete,
                 isComplete: step3Complete,
+                isInactive: !hasProfile,
                 animationsDisabled: disableAnimations || !isFocused,
                 disabled: false,
                 accessory: AnyView(
@@ -621,16 +627,9 @@ struct OnboardingView: View {
     }
 
     private func handleTileApplied(_ notification: Notification) {
-        if let info = notification.userInfo {
-            let windowTitle = info[WindowTileAppliedUserInfoKey.windowTitle] as? String
-            let postedBundle = info[WindowTileAppliedUserInfoKey.bundleIdentifier] as? String
-            let ownBundle = Bundle.main.bundleIdentifier
-            let bundleMatches = (postedBundle == nil && ownBundle == nil) || (postedBundle != nil && postedBundle == ownBundle)
-
-            if windowTitle == Theme.Window.onboarding.title && (bundleMatches || postedBundle == nil) {
-                step3Completed = true
-            }
-        }
+        // Mark step 3 as complete whenever ANY window gets tiled
+        // This allows users to test the tiling feature with any window
+        step3Completed = true
 
         guard !showCompletionScreen else { return }
 
@@ -691,6 +690,7 @@ private struct QuickStepItem: View {
     let accent: Color
     var isActive: Bool = false
     var isComplete: Bool = false
+    var isInactive: Bool = false
     var animationsDisabled: Bool = false
     var disabled: Bool = false
     var primaryButtonTitle: String? = nil
@@ -741,14 +741,26 @@ private struct QuickStepItem: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(.thinMaterial)
+            Group {
+                if isInactive {
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .fill(.clear)
+                } else {
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .fill(.thinMaterial)
+                }
+            }
         )
         .overlay(
             ZStack {
-                // Base subtle border
+                // Base subtle border - colorless and semi-transparent when inactive
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .stroke(accent.opacity(colorScheme == .dark ? 0.18 : 0.12), lineWidth: 0.8)
+                    .stroke(
+                        isInactive
+                            ? Color.primary.opacity(0.1)
+                            : accent.opacity(colorScheme == .dark ? 0.18 : 0.12),
+                        lineWidth: 0.8
+                    )
 
                 // Apple-like glow when active: animated "magic" glow by default, static glow if animations disabled
                 if isActive {
@@ -767,7 +779,7 @@ private struct QuickStepItem: View {
                 }
             }
         )
-        .opacity(disabled ? 0.5 : 1.0)
+        .opacity(isInactive ? 0.4 : (disabled ? 0.5 : 1.0))
         .allowsHitTesting(!disabled || primaryAction != nil)
     }
 
