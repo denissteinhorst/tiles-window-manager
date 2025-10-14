@@ -6,6 +6,7 @@ struct ProfileEditorView: View {
     @ObservedObject var profileController: ProfileListViewController
     @ObservedObject private var windowController: ProfileEditorViewController
     @ObservedObject private var globalStore = GlobalStore.shared
+    @ObservedObject private var colorStore = ColorStore.shared
 
     // Add this property to control view mode
     private let isOverlayMode: Bool
@@ -18,6 +19,12 @@ struct ProfileEditorView: View {
     @State private var isMouseInView = true
     @State private var highlightedTileId: UUID?
     @State private var highlightTimer: Timer?
+
+    // Onboarding text glow animation states
+    @State private var showFirstMessage = false
+    @State private var showSecondMessage = false
+    @State private var firstMessageGlow = false
+    @State private var secondMessageGlow = false
 
     private func updateHighlightedTile() {
         guard let profile = windowController.updatedProfile,
@@ -81,7 +88,7 @@ struct ProfileEditorView: View {
                         if isOverlayMode {
                             return min(max(base, 0.0), 1.0)
                         } else {
-                            return min(max(base * 2.5, 0.0), 1.0)
+                            return min(max(base * 2.75, 0.0), 1.0)
                         }
                     }()
                     Color(NSColor.windowBackgroundColor)
@@ -156,15 +163,67 @@ struct ProfileEditorView: View {
                                     return "Press, drag, and release the mouse button to create your first tile."
                                 } else {
                                     // Persist while the window is open as long as there is at least one tile.
-                                    return "Drag corners or sides to adjust size; press Esc or the X‑button to finish."
+                                    return "Drag corners or sides to adjust size; press ESC or the X-button to finish."
                                 }
                             }()
 
+                            let isFirstMessage = onboardingEnabled && tileCount == 0
+                            let isSecondMessage = onboardingEnabled && tileCount > 0
+
                             Text(displayText)
                                 .font(.system(size: 40, weight: .bold))
-                                .foregroundColor(Color.primary.opacity(0.5))
+                                .foregroundColor(
+                                    (isFirstMessage && firstMessageGlow) || (isSecondMessage && secondMessageGlow)
+                                        ? colorStore.accentColor
+                                        : Color.primary.opacity(0.5)
+                                )
                                 .opacity(isOverlayMode ? 0.5 : 1.0)
                                 .allowsHitTesting(false) // prevent interactions
+                                .onAppear {
+                                    // Trigger first message glow on appear if it's showing
+                                    if isFirstMessage && !showFirstMessage {
+                                        showFirstMessage = true
+                                        // Add a small delay before glowing
+                                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                                            withAnimation(.easeInOut(duration: 0.6)) {
+                                                firstMessageGlow = true
+                                            }
+                                            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                                                withAnimation(.easeInOut(duration: 0.6)) {
+                                                    firstMessageGlow = false
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                .onChange(of: isFirstMessage) { _, newValue in
+                                    if newValue && !showFirstMessage {
+                                        showFirstMessage = true
+                                        // Trigger glow animation
+                                        withAnimation(.easeInOut(duration: 0.6)) {
+                                            firstMessageGlow = true
+                                        }
+                                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                                            withAnimation(.easeInOut(duration: 0.6)) {
+                                                firstMessageGlow = false
+                                            }
+                                        }
+                                    }
+                                }
+                                .onChange(of: isSecondMessage) { _, newValue in
+                                    if newValue && !showSecondMessage {
+                                        showSecondMessage = true
+                                        // Trigger glow animation
+                                        withAnimation(.easeInOut(duration: 0.6)) {
+                                            secondMessageGlow = true
+                                        }
+                                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                                            withAnimation(.easeInOut(duration: 0.6)) {
+                                                secondMessageGlow = false
+                                            }
+                                        }
+                                    }
+                                }
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
