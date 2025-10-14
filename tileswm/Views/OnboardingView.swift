@@ -13,6 +13,7 @@ struct OnboardingView: View {
     @State private var step3Completed: Bool = false
     @State private var disableAnimations: Bool = GlobalStore.shared.animationsDisabled
     @State private var showCompletionScreen: Bool = false
+    @State private var escKeyMonitor: Any?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(focusModel: OnboardingFocusModel, onCloseRequested: @escaping () -> Void) {
@@ -45,6 +46,29 @@ struct OnboardingView: View {
         )
         .accentColor(isFocused ? colorStore.accentColor : .secondary)
         .tint(isFocused ? colorStore.accentColor : .secondary)
+        .onAppear {
+            // Install ESC key handler to close the onboarding window
+            if escKeyMonitor == nil {
+                escKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+                    // ESC keyCode = 53
+                    if event.keyCode == 53 {
+                        // Only handle ESC if the onboarding window is the key window
+                        if let keyWindow = NSApp.keyWindow,
+                           keyWindow.title == Theme.Window.onboarding.title {
+                            onCloseRequested()
+                            return nil // consume the event
+                        }
+                    }
+                    return event
+                }
+            }
+        }
+        .onDisappear {
+            if let monitor = escKeyMonitor {
+                NSEvent.removeMonitor(monitor)
+                escKeyMonitor = nil
+            }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .windowTileApplied)) { notification in
             handleTileApplied(notification)
         }

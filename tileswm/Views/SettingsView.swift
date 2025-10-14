@@ -122,6 +122,12 @@ struct SettingsView: View {
                 escKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
                     // ESC keyCode = 53
                     if event.keyCode == 53 {
+                        // Only handle ESC if the settings window is the key window
+                        guard let keyWindow = NSApp.keyWindow,
+                              keyWindow.title == Theme.Window.settings.title else {
+                            return event // pass through if settings is not focused
+                        }
+
                         if showAutoMapModal {
                             showAutoMapModal = false
                             return nil // consume

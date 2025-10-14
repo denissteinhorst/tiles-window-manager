@@ -12,6 +12,12 @@ func onPressEscKeyCloseView(window: NSWindow, existingMonitor: Any?) -> Any? {
     return NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
         guard event.keyCode == 53 else { return event }
 
+        // Only handle ESC for this window if it is currently the key window.
+        // This prevents other windows (like Onboarding) from losing priority.
+        guard NSApp.keyWindow === window else {
+            return event
+        }
+
         // If profile editor window is open OR we're capturing a profile manager shortcut, pass through.
         if ProfileEditorViewController.isRegularWindowOpen || EventTapManager.shared.isProfileManagerShortcutCaptureActive() {
             return event // pass through (do not swallow)
