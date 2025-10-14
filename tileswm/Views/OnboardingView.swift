@@ -248,7 +248,7 @@ struct OnboardingView: View {
                 Text("🟢Welcome to TilesWM")
                     .font(.system(size: 32, weight: .bold, design: .rounded))
 
-                Text("🟢The ultimate window manager for power users. Drag with ease, resize instantly and position windows precisely where they belong.")
+                Text("🟢The ultimate window manager for power users. Drag with ease, resize instantly and position windows precisely where they belong. Enjoy fully personalizable layouts, unlimited profiles for any workflow, and seamless multi-monitor support.")
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -417,7 +417,7 @@ struct OnboardingView: View {
                                 .foregroundStyle(.white.opacity(0.6))
                                 .frame(width: 12, alignment: .center)
 
-                            Text("🟢Uses all open windows as tiles")
+                            Text("Creates tiles from windows")
                                 .font(.system(size: 10, weight: .medium))
                                 .foregroundStyle(.white.opacity(0.6))
                         }
@@ -517,15 +517,22 @@ struct OnboardingView: View {
     }
 
     private func featureBadge(title: String, systemImage: String, accent: Color) -> some View {
-        Label(title, systemImage: systemImage)
-            .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(.primary)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .background(
-                Capsule(style: .continuous)
-                    .fill(accent.opacity(0.12))
-            )
+        HStack(spacing: 8) {
+            Image(systemName: systemImage)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.primary)
+                .frame(width: 16, alignment: .center)
+
+            Text(title)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.primary)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(
+            Capsule(style: .continuous)
+                .fill(accent.opacity(0.12))
+        )
     }
 
     private func quickStartStrip(accent: Color) -> some View {
