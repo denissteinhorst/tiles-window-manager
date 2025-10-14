@@ -189,7 +189,7 @@ struct OnboardingView: View {
                             .foregroundStyle(.secondary)
                             .padding(.horizontal, 3)
 
-                        Text("🟢You can reopen the onboarding from Settings ▸ General at any time.")
+                        Text("🟢Tap Settings ▸ General to revisit the onboarding whenever you want.")
                             .font(.system(size: 13))
                             .foregroundColor(.secondary)
                     }
@@ -342,9 +342,9 @@ struct OnboardingView: View {
         case 1:
             return "🟢Grant Accessibility"
         case 2:
-            return "Choose One of Two Paths"
+            return "🟢Create Your First Profile"
         case 3:
-            return "🟢Try It Out"
+            return "🟢Try it out"
         default:
             return "🟢All Set!"
         }
@@ -464,9 +464,14 @@ struct OnboardingView: View {
                         .foregroundStyle(.white)
                         .frame(width: 20, alignment: .center)
 
-                    Text("🟢Hold Utility Key")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.85))
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("🟢Hold Utility Key")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.85))
+
+                        UtilityKeyBadge(key: globalStore.global.utilityKey, forWhiteBackground: true)
+                            .padding(.top, 2)
+                    }
                 }
 
                 HStack(alignment: .top, spacing: 10) {
@@ -528,20 +533,16 @@ struct OnboardingView: View {
             // Step 1 — Accessibility permission
             QuickStepItem(
                 index: 1,
-                title: step1Complete ? "🟢Manage access" : "🟢Grant access",
-                detail: step1Complete ? "🟢Open System Settings ▸ Privacy ▸ Accessibility." : "Enable accessibility so TilesWM can guide your windows.",
+                title: "🟢Grant Accessibility",
+                detail: "🟢TilesWM requires Accessibility permission to manage window placement.",
                 accent: accent,
                 isActive: isFocused && !step1Complete,
                 isComplete: step1Complete,
                 animationsDisabled: disableAnimations || !isFocused,
-                disabled: false,
-                primaryButtonTitle: step1Complete ? "🟢Open System Settings" : "🟢Grant Access",
+                disabled: step1Complete,
+                primaryButtonTitle: "🟢Open Settings",
                 primaryAction: {
-                    if step1Complete {
-                        AccessibilityHelper.shared.openAccessibilitySettingsPane()
-                    } else {
-                        AccessibilityHelper.shared.requestAccessibilityPermissionAndOpenSettings()
-                    }
+                    AccessibilityHelper.shared.requestAccessibilityPermissionAndOpenSettings()
                 },
                 fixedHeight: quickStepHeight,
                 reportsHeight: true
@@ -550,14 +551,14 @@ struct OnboardingView: View {
             // Step 2 — Create first profile
             QuickStepItem(
                 index: 2,
-                title: "🟢Add your first profile",
-                detail: "🟢Choose a preset or start from a clean canvas in Profiles.",
+                title: "🟢Create Your First Profile",
+                detail: "🟢Tell TilesWM where windows belong, draw your tiles the way you need them to be.",
                 accent: accent,
                 isActive: isFocused && step1Complete && !step2Complete,
                 isComplete: step2Complete,
                 animationsDisabled: disableAnimations || !isFocused,
-                disabled: !step1Complete,
-                primaryButtonTitle: step2Complete ? "🟢Open your Profiles" : "🟢Add your first profile",
+                disabled: step2Complete,
+                primaryButtonTitle: "🟢Open Profiles",
                 primaryAction: {
                     do {
                         try SettingsViewController.shared.showWindow(initialTab: .profiles)
@@ -570,17 +571,32 @@ struct OnboardingView: View {
                 reportsHeight: true
             )
 
-            // Step 3 — Try a tile via drag + utility key
+            // Step 3 — Completed the basics
             QuickStepItem(
                 index: 3,
-                title: "🟢Use it!",
-                detail: "🟢Drag any window, press and hold the UtilityKey, then drop it into a highlighted tile.",
+                title: "🟢Try it out",
+                detail: "🟢This minimal example shows the core features. Tweak it until it feels like yours.",
                 accent: accent,
                 isActive: isFocused && step2Complete && !step3Complete,
                 isComplete: step3Complete,
                 animationsDisabled: disableAnimations || !isFocused,
-                disabled: !step2Complete,
-                accessory: AnyView(UtilityKeyBadge(key: globalStore.global.utilityKey)),
+                disabled: false,
+                accessory: AnyView(
+                    HStack(spacing: 4) {
+                        Text("🟢Learn more:")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(.secondary)
+
+                        if let url = URL(string: "https://www.tileswm.app") {
+                            Link(destination: url) {
+                                Text("tileswm.app")
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(accent)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                ),
                 fixedHeight: quickStepHeight,
                 reportsHeight: true
             )
@@ -835,17 +851,12 @@ private struct QuickStepItem: View {
 
 private struct UtilityKeyBadge: View {
     let key: UtilityKey
+    var forWhiteBackground: Bool = false
 
     var body: some View {
-        HStack(spacing: 6) {
-            Text("Utility Key:")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.secondary)
-
-            HStack(spacing: 4) {
-                ForEach(keyTokens, id: \.self) { token in
-                    KeyboardKeycap(label: token)
-                }
+        HStack(spacing: 4) {
+            ForEach(keyTokens, id: \.self) { token in
+                KeyboardKeycap(label: token, forWhiteBackground: forWhiteBackground)
             }
         }
         .accessibilityElement(children: .ignore)
@@ -860,6 +871,7 @@ private struct UtilityKeyBadge: View {
 
 private struct KeyboardKeycap: View {
     let label: String
+    var forWhiteBackground: Bool = false
 
     var body: some View {
         Text(label)
@@ -868,12 +880,12 @@ private struct KeyboardKeycap: View {
             .padding(.vertical, 4)
             .background(
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(.thinMaterial)
+                    .fill(forWhiteBackground ? AnyShapeStyle(Color.white.opacity(0.25)) : AnyShapeStyle(.thinMaterial))
                     .overlay(
                         RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .stroke(Color.primary.opacity(0.14), lineWidth: 0.6)
+                            .stroke(forWhiteBackground ? Color.white.opacity(0.4) : Color.primary.opacity(0.14), lineWidth: 0.6)
                     )
             )
-            .foregroundStyle(.primary)
+            .foregroundStyle(forWhiteBackground ? .white : .primary)
     }
 }
