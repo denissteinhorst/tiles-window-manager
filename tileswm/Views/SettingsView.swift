@@ -249,6 +249,15 @@ struct SettingsView: View {
                     Button("🟢Factory Reset") { showWipeDatabaseModal = true }
                         .onHoverShowPointer()
                     Spacer()
+                    Button {
+                        handleReopenOnboarding()
+                    } label: {
+                        Image(systemName: "graduationcap.fill")
+                            .font(.system(size: 18))
+                    }
+                    .buttonStyle(.borderless)
+                    .help("🟢Reopen onboarding tutorial")
+                    .onHoverShowPointer()
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
@@ -285,6 +294,41 @@ struct SettingsView: View {
             group: "Informal"
         )
         presentAlert(title: "Settings Reset", message: "🟢Application settings restored to defaults.")
+    }
+
+    private func handleReopenOnboarding() {
+        // Reset onboarding suppression if it was set
+        if globalStore.suppressOnboarding {
+            globalStore.updateSuppressOnboarding(false)
+            debugStore.addMessage(
+                source: "SettingsView",
+                message: "Onboarding suppression reset",
+                group: "Informal"
+            )
+        }
+
+        // Defer opening the onboarding window to prevent scroll jumping in the current view
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+            do {
+                try OnboardingWindowController.shared.showWindow()
+                if let win = OnboardingWindowController.shared.currentWindow {
+                    win.makeKeyAndOrderFront(nil)
+                    NSApp.activate(ignoringOtherApps: true)
+                }
+                DebugStore.shared.addMessage(
+                    source: "SettingsView",
+                    message: "Onboarding window reopened",
+                    group: "Informal"
+                )
+            } catch {
+                DebugStore.shared.addMessage(
+                    source: "SettingsView",
+                    message: "Failed to reopen onboarding: \(error.localizedDescription)",
+                    group: "Error"
+                )
+                // Note: Cannot show alert from async context without self reference
+            }
+        }
     }
 
     private func performWipeProfiles() {
