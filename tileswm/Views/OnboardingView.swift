@@ -13,6 +13,7 @@ struct OnboardingView: View {
     @State private var step3Completed: Bool = false
     @State private var disableAnimations: Bool = GlobalStore.shared.animationsDisabled
     @State private var showCompletionScreen: Bool = false
+    @State private var quickStepHeight: CGFloat?
     @State private var escKeyMonitor: Any?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -372,7 +373,9 @@ struct OnboardingView: View {
                     } else {
                         AccessibilityHelper.shared.requestAccessibilityPermissionAndOpenSettings()
                     }
-                }
+                },
+                fixedHeight: quickStepHeight,
+                reportsHeight: true
             )
 
             // Step 2 — Create first profile
@@ -393,7 +396,9 @@ struct OnboardingView: View {
                         // Best-effort: ensure Settings window shows Profiles tab if already open
                         SettingsViewController.shared.ensureTab(.profiles)
                     }
-                }
+                },
+                fixedHeight: quickStepHeight,
+                reportsHeight: true
             )
 
             // Step 3 — Try a tile via drag + utility key
@@ -406,7 +411,9 @@ struct OnboardingView: View {
                 isComplete: step3Complete,
                 animationsDisabled: disableAnimations || !isFocused,
                 disabled: !step2Complete,
-                accessory: AnyView(UtilityKeyBadge(key: globalStore.global.utilityKey))
+                accessory: AnyView(UtilityKeyBadge(key: globalStore.global.utilityKey)),
+                fixedHeight: quickStepHeight,
+                reportsHeight: true
             )
         }
         .padding(.vertical, 14)
@@ -420,6 +427,12 @@ struct OnboardingView: View {
                 .stroke(accent.opacity(0.14), lineWidth: 1)
         )
         .shadow(color: Color.black.opacity(0.08), radius: 18, x: 0, y: 10)
+        .onPreferenceChange(QuickStepHeightKey.self) { newHeight in
+            guard newHeight > 0 else { return }
+            if newHeight > (quickStepHeight ?? 0) {
+                quickStepHeight = newHeight
+            }
+        }
     }
 
     private func handleTileApplied(_ notification: Notification) {
@@ -498,10 +511,28 @@ private struct QuickStepItem: View {
     var primaryButtonTitle: String? = nil
     var primaryAction: (() -> Void)? = nil
     var accessory: AnyView? = nil
+    var fixedHeight: CGFloat? = nil
+    var reportsHeight: Bool = false
 
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        Group {
+            if let fixedHeight {
+                measuredContent
+                    .frame(height: fixedHeight, alignment: .top)
+            } else {
+                measuredContent
+            }
+        }
+    }
+
+    private var measuredContent: some View {
+        content
+            .background(heightReporter)
+    }
+
+    private var content: some View {
         HStack(alignment: .top, spacing: 14) {
             stepBadge
 
@@ -515,21 +546,12 @@ private struct QuickStepItem: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .lineSpacing(1.5)
 
-                if let accessory = accessory {
-                    accessory
-                        .padding(.top, 4)
-                }
-
-                if let label = primaryButtonTitle, let action = primaryAction {
-                    Button(label) { action() }
-                        .buttonStyle(.borderedProminent)
-                        .buttonBorderShape(.capsule)
-                        .controlSize(.small)
-                        .tint(isActive ? accent : accent.opacity(0.45))
-                        .padding(.top, 2)
-                        .disabled(disabled)
+                if hasBottomContent {
+                    Spacer(minLength: 0)
+                    bottomContent
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
@@ -562,6 +584,41 @@ private struct QuickStepItem: View {
         )
         .opacity(disabled ? 0.5 : 1.0)
         .allowsHitTesting(!disabled || primaryAction != nil)
+    }
+
+    @ViewBuilder
+    private var heightReporter: some View {
+        if reportsHeight {
+            GeometryReader { proxy in
+                Color.clear
+                    .preference(key: QuickStepHeightKey.self, value: proxy.size.height)
+            }
+        } else {
+            Color.clear
+        }
+    }
+
+    private var hasAccessory: Bool { accessory != nil }
+    private var hasPrimaryAction: Bool { primaryButtonTitle != nil && primaryAction != nil }
+    private var hasBottomContent: Bool { hasAccessory || hasPrimaryAction }
+
+    @ViewBuilder
+    private var bottomContent: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let accessory = accessory {
+                accessory
+            }
+
+            if let label = primaryButtonTitle, let action = primaryAction {
+                Button(label) { action() }
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.capsule)
+                    .controlSize(.small)
+                    .tint(isActive ? accent : accent.opacity(0.45))
+                    .disabled(disabled)
+            }
+        }
+        .padding(.top, 6)
     }
 
     private var stepGradient: LinearGradient {
