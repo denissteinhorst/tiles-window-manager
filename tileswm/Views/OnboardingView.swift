@@ -84,20 +84,18 @@ struct OnboardingView: View {
     }
 
     private func onboardingContent(accent: Color) -> some View {
-        ScrollView(.vertical, showsIndicators: true) {
-            VStack(alignment: .leading, spacing: 24) {
-                heroHeader(accent: accent)
+        VStack(alignment: .leading, spacing: 24) {
+            heroHeader(accent: accent)
 
-                quickStartStrip(accent: accent)
+            quickStartStrip(accent: accent)
 
-                footer
-            }
-            .padding(.horizontal, 36)
-            // Raise hero section closer to the top
-            .padding(.top, 10)
-            .padding(.bottom, 28)
-            .frame(maxWidth: 1024, alignment: .topLeading)
+            footer
         }
+        .padding(.horizontal, 36)
+        // Raise hero section closer to the top
+        .padding(.top, 10)
+        .padding(.bottom, 28)
+        .frame(maxWidth: 1024, alignment: .topLeading)
     }
 
     private func completionView(accent: Color) -> some View {
@@ -169,14 +167,14 @@ struct OnboardingView: View {
     }
 
     private var footer: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 0) {
             Divider()
                 .opacity(0.35)
 
             HStack(alignment: .bottom, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
                     Toggle(isOn: $disableAnimations) {
-                        Text("Disable Animations")
+                        Text("🟢Disable Animations")
                     }
                     .toggleStyle(.checkbox)
                     .font(.system(size: 13))
@@ -191,7 +189,7 @@ struct OnboardingView: View {
                             .foregroundStyle(.secondary)
                             .padding(.horizontal, 3)
 
-                        Text("You can reopen the onboarding from Settings ▸ General at any time.")
+                        Text("🟢You can reopen the onboarding from Settings ▸ General at any time.")
                             .font(.system(size: 13))
                             .foregroundColor(.secondary)
                     }
@@ -199,7 +197,7 @@ struct OnboardingView: View {
 
                 Spacer()
 
-                Button("🟢Get Started") {
+                Button("🟢Skip Onboarding") {
                     onCloseRequested()
                 }
                 .buttonStyle(.borderedProminent)
@@ -207,12 +205,13 @@ struct OnboardingView: View {
                 .controlSize(.large)
                 .keyboardShortcut(.defaultAction)
             }
+            .padding(.top, 16)
         }
     }
 
     private var suppressOnboardingToggle: some View {
         Toggle(isOn: $doNotShowAgain) {
-            Text("Do not show again.")
+            Text("🟢Do not show again.")
         }
         .toggleStyle(.checkbox)
         .font(.system(size: 13))
@@ -226,13 +225,23 @@ struct OnboardingView: View {
         }
     }
 
+    private var currentOnboardingStep: Int {
+        let hasPerm = globalStore.global.hasAccessibilityPerm
+        let hasProfile = !profileStore.profiles.isEmpty
+
+        if !hasPerm { return 1 }
+        if !hasProfile { return 2 }
+        if !step3Completed { return 3 }
+        return 4 // All done
+    }
+
     private func heroHeader(accent: Color) -> some View {
         HStack(alignment: .center, spacing: 36) {
             VStack(alignment: .leading, spacing: 14) {
                 Text("🟢Welcome to TilesWM")
                     .font(.system(size: 32, weight: .bold, design: .rounded))
 
-                Text("🟢Craft your workspace with fluid tiles, responsive controls, and layouts that follow your flow.")
+                Text("🟢Shape your Layouts to match your flow — easy drag, instant resize, arrange your windows exactly how you want.")
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -244,7 +253,7 @@ struct OnboardingView: View {
 
             Spacer(minLength: 0)
 
-            heroVisual(accent: accent)
+            heroVisual(accent: accent, currentStep: currentOnboardingStep)
                 .frame(width: 260, height: 220)
         }
         .padding(24)
@@ -273,7 +282,7 @@ struct OnboardingView: View {
     }
 
     @ViewBuilder
-    private func heroVisual(accent: Color) -> some View {
+    private func heroVisual(accent: Color, currentStep: Int) -> some View {
         ZStack {
             RoundedRectangle(cornerRadius: 28, style: .continuous)
                 .fill(
@@ -288,12 +297,14 @@ struct OnboardingView: View {
                 )
 
             VStack(spacing: 12) {
-                Image(systemName: "macwindow.on.rectangle")
+                // Dynamic icon based on current step
+                Image(systemName: heroIcon(for: currentStep))
                     .font(.system(size: 48, weight: .semibold))
                     .foregroundStyle(.white)
                     .shadow(color: .black.opacity(0.25), radius: 12, x: 0, y: 8)
 
-                Text("🟢Guided Tiling")
+                // Dynamic title based on current step
+                Text(heroTitle(for: currentStep))
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.92))
 
@@ -301,25 +312,8 @@ struct OnboardingView: View {
                     .fill(.white.opacity(0.25))
                     .frame(width: 140, height: 2)
 
-                HStack(spacing: 10) {
-                    Image(systemName: "sparkles")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.white)
-
-                    Text("🟢Curated presets")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.85))
-                }
-
-                HStack(spacing: 10) {
-                    Image(systemName: "rectangle.connected.to.line.below")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.white)
-
-                    Text("🟢Adaptive monitors")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.85))
-                }
+                // Dynamic content based on current step
+                heroContent(for: currentStep)
             }
             .padding(24)
         }
@@ -330,11 +324,184 @@ struct OnboardingView: View {
         )
     }
 
+    private func heroIcon(for step: Int) -> String {
+        switch step {
+        case 1:
+            return "hand.raised.fill"
+        case 2:
+            return "rectangle.3.group"
+        case 3:
+            return "cursorarrow.click.2"
+        default:
+            return "checkmark.circle.fill"
+        }
+    }
+
+    private func heroTitle(for step: Int) -> String {
+        switch step {
+        case 1:
+            return "🟢Grant Accessibility"
+        case 2:
+            return "Choose One of Two Paths"
+        case 3:
+            return "🟢Try It Out"
+        default:
+            return "🟢All Set!"
+        }
+    }
+
+    @ViewBuilder
+    private func heroContent(for step: Int) -> some View {
+        switch step {
+        case 1:
+            // Step 1: Focus on accessibility permission
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: "gearshape.2")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 20, alignment: .center)
+
+                    Text("🟢System Settings")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.85))
+                }
+
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: "lock.open")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 20, alignment: .center)
+
+                    Text("🟢Privacy & Security")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.85))
+                }
+
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: "accessibility")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 20, alignment: .center)
+
+                    Text("🟢Enable TilesWM")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.85))
+                }
+            }
+
+        case 2:
+            // Step 2: Focus on profile creation methods
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: "wand.and.sparkles")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 20, alignment: .center)
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("🟢Auto-map current windows")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.85))
+
+                        HStack(spacing: 4) {
+                            Image(systemName: "square.stack.3d.up")
+                                .font(.system(size: 9, weight: .semibold))
+                                .foregroundStyle(.white.opacity(0.6))
+                                .frame(width: 12, alignment: .center)
+
+                            Text("🟢Uses all open windows as tiles")
+                                .font(.system(size: 10, weight: .medium))
+                                .foregroundStyle(.white.opacity(0.6))
+                        }
+                        .padding(.leading, 4)
+                    }
+                }
+
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: "hand.draw")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 20, alignment: .center)
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("🟢Design from scratch")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.85))
+
+                        HStack(spacing: 4) {
+                            Image(systemName: "arrow.turn.down.right")
+                                .font(.system(size: 9, weight: .semibold))
+                                .foregroundStyle(.white.opacity(0.6))
+                                .frame(width: 12, alignment: .center)
+
+                            Text("🟢Guided in this onboarding")
+                                .font(.system(size: 10, weight: .medium))
+                                .foregroundStyle(.white.opacity(0.6))
+                        }
+                        .padding(.leading, 4)
+                    }
+                }
+            }
+
+        case 3:
+            // Step 3: Focus on using the utility key
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: "hand.point.up.left")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 20, alignment: .center)
+
+                    Text("🟢Drag any window")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.85))
+                }
+
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: "keyboard")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 20, alignment: .center)
+
+                    Text("🟢Hold Utility Key")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.85))
+                }
+
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: "square.dashed")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 20, alignment: .center)
+
+                    Text("🟢Drop into highlighted tile")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.85))
+                }
+            }
+
+        default:
+            // Completion state
+            VStack(spacing: 10) {
+                HStack(spacing: 10) {
+                    Image(systemName: "checkmark.circle")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.white)
+
+                    Text("🟢Ready to use")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.85))
+                }
+            }
+        }
+    }
+
     @ViewBuilder
     private func featureBadges(accent: Color) -> some View {
-        featureBadge(title: "🟢Personal layouts", systemImage: "sparkles", accent: accent)
+        featureBadge(title: "🟢Individual layouts", systemImage: "rectangle.split.3x3", accent: accent)
+        featureBadge(title: "🟢Multiple Profiles", systemImage: "square.stack.3d.up", accent: accent)
         featureBadge(title: "🟢Multi-monitor ready", systemImage: "display.2", accent: accent)
-        featureBadge(title: "🟢Shortcut friendly", systemImage: "command", accent: accent)
     }
 
     private func featureBadge(title: String, systemImage: String, accent: Color) -> some View {
