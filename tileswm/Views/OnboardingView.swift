@@ -580,7 +580,7 @@ struct OnboardingView: View {
             QuickStepItem(
                 index: 3,
                 title: "🟢Try it out",
-                detail: "🟢This minimal example shows the core features. Tweak it until it feels like yours.",
+                detail: "🟢Hold Utility while dragging a window — release on a tile and it snaps instantly.",
                 accent: accent,
                 isActive: isFocused && step2Complete && !step3Complete,
                 isComplete: step3Complete,
@@ -589,18 +589,11 @@ struct OnboardingView: View {
                 disabled: false,
                 accessory: AnyView(
                     HStack(spacing: 4) {
-                        Text("🟢Learn more:")
+                        Text("🟢Utility Key:")
                             .font(.system(size: 13, weight: .medium))
                             .foregroundStyle(.secondary)
 
-                        if let url = URL(string: "https://www.tileswm.app") {
-                            Link(destination: url) {
-                                Text("tileswm.app")
-                                    .font(.system(size: 13, weight: .semibold))
-                                    .foregroundStyle(accent)
-                            }
-                            .buttonStyle(.plain)
-                        }
+                        UtilityKeyBadge(key: globalStore.global.utilityKey, forWhiteBackground: false)
                     }
                 ),
                 fixedHeight: quickStepHeight,
