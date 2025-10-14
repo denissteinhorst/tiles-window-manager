@@ -318,8 +318,10 @@ struct SettingsView: View {
             do {
                 try OnboardingWindowController.shared.showWindow()
                 if let win = OnboardingWindowController.shared.currentWindow {
-                    win.makeKeyAndOrderFront(nil)
+                    // Ensure the app is active and Onboarding becomes key and first responder
                     NSApp.activate(ignoringOtherApps: true)
+                    win.makeKeyAndOrderFront(nil)
+                    win.makeFirstResponder(win.contentView)
                 }
                 DebugStore.shared.addMessage(
                     source: "SettingsView",
