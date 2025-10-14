@@ -173,27 +173,29 @@ struct OnboardingView: View {
             Divider()
                 .opacity(0.35)
 
-            HStack(alignment: .center, spacing: 16) {
-                HStack(alignment: .center, spacing: 8) {
-                    suppressOnboardingToggle
-
-                    Text("|")
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 6)
-
+            HStack(alignment: .bottom, spacing: 16) {
+                VStack(alignment: .leading, spacing: 8) {
                     Toggle(isOn: $disableAnimations) {
-                        Text("🟢Disable animations")
+                        Text("Disable Animations")
                     }
                     .toggleStyle(.checkbox)
                     .font(.system(size: 13))
                     .onChange(of: disableAnimations) { _, newValue in
                         GlobalStore.shared.updateAnimationsDisabled(newValue)
                     }
-                }
 
-                Text("🟢You can reopen the onboarding from Settings ▸ General at any time.")
-                    .font(.system(size: 11))
-                    .foregroundColor(.secondary)
+                    HStack(alignment: .center, spacing: 10) {
+                        suppressOnboardingToggle
+
+                        Text("|")
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 3)
+
+                        Text("You can reopen the onboarding from Settings ▸ General at any time.")
+                            .font(.system(size: 13))
+                            .foregroundColor(.secondary)
+                    }
+                }
 
                 Spacer()
 
@@ -210,7 +212,7 @@ struct OnboardingView: View {
 
     private var suppressOnboardingToggle: some View {
         Toggle(isOn: $doNotShowAgain) {
-            Text("🟢Do not show again.")
+            Text("Do not show again.")
         }
         .toggleStyle(.checkbox)
         .font(.system(size: 13))
