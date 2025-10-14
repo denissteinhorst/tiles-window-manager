@@ -248,7 +248,7 @@ struct OnboardingView: View {
                 Text("🟢Welcome to TilesWM")
                     .font(.system(size: 32, weight: .bold, design: .rounded))
 
-                Text("🟢Shape your Layouts to match your flow — easy drag, instant resize, arrange your windows exactly how you want.")
+                Text("🟢The ultimate window manager for power users. Drag with ease, resize instantly and position windows precisely where they belong.")
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -511,9 +511,9 @@ struct OnboardingView: View {
 
     @ViewBuilder
     private func featureBadges(accent: Color) -> some View {
-        featureBadge(title: "🟢Individual layouts", systemImage: "rectangle.split.3x3", accent: accent)
-        featureBadge(title: "🟢Multiple Profiles", systemImage: "square.stack.3d.up", accent: accent)
-        featureBadge(title: "🟢Multi-monitor ready", systemImage: "display.2", accent: accent)
+        featureBadge(title: "🟢Layouts you can fully personalize", systemImage: "rectangle.split.3x3", accent: accent)
+        featureBadge(title: "🟢As many profiles as you need", systemImage: "square.stack.3d.up", accent: accent)
+        featureBadge(title: "🟢Full support for Multi-monitor rigs", systemImage: "display.2", accent: accent)
     }
 
     private func featureBadge(title: String, systemImage: String, accent: Color) -> some View {
@@ -589,7 +589,7 @@ struct OnboardingView: View {
             QuickStepItem(
                 index: 3,
                 title: "🟢Try it out",
-                detail: "🟢Hold Utility while dragging a window — release on a tile and it snaps instantly.",
+                detail: "🟢Hold Utility while dragging a window — release the Mouse on a tile and it snaps instantly.",
                 accent: accent,
                 isActive: isFocused && step2Complete && !step3Complete,
                 isComplete: step3Complete,
