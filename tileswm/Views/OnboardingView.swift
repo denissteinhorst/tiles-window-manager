@@ -366,7 +366,7 @@ struct OnboardingView: View {
                 isComplete: step1Complete,
                 animationsDisabled: disableAnimations || !isFocused,
                 disabled: false,
-                primaryButtonTitle: step1Complete ? "🟢Open Settings" : "🟢Grant Access",
+                primaryButtonTitle: step1Complete ? "🟢Open System Settings" : "🟢Grant Access",
                 primaryAction: {
                     if step1Complete {
                         AccessibilityHelper.shared.openAccessibilitySettingsPane()
@@ -388,7 +388,7 @@ struct OnboardingView: View {
                 isComplete: step2Complete,
                 animationsDisabled: disableAnimations || !isFocused,
                 disabled: !step1Complete,
-                primaryButtonTitle: step2Complete ? nil : "🟢Add your first profile",
+                primaryButtonTitle: step2Complete ? "🟢Open your Profiles" : "🟢Add your first profile",
                 primaryAction: {
                     do {
                         try SettingsViewController.shared.showWindow(initialTab: .profiles)
@@ -669,12 +669,18 @@ private struct UtilityKeyBadge: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            ForEach(keyTokens, id: \.self) { token in
-                KeyboardKeycap(label: token)
+            Text("Utility Key:")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.secondary)
+
+            HStack(spacing: 4) {
+                ForEach(keyTokens, id: \.self) { token in
+                    KeyboardKeycap(label: token)
+                }
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(keyTokens.joined(separator: " ")))
+        .accessibilityLabel(Text("Utility key " + keyTokens.joined(separator: " ")))
     }
 
     private var keyTokens: [String] {
@@ -688,9 +694,9 @@ private struct KeyboardKeycap: View {
 
     var body: some View {
         Text(label)
-            .font(.system(size: 12, weight: .semibold, design: .rounded))
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
+            .font(.system(size: 11, weight: .semibold, design: .rounded))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
             .background(
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
                     .fill(.thinMaterial)
