@@ -187,7 +187,7 @@ struct OnboardingView: View {
                             .foregroundColor(.secondary)
                     }
                 }
-                .padding(.horizontal, 36)
+                .padding(.horizontal, 40)
 
                 Spacer()
 
@@ -390,6 +390,7 @@ struct OnboardingView: View {
                     reportsHeight: true
                 )
             }
+            .padding(.horizontal, 11)
         }
         .background(
             RoundedRectangle(cornerRadius: 22, style: .continuous)
@@ -557,7 +558,8 @@ private struct QuickStepItem: View {
         .shadow(color: isActive ? accent.opacity(0.25) : Color.black.opacity(0.08), radius: isActive ? 20 : 12, x: 0, y: isActive ? 10 : 6)
         .opacity(isInactive ? 0.4 : (disabled ? 0.5 : 1.0))
         .allowsHitTesting(!disabled || primaryAction != nil)
-        .padding(22) // quick step padding
+        .padding(.vertical, 22)
+        .padding(.horizontal, 11) // half of inter-item spacing to make gaps uniform
     }
 
     @ViewBuilder
