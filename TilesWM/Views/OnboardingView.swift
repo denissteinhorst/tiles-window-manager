@@ -40,8 +40,8 @@ struct OnboardingView: View {
             minWidth: 920,
             idealWidth: 1024,
             maxWidth: .infinity,
-            minHeight: 570,
-            idealHeight: 570,
+            minHeight: 580,
+            idealHeight: 580,
             maxHeight: .infinity,
             alignment: .top
         )
@@ -384,13 +384,14 @@ struct OnboardingView: View {
                     animationsDisabled: disableAnimations || !isFocused,
                     disabled: false,
                     accessory: AnyView(
-                        VStack(spacing: 0) {
+                        VStack(alignment: .leading, spacing: 2) {
                             Text("🟢Utility Key:")
                                 .font(.system(size: 10, weight: .medium))
                                 .foregroundStyle(.secondary)
 
                             UtilityKeyBadge(key: globalStore.global.utilityKey, forWhiteBackground: false)
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     ),
                     fixedHeight: quickStepHeight,
                     reportsHeight: true
