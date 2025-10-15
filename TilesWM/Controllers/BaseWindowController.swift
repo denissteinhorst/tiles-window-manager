@@ -4,7 +4,7 @@ import AppKit
 private let _debugStore_baseWindow = DebugStore.shared
 
 enum SettingsWindowMetrics {
-    static let minHeight: CGFloat = 570
+    static let minHeight: CGFloat = 590
     static let maxHeight: CGFloat = 1162
 }
 
@@ -168,18 +168,23 @@ class BaseWindowController: NSObject, NSWindowDelegate {
             window.titlebarAppearsTransparent = true
             window.styleMask.insert(.fullSizeContentView)
             window.isMovableByWindowBackground = true
-
-            window.styleMask.remove(.resizable)
+            // Allow resizing but keep the look & focus behavior tailored for onboarding
+            window.styleMask.insert(.resizable)
             window.styleMask.remove(.miniaturizable)
             window.standardWindowButton(.miniaturizeButton)?.isHidden = true
             window.standardWindowButton(.zoomButton)?.isHidden = true
             // Keep default window level so the macOS Accessibility prompt can surface above onboarding
-            // Enforce fixed size 920x540 for the onboarding modal
+            // Resizable onboarding: enforce a minimum, let users enlarge freely
             let w = Theme.Window.onboarding.width
             let h = Theme.Window.onboarding.height
             window.setContentSize(NSSize(width: w, height: h))
+            // Do not allow smaller than the designed size
             window.minSize = NSSize(width: w, height: h)
-            window.maxSize = NSSize(width: w, height: h)
+            window.contentMinSize = NSSize(width: w, height: h)
+            // Allow generous maximum growth; content will stay centered with whitespace
+            let max = NSSize(width: 10000, height: 10000)
+            window.maxSize = max
+            window.contentMaxSize = max
             try centerWindowOnActiveScreen(window)
         default:
             try centerWindowOnScreen(window)

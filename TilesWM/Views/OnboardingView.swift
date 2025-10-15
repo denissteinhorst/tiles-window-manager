@@ -31,19 +31,26 @@ struct OnboardingView: View {
             backgroundLayer(accent: colorStore.accentColor, isFocused: isFocused)
 
             if showCompletionScreen {
+                // Completion screen is already vertically centered via Spacers
                 completionView(accent: accent)
             } else {
-                onboardingContent(accent: accent)
+                // Keep the existing layout but center the whole block in any extra space
+                VStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    onboardingContent(accent: accent)
+                    Spacer(minLength: 0)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
             }
         }
         .frame(
-            minWidth: 920,
+            minWidth: Theme.Window.onboarding.width,
             idealWidth: 1024,
             maxWidth: .infinity,
-            minHeight: 580,
-            idealHeight: 580,
+            minHeight: Theme.Window.onboarding.height,
+            idealHeight: Theme.Window.onboarding.height,
             maxHeight: .infinity,
-            alignment: .top
+            alignment: .center
         )
         .accentColor(isFocused ? colorStore.accentColor : .secondary)
         .tint(isFocused ? colorStore.accentColor : .secondary)
@@ -252,7 +259,7 @@ struct OnboardingView: View {
                 .stroke(accent.opacity(0.12), lineWidth: 1)
         )
         .shadow(color: accent.opacity(0.12), radius: 18, x: 0, y: 12)
-        .padding(.top, 12)
+        .padding(.top, 9)
         .padding(.horizontal, 36)
         .padding(.bottom, -16)
     }
