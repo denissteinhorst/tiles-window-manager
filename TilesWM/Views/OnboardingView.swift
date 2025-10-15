@@ -45,7 +45,7 @@ struct OnboardingView: View {
         }
         .frame(
             minWidth: Theme.Window.onboarding.width,
-            idealWidth: 1024,
+            idealWidth: Theme.Window.onboarding.width,
             maxWidth: .infinity,
             minHeight: Theme.Window.onboarding.height,
             idealHeight: Theme.Window.onboarding.height,
@@ -96,7 +96,8 @@ struct OnboardingView: View {
             quickStartStrip(accent: accent)
             footer
         }
-        .frame(maxWidth: 1024, alignment: .topLeading)
+        // Keep content width fixed to the designed onboarding width so it doesn't reflow
+        .frame(width: Theme.Window.onboarding.width, alignment: .topLeading)
     }
 
     private func completionView(accent: Color) -> some View {
