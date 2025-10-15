@@ -148,6 +148,18 @@ class BaseWindowController: NSObject, NSWindowDelegate {
         dismissMenuBarAndFocus(targetWindow: window)
 
         self.currentWindow = window
+
+        // After initial presentation, relax the minimum size for onboarding so it can scale down
+        if windowType == .onboarding {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                let w = Theme.Window.onboarding.width
+                let h = Theme.Window.onboarding.height
+                let minW = max(480, w * 0.6)
+                let minH = max(360, h * 0.6)
+                window.minSize = NSSize(width: minW, height: minH)
+                window.contentMinSize = NSSize(width: minW, height: minH)
+            }
+        }
     }
 
     private func configureWindow(_ window: NSWindow, title: String) throws {
@@ -177,12 +189,14 @@ class BaseWindowController: NSObject, NSWindowDelegate {
             // Resizable onboarding: allow smaller than the designed base so content can scale down
             let w = Theme.Window.onboarding.width
             let h = Theme.Window.onboarding.height
-            window.setContentSize(NSSize(width: w, height: h))
-            // Allow going smaller to trigger scale-down behavior in SwiftUI view
-            let minW = max(480, w * 0.6)
-            let minH = max(360, h * 0.6)
-            window.minSize = NSSize(width: minW, height: minH)
-            window.contentMinSize = NSSize(width: minW, height: minH)
+            // Start slightly larger than designed (+15pt on each side) to ensure scale=100%
+            let startW = w + 30
+            let startH = h + 30
+            window.setContentSize(NSSize(width: startW, height: startH))
+            // Ensure initial min size equals designed size (not the larger start size)
+            // so we still allow shrinking to the designed baseline and downscaling later
+            window.minSize = NSSize(width: w, height: h)
+            window.contentMinSize = NSSize(width: w, height: h)
             // Allow generous maximum growth; content will stay centered with whitespace
             let max = NSSize(width: 10000, height: 10000)
             window.maxSize = max
