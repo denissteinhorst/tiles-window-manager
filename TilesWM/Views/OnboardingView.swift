@@ -40,8 +40,8 @@ struct OnboardingView: View {
             minWidth: 920,
             idealWidth: 1024,
             maxWidth: .infinity,
-            minHeight: 580,
-            idealHeight: 680,
+            minHeight: 560,
+            idealHeight: 560,
             maxHeight: .infinity,
             alignment: .top
         )
@@ -84,23 +84,17 @@ struct OnboardingView: View {
     }
 
     private func onboardingContent(accent: Color) -> some View {
-        VStack(alignment: .leading, spacing: 20) {
+        VStack(alignment: .leading, spacing: 36) {
             heroHeader(accent: accent)
-
             quickStartStrip(accent: accent)
-
             footer
         }
-        .padding(.horizontal, 36)
-        // Raise hero section closer to the top
-        .padding(.top, 10)
-        .padding(.bottom, 28)
         .frame(maxWidth: 1024, alignment: .topLeading)
     }
 
     private func completionView(accent: Color) -> some View {
         VStack(spacing: 0) {
-            Spacer()
+            Spacer(minLength: 0)
 
             VStack(spacing: 20) {
                 Image(systemName: "sparkles.rectangle.stack")
@@ -118,7 +112,6 @@ struct OnboardingView: View {
                     .multilineTextAlignment(.center)
                     .lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 50)
 
                 HStack(spacing: 4) {
                     Text("🟢Help is just a tap away. Visit")
@@ -138,8 +131,6 @@ struct OnboardingView: View {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.vertical, 48)
-            .padding(.horizontal, 60)
             .frame(maxWidth: 720)
             .background(
                 RoundedRectangle(cornerRadius: 28, style: .continuous)
@@ -152,7 +143,7 @@ struct OnboardingView: View {
             .shadow(color: accent.opacity(0.22), radius: 30, x: 0, y: 22)
             .frame(maxWidth: .infinity)
 
-            Spacer()
+            Spacer(minLength: 0)
 
             Button("🟢Finish Onboarding") {
                 globalStore.updateSuppressOnboarding(true)
@@ -162,10 +153,8 @@ struct OnboardingView: View {
             .buttonBorderShape(.capsule)
             .controlSize(.large)
             .keyboardShortcut(.defaultAction)
-            .padding(.bottom, 48)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(.vertical, 48)
         .transition(.opacity.combined(with: .scale))
     }
 
@@ -173,11 +162,13 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 0) {
             Divider()
                 .opacity(0.35)
+                .padding(.top, -16)
+                .padding(.horizontal, 36)
 
             HStack(alignment: .bottom, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
                     Toggle(isOn: $disableAnimations) {
-                        Text("🟢Disable Animations")
+                        Text("🟢Disable Animations & Effects")
                     }
                     .toggleStyle(.checkbox)
                     .font(.system(size: 13))
@@ -190,13 +181,13 @@ struct OnboardingView: View {
 
                         Text("|")
                             .foregroundStyle(.secondary)
-                            .padding(.horizontal, 3)
 
                         Text("🟢Tap Settings ▸ General to revisit the onboarding whenever you want.")
                             .font(.system(size: 13))
                             .foregroundColor(.secondary)
                     }
                 }
+                .padding(.horizontal, 36)
 
                 Spacer()
 
@@ -207,8 +198,8 @@ struct OnboardingView: View {
                 .buttonBorderShape(.capsule)
                 .controlSize(.large)
                 .keyboardShortcut(.defaultAction)
+                .padding(.trailing, 36)
             }
-            .padding(.top, 16)
         }
     }
 
@@ -228,40 +219,29 @@ struct OnboardingView: View {
         }
     }
 
-    // removed: dynamic hero step tracking
-    // Removed dynamic hero step tracking (replaced by static app icon)
-
     private func heroHeader(accent: Color) -> some View {
-        HStack(alignment: .top, spacing: 32) {
+        HStack(alignment: .top, spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
-                // Title - aligned to top of icon
-                Text("🟢Welcome to TilesWM")
-                    .font(.system(size: 28, weight: .bold, design: .rounded))
-                    .alignmentGuide(.top) { d in d[.top] }
+                Text("🟢Welcome to Tiles – Your New Window Manager")
+                    .font(.system(size: 24, weight: .bold, design: .rounded))
+                    .padding(.top, 28)
+                    .padding(.leading, 36)
 
-                Spacer()
-                    .frame(height: 16)
-
-                // Subtitle
-                Text("🟢The Window Manager built around You. - The Way You Work. Effortless.")
-                    .font(.system(size: 14, weight: .medium))
+                Text("🟢This quick tour walks you through setting up TilesWM and mastering the essential controls.")
+                    .font(.system(size: 14, weight: .light))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .lineSpacing(1.5)
+                    .padding(.top, 12)
+                    .padding(.leading, 36)
 
-                Spacer(minLength: 16)
-
-                // Language selector - aligned to bottom of icon
                 languageSelector(accent: accent)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .frame(height: 180) // Match icon height exactly
-
-            // App icon
+            .padding(8)
             appHeroIconView()
-                .frame(width: 180, height: 180)
+                .frame(width: 196, height: 196)
+                .padding(20)
         }
-        .padding(24)
         .background(
             RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .fill(.ultraThinMaterial)
@@ -271,6 +251,9 @@ struct OnboardingView: View {
                 .stroke(accent.opacity(0.12), lineWidth: 1)
         )
         .shadow(color: accent.opacity(0.12), radius: 18, x: 0, y: 12)
+        .padding(.top, 12)
+        .padding(.horizontal, 36)
+        .padding(.bottom, -16)
     }
 
     @ViewBuilder
@@ -278,15 +261,14 @@ struct OnboardingView: View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("🟢Pick a language to get started")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.primary)
 
                 Text("🟢You can change this anytime in Settings")
-                    .font(.system(size: 10, weight: .regular))
+                    .font(.system(size: 12, weight: .regular))
                     .foregroundStyle(.secondary)
             }
-
-            Spacer(minLength: 0)
+            .padding(12)
 
             selectBox(
                 title: "🟢Language",
@@ -295,9 +277,8 @@ struct OnboardingView: View {
             ) { language in
                 globalStore.updateLanguage(language)
             }
+            .padding(.trailing, 18)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
         .background(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .fill(accent.opacity(0.08))
@@ -306,9 +287,11 @@ struct OnboardingView: View {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .stroke(accent.opacity(0.2), lineWidth: 0.5)
         )
+        .padding(.leading, 34)
+        .padding(.trailing, 30)
+        .padding(.top, 26)
     }
 
-    // App icon helper for hero area (inline to ensure scope)
     @ViewBuilder
     private func appHeroIconView() -> some View {
         let icon: NSImage = NSImage(named: "TilesWmAppIcon")
@@ -324,37 +307,6 @@ struct OnboardingView: View {
             .shadow(color: .black.opacity(0.1), radius: 8, x: 0, y: 4)
     }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-    // Removed hero helper visuals and step-specific content (replaced by static app icon)
-
     private func quickStartStrip(accent: Color) -> some View {
         let hasPerm = globalStore.global.hasAccessibilityPerm
         let hasProfile = !profileStore.profiles.isEmpty
@@ -369,7 +321,7 @@ struct OnboardingView: View {
         let isFocused = focusModel.isFocused
 
         return VStack(spacing: 0) {
-            HStack(spacing: 18) {
+            HStack(spacing: 0) {
                 // Step 1 — Accessibility permission
                 QuickStepItem(
                     index: 1,
@@ -425,7 +377,7 @@ struct OnboardingView: View {
                     animationsDisabled: disableAnimations || !isFocused,
                     disabled: false,
                     accessory: AnyView(
-                        HStack(spacing: 4) {
+                        HStack(spacing: 0) {
                             Text("🟢Utility Key:")
                                 .font(.system(size: 13, weight: .medium))
                                 .foregroundStyle(.secondary)
@@ -438,14 +390,12 @@ struct OnboardingView: View {
                 )
             }
         }
-        .padding(.vertical, 18)
-        .padding(.horizontal, 20)
         .background(
-            RoundedRectangle(cornerRadius: 26, style: .continuous)
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .fill(.regularMaterial)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 26, style: .continuous)
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .stroke(accent.opacity(0.18), lineWidth: 1.5)
         )
         .shadow(color: accent.opacity(0.14), radius: 24, x: 0, y: 14)
@@ -456,11 +406,11 @@ struct OnboardingView: View {
                 quickStepHeight = newHeight
             }
         }
+        .padding(.horizontal, 36)
+
     }
 
     private func handleTileApplied(_ notification: Notification) {
-        // Mark step 3 as complete whenever ANY window gets tiled
-        // This allows users to test the tiling feature with any window
         step3Completed = true
 
         guard !showCompletionScreen else { return }
@@ -475,8 +425,6 @@ struct OnboardingView: View {
         }
     }
 
-
-
     private func backgroundLayer(accent: Color, isFocused: Bool) -> some View {
         GeometryReader { proxy in
             let width = max(proxy.size.width, 1)
@@ -489,7 +437,8 @@ struct OnboardingView: View {
             gradient
                 .overlay(
                     ZStack {
-                        if isFocused {
+                        // Only render expensive blur effects when animations are enabled and focused
+                        if isFocused && !disableAnimations {
                             Circle()
                                 .fill(accent.opacity(0.18))
                                 .frame(width: max(width * 0.6, 360))
@@ -550,8 +499,10 @@ private struct QuickStepItem: View {
     }
 
     private var content: some View {
-        HStack(alignment: .top, spacing: 16) {
+        HStack(alignment: .top, spacing: 0) {
             stepBadge
+            .padding(.leading, 12)
+            .padding(.top, 12)
 
             VStack(alignment: .leading, spacing: 10) {
                 Text(title)
@@ -569,16 +520,15 @@ private struct QuickStepItem: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(12)
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 14)
         .background(
             Group {
                 if isInactive {
-                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
                         .fill(.clear)
                 } else {
-                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
                         .fill(.thinMaterial)
                 }
             }
@@ -586,7 +536,7 @@ private struct QuickStepItem: View {
         .overlay(
             ZStack {
                 // Base subtle border - colorless and semi-transparent when inactive
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
                     .stroke(
                         isInactive
                             ? Color.primary.opacity(0.1)
@@ -594,19 +544,11 @@ private struct QuickStepItem: View {
                         lineWidth: 1.2
                     )
 
-                // Apple-like glow when active: animated "magic" glow by default, static glow if animations disabled
-                if isActive {
-                    if animationsDisabled {
-                        RoundedRectangle(cornerRadius: 20, style: .continuous)
-                            .stroke(accent.opacity(0.7), lineWidth: 2.5)
-                            .shadow(color: accent.opacity(0.55), radius: 16)
-                            .shadow(color: accent.opacity(0.30), radius: 28)
-                            .padding(-3)
-                    } else {
-                        ZStack {
-                            MagicGlow(cornerRadius: 20, color: accent)
-                            RunningBorderGlow(cornerRadius: 20, color: accent)
-                        }
+                // Apple-like glow when active: only shown when animations are enabled
+                if isActive && !animationsDisabled {
+                    ZStack {
+                        MagicGlow(cornerRadius: 22, color: accent)
+                        RunningBorderGlow(cornerRadius: 22, color: accent)
                     }
                 }
             }
@@ -614,6 +556,7 @@ private struct QuickStepItem: View {
         .shadow(color: isActive ? accent.opacity(0.25) : Color.black.opacity(0.08), radius: isActive ? 20 : 12, x: 0, y: isActive ? 10 : 6)
         .opacity(isInactive ? 0.4 : (disabled ? 0.5 : 1.0))
         .allowsHitTesting(!disabled || primaryAction != nil)
+        .padding(22) // quick step padding
     }
 
     @ViewBuilder
@@ -648,7 +591,6 @@ private struct QuickStepItem: View {
                     .disabled(disabled)
             }
         }
-        .padding(.top, 6)
     }
 
     private var stepGradient: LinearGradient {
@@ -690,16 +632,12 @@ private struct QuickStepItem: View {
     }
 }
 
-// Animated Apple-like magic glow used for the active step
-// Animated Apple-like magic glow used for the active step
-// Uses shared glow components defined in Views/Components/GlowEffects.swift
-
 private struct UtilityKeyBadge: View {
     let key: UtilityKey
     var forWhiteBackground: Bool = false
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 12) {
             ForEach(keyTokens, id: \.self) { token in
                 KeyboardKeycap(label: token, forWhiteBackground: forWhiteBackground)
             }
@@ -735,4 +673,16 @@ private struct KeyboardKeycap: View {
     }
 }
 
-// Removed top-level AppHeroIcon; using inline helper within OnboardingView instead
+#Preview("Onboarding") {
+    // Create a preview-specific focus model that disables animations
+    let focusModel = OnboardingFocusModel()
+
+    return OnboardingView(
+        focusModel: focusModel,
+        onCloseRequested: { }
+    )
+    .onAppear {
+        // Disable animations in preview for better performance
+        GlobalStore.shared.updateAnimationsDisabled(true)
+    }
+}
