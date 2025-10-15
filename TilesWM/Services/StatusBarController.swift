@@ -25,7 +25,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     // All right-aligned helpers (shortcuts, header link) should end at MenuRightColumnX.
 
     private override init() {
-        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         super.init()
         menu.delegate = self
         statusItem.menu = menu
@@ -37,9 +37,59 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
     private func configureStatusItem() {
         guard let button = statusItem.button else { return }
-        button.image = NSImage(systemSymbolName: "rectangle.grid.2x2", accessibilityDescription: "TilesWM")
-        button.image?.isTemplate = true
+        // Load a template image from the asset catalog for the status bar icon.
+        // Note: NSImage(systemSymbolName:) only works with SF Symbols, not asset names.
+        if let img = loadStatusBarImage() {
+            button.image = img
+        } else {
+            // Fallback to an SF Symbol so there is always a visible icon during development
+            let fallback = NSImage(systemSymbolName: "square.grid.2x2", accessibilityDescription: "TilesWM")
+            fallback?.isTemplate = true
+            button.image = fallback
+        }
+        button.imagePosition = .imageOnly
+    // Let the system supply the standard menu bar tint (darker than .labelColor);
+    // do not override tint for template images so it matches other status items.
+    button.contentTintColor = nil
+        button.imageScaling = .scaleProportionallyDown
         button.toolTip = "TilesWM"
+    }
+
+    private func loadStatusBarImage() -> NSImage? {
+        // 1) Prefer the new dedicated imageset name: trayIcon (template glyph recommended)
+        if let glyph = NSImage(named: "trayIcon") {
+            glyph.isTemplate = true
+            return glyph
+        }
+        // 2) Accept a classic 18x18 asset and treat as template for proper tinting
+        if let exact = NSImage(named: "18x18") {
+            exact.isTemplate = true
+            return exact
+        }
+        // 3) Generic fallbacks; render as template and resize to standard 18pt if needed
+        let fallbacks = ["StatusBarIcon", "TrayIcon", "MenuBarIcon"]
+        for name in fallbacks {
+            if let src = NSImage(named: name) {
+                src.isTemplate = true
+                return resizedForStatusBar(src)
+            }
+        }
+        return nil
+    }
+
+    private func resizedForStatusBar(_ image: NSImage, target: CGFloat = 18) -> NSImage {
+        let finalSize = NSSize(width: target, height: target)
+        let newImg = NSImage(size: finalSize)
+        newImg.isTemplate = image.isTemplate
+        newImg.lockFocus()
+        NSColor.clear.set()
+        NSBezierPath(rect: NSRect(origin: .zero, size: finalSize)).fill()
+        let aspect = min(target / max(1, image.size.width), target / max(1, image.size.height))
+        let drawSize = NSSize(width: image.size.width * aspect, height: image.size.height * aspect)
+        let drawOrigin = NSPoint(x: (target - drawSize.width)/2, y: (target - drawSize.height)/2)
+        image.draw(in: NSRect(origin: drawOrigin, size: drawSize), from: .zero, operation: .sourceOver, fraction: 1.0)
+        newImg.unlockFocus()
+        return newImg
     }
 
     private func rebuildMenu() {
@@ -47,7 +97,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
         // Title / Header: standard item with right-aligned external link icon, aligned to common right column
     let header = NSMenuItem()
-    header.view = MenuHeaderView(title: "Tiles: Window Manager", link: "https://www.steinhorst.dev/tileswm")
+    header.view = MenuHeaderView(title: "Tiles: Window Manager", link: "https://www.tileswm.app")
     header.isEnabled = true
     menu.addItem(header)
         menu.addItem(.separator())
@@ -309,7 +359,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     }
 
     @objc private func openWebsite() {
-        if let url = URL(string: "https://www.steinhorst.dev/tileswm") {
+        if let url = URL(string: "https://www.tileswm.app") {
             NSWorkspace.shared.open(url)
         }
     }

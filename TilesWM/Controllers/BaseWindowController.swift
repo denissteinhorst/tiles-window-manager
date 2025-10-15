@@ -195,13 +195,12 @@ class BaseWindowController: NSObject, NSWindowDelegate {
         }
 
         // Activate app and set focus. Activation may temporarily switch the
-        // activationPolicy. For all windows EXCEPT the Settings window we keep the
-        // accessory (no Dock icon) mode. When showing Settings we intentionally
-        // switch to .regular so a Dock icon appears while it is open.
+        // activationPolicy. For Settings and Onboarding windows we show a Dock icon (.regular)
+        // to ensure proper focus and window management. For other windows we stay in .accessory mode.
         NSApp.activate(ignoringOtherApps: true)
         DispatchQueue.main.async { [windowType] in
-            // If the Settings window is visible, keep activation policy at .regular
-            // so auxiliary windows like Onboarding can reliably gain focus.
+            // If the Settings or Onboarding window is visible, keep activation policy at .regular
+            // so these important windows can reliably gain focus and show in the Dock.
             let settingsVisible: Bool = {
                 if let controller = BaseWindowController.activeWindows[.settings],
                    let win = controller.window {
@@ -210,13 +209,21 @@ class BaseWindowController: NSObject, NSWindowDelegate {
                 return false
             }()
 
+            let onboardingVisible: Bool = {
+                if let controller = BaseWindowController.activeWindows[.onboarding],
+                   let win = controller.window {
+                    return win.isVisible && !win.isMiniaturized
+                }
+                return false
+            }()
+
             switch windowType {
-            case .settings:
+            case .settings, .onboarding:
                 if NSApp.activationPolicy() != .regular {
                     NSApp.setActivationPolicy(.regular)
                 }
             default:
-                if settingsVisible {
+                if settingsVisible || onboardingVisible {
                     if NSApp.activationPolicy() != .regular {
                         NSApp.setActivationPolicy(.regular)
                     }
@@ -242,12 +249,18 @@ class BaseWindowController: NSObject, NSWindowDelegate {
 
         cleanupResources()
 
-        // If the Settings window is closing, revert to accessory (no Dock icon)
-        // after the close completes. (If in future multiple windows require a
-        // Dock icon, this logic could be expanded to check remaining visibles.)
-        if windowType == .settings {
+        // If the Settings or Onboarding window is closing, check if there are any other
+        // windows that require .regular mode. If not, revert to accessory (no Dock icon).
+        if windowType == .settings || windowType == .onboarding {
             DispatchQueue.main.async {
-                if NSApp.activationPolicy() != .accessory {
+                // Check if any Settings or Onboarding windows remain visible
+                let hasVisibleRegularWindow = BaseWindowController.activeWindows.contains { type, controller in
+                    (type == .settings || type == .onboarding) &&
+                    controller.window?.isVisible == true &&
+                    controller.window?.isMiniaturized == false
+                }
+
+                if !hasVisibleRegularWindow && NSApp.activationPolicy() != .accessory {
                     NSApp.setActivationPolicy(.accessory)
                 }
             }

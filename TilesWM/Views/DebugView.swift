@@ -108,7 +108,7 @@ struct DebugView: View {
                 Spacer()
 
                 Button {
-                    if let url = URL(string: "https://bugsink.steinhorst.dev") {
+                    if let url = URL(string: "https://www.tileswm.app/bug-report") {
                         NSWorkspace.shared.open(url)
                         debugStore.addMessage(
                             source: "DebugView",
