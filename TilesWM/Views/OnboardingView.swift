@@ -268,8 +268,14 @@ struct OnboardingView: View {
                 Text("🟢You can change this anytime in Settings")
                     .font(.system(size: 12, weight: .regular))
                     .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.leading)
+                    .lineLimit(nil)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .layoutPriority(1)
             }
             .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .layoutPriority(1)
 
             selectBox(
                 title: "🟢Language",
@@ -378,9 +384,9 @@ struct OnboardingView: View {
                     animationsDisabled: disableAnimations || !isFocused,
                     disabled: false,
                     accessory: AnyView(
-                        HStack(spacing: 0) {
+                        VStack(spacing: 0) {
                             Text("🟢Utility Key:")
-                                .font(.system(size: 13, weight: .medium))
+                                .font(.system(size: 10, weight: .medium))
                                 .foregroundStyle(.secondary)
 
                             UtilityKeyBadge(key: globalStore.global.utilityKey, forWhiteBackground: false)
