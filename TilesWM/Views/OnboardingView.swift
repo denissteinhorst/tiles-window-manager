@@ -30,28 +30,30 @@ struct OnboardingView: View {
         return ZStack {
             backgroundLayer(accent: colorStore.accentColor, isFocused: isFocused)
 
-            if showCompletionScreen {
-                // Completion screen is already vertically centered via Spacers
-                completionView(accent: accent)
-            } else {
-                // Keep the existing layout but center the whole block in any extra space
-                VStack(spacing: 0) {
-                    Spacer(minLength: 0)
-                    onboardingContent(accent: accent)
-                    Spacer(minLength: 0)
+            // Scale-to-fit container: keeps alignment/layout while shrinking when window is smaller
+            GeometryReader { proxy in
+                let baseWidth = Theme.Window.onboarding.width
+                let baseHeight = Theme.Window.onboarding.height
+                let sx = max(0.01, proxy.size.width / max(1, baseWidth))
+                let sy = max(0.01, proxy.size.height / max(1, baseHeight))
+                let scale = min(min(sx, sy), 1.0) // only scale down, never above 1
+
+                ZStack {
+                    if showCompletionScreen {
+                        // Completion screen centers itself inside the base frame
+                        completionView(accent: accent)
+                    } else {
+                        // Original onboarding content
+                        onboardingContent(accent: accent)
+                    }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                // Lay out content at designed size, then scale uniformly and center in available space
+                .frame(width: baseWidth, height: baseHeight, alignment: .center)
+                .scaleEffect(scale, anchor: .center)
+                .frame(width: proxy.size.width, height: proxy.size.height, alignment: .center)
             }
         }
-        .frame(
-            minWidth: Theme.Window.onboarding.width,
-            idealWidth: Theme.Window.onboarding.width,
-            maxWidth: .infinity,
-            minHeight: Theme.Window.onboarding.height,
-            idealHeight: Theme.Window.onboarding.height,
-            maxHeight: .infinity,
-            alignment: .center
-        )
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
         .accentColor(isFocused ? colorStore.accentColor : .secondary)
         .tint(isFocused ? colorStore.accentColor : .secondary)
         .onAppear {
@@ -96,7 +98,7 @@ struct OnboardingView: View {
             quickStartStrip(accent: accent)
             footer
         }
-        // Keep content width fixed to the designed onboarding width so it doesn't reflow
+        // Keep content width fixed to the designed onboarding width inside the scaler
         .frame(width: Theme.Window.onboarding.width, alignment: .topLeading)
     }
 
