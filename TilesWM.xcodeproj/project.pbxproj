@@ -24,13 +24,13 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		115B1BC32D671521003DA16C /* tileswm.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = tileswm.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		115B1BC32D671521003DA16C /* TilesWM.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TilesWM.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		115B1BC52D671521003DA16C /* tileswm */ = {
+		115B1BC52D671521003DA16C /* TilesWM */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = tileswm;
+			path = TilesWM;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -50,7 +50,7 @@
 		115B1BBA2D671521003DA16C = {
 			isa = PBXGroup;
 			children = (
-				115B1BC52D671521003DA16C /* tileswm */,
+				115B1BC52D671521003DA16C /* TilesWM */,
 				115B1BC42D671521003DA16C /* Products */,
 			);
 			sourceTree = "<group>";
@@ -58,7 +58,7 @@
 		115B1BC42D671521003DA16C /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				115B1BC32D671521003DA16C /* tileswm.app */,
+				115B1BC32D671521003DA16C /* TilesWM.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -66,9 +66,9 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		115B1BC22D671521003DA16C /* tileswm */ = {
+		115B1BC22D671521003DA16C /* TilesWM */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 115B1BE82D671521003DA16C /* Build configuration list for PBXNativeTarget "tileswm" */;
+			buildConfigurationList = 115B1BE82D671521003DA16C /* Build configuration list for PBXNativeTarget "TilesWM" */;
 			buildPhases = (
 				115B1BBF2D671521003DA16C /* Sources */,
 				115B1BC02D671521003DA16C /* Frameworks */,
@@ -80,14 +80,14 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
-				115B1BC52D671521003DA16C /* tileswm */,
+				115B1BC52D671521003DA16C /* TilesWM */,
 			);
-			name = tileswm;
+			name = TilesWM;
 			packageProductDependencies = (
 				11E5BE4C2E8BA4AD00EF78A2 /* SQLite */,
 			);
 			productName = tileswm;
-			productReference = 115B1BC32D671521003DA16C /* tileswm.app */;
+			productReference = 115B1BC32D671521003DA16C /* TilesWM.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -105,7 +105,7 @@
 					};
 				};
 			};
-			buildConfigurationList = 115B1BBE2D671521003DA16C /* Build configuration list for PBXProject "tileswm" */;
+			buildConfigurationList = 115B1BBE2D671521003DA16C /* Build configuration list for PBXProject "TilesWM" */;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -122,7 +122,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				115B1BC22D671521003DA16C /* tileswm */,
+				115B1BC22D671521003DA16C /* TilesWM */,
 			);
 		};
 /* End PBXProject section */
@@ -339,7 +339,7 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		115B1BBE2D671521003DA16C /* Build configuration list for PBXProject "tileswm" */ = {
+		115B1BBE2D671521003DA16C /* Build configuration list for PBXProject "TilesWM" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				115B1BE62D671521003DA16C /* Debug */,
@@ -348,7 +348,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		115B1BE82D671521003DA16C /* Build configuration list for PBXNativeTarget "tileswm" */ = {
+		115B1BE82D671521003DA16C /* Build configuration list for PBXNativeTarget "TilesWM" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				115B1BE92D671521003DA16C /* Debug */,
