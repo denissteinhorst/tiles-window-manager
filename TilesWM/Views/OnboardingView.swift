@@ -453,9 +453,12 @@ struct OnboardingView: View {
                     accent: accent,
                     isActive: isFocused && step1Complete && !step2Complete,
                     isComplete: step2Complete,
-                    isInactive: step2Complete,
+                    // Only active once Accessibility permission (step 1) is granted
+                    // Remains inactive after completion as well
+                    isInactive: (!step1Complete) || step2Complete,
                     animationsDisabled: disableAnimations || !isFocused,
-                    disabled: step2Complete,
+                    // Disable interactions until AX permission is granted or once completed
+                    disabled: (!step1Complete) || step2Complete,
                     primaryButtonTitle: "🟢Open Profiles",
                     primaryAction: {
                         do {
@@ -473,7 +476,7 @@ struct OnboardingView: View {
                 QuickStepItem(
                     index: 3,
                     title: "🟢Try it out",
-                    detail: "🟢Hold Utility-Key while dragging this window around — release the Mouse on a tile and it snaps instantly.",
+                    detail: "🟢Hold the utility key while dragging this onboarding window — release over a highlighted tile to snap it into place instantly.",
                     accent: accent,
                     isActive: isFocused && step2Complete && !step3Complete,
                     isComplete: step3Complete,

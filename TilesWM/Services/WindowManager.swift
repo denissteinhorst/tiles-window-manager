@@ -52,6 +52,7 @@ class WindowManager {
     private var activeDraggingAXWindow: AXUIElement? // Cached AX window during an active drag
     private var lastExternalWindowPID: pid_t?        // Last successfully targeted non-self application PID
     private var wasDraggingSelfWindow: Bool = false  // Whether the current drag originated from our own (TilesWM) window
+    private var isDraggingOnboardingWindow: Bool = false // Whether the current drag is on the onboarding window
     private var manualAccessibilityEnabledPIDs: Set<pid_t> = []
     private let manualAccessibilityLock = NSLock()
 
@@ -222,6 +223,7 @@ class WindowManager {
             guard let self = self else { return }
             // Avoid creating multiple timers
             if self.observerTimer != nil { return }
+            self.isDraggingOnboardingWindow = false
             let timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
                 self?.mainObserver()
             }
@@ -242,6 +244,7 @@ class WindowManager {
             guard let self = self else { return }
             self.observerTimer?.invalidate()
             self.observerTimer = nil
+            self.isDraggingOnboardingWindow = false
 
             self.debugStore.addMessage(
                 source: "WindowManager",
@@ -779,90 +782,104 @@ class WindowManager {
         let app = resolvedPair.app
         let window = resolvedPair.window
 
-        // If we accidentally captured our own app window, attempt a deterministic fallback sequence
+        // If we captured our own app window, allow it when it's the Onboarding window; otherwise fall back
         if let bundleID = Bundle.main.bundleIdentifier, app.bundleIdentifier == bundleID {
-            debugStore.addMessage(
-                source: "WindowManager",
-                message: "Captured self window unexpectedly. Initiating fallback selection (CGWindow + history).",
-                group: "Informal"
-            )
-            // Do not proceed if the drag originated from our own window — never resize other apps in that case
-            if wasDraggingSelfWindow {
+            let isOnboardingKeyWindow: Bool = {
+                if let keyWin = NSApp.keyWindow { return keyWin.title == Theme.Window.onboarding.title }
+                return false
+            }()
+
+            if isOnboardingKeyWindow {
                 debugStore.addMessage(
                     source: "WindowManager",
-                    message: "Abort resize: TilesWM window involved; not falling back to any other app.",
+                    message: "Proceeding to resize TilesWM Onboarding window via AX (self target).",
+                    group: "Informal"
+                )
+                // Continue without falling back; we'll resize the captured onboarding window below
+            } else {
+                debugStore.addMessage(
+                    source: "WindowManager",
+                    message: "Captured self window unexpectedly. Initiating fallback selection (CGWindow + history).",
+                    group: "Informal"
+                )
+                // Do not proceed if the drag originated from our own window — never resize other apps in that case
+                if wasDraggingSelfWindow {
+                    debugStore.addMessage(
+                        source: "WindowManager",
+                        message: "Abort resize: TilesWM window involved; not falling back to any other app.",
+                        group: "Error"
+                    )
+                    return
+                }
+
+                func windowForApp(_ candidate: NSRunningApplication) -> AXUIElement? {
+                    resolveWindowElement(for: candidate)
+                }
+
+                // Priority 0: GlobalStore activeWindowPid (if present, external, and different from self)
+                if let activePidStr = globalStore.global.activeWindowPid,
+                   let activePid = pid_t(activePidStr), activePid > 0,
+                   let activeApp = NSRunningApplication(processIdentifier: activePid),
+                   activeApp.bundleIdentifier != bundleID,
+                   let activeWin = windowForApp(activeApp) {
+                    lastExternalWindowPID = activePid
+                    debugStore.addMessage(
+                        source: "WindowManager",
+                        message: "Fallback (GlobalStore.activeWindowPid) -> \(activeApp.localizedName ?? "Unknown") PID=\(activePid)",
+                        group: "Informal"
+                    )
+                    return resizeWindowUsingAxApi(applicationPID: String(activePid), windowElement: activeWin, coordinates: coordinates, dimensions: dimensions)
+                }
+
+                // Priority 1: previously remembered PID (if still valid)
+                if let lastPid = lastExternalWindowPID,
+                   let remembered = NSRunningApplication(processIdentifier: lastPid),
+                   remembered.bundleIdentifier != bundleID,
+                   let rememberedWin = windowForApp(remembered) {
+                    debugStore.addMessage(
+                        source: "WindowManager",
+                        message: "Fallback (remembered PID) -> \(remembered.localizedName ?? "Unknown") PID=\(remembered.processIdentifier)",
+                        group: "Informal"
+                    )
+                    return resizeWindowUsingAxApi(applicationPID: String(remembered.processIdentifier), windowElement: rememberedWin, coordinates: coordinates, dimensions: dimensions)
+                }
+
+                // Priority 2: CGWindowList z-order (most reliable visual frontmost)
+                if let cgPid = frontmostExternalPID(),
+                   let cgApp = NSRunningApplication(processIdentifier: cgPid),
+                   let cgWin = windowForApp(cgApp) {
+                    lastExternalWindowPID = cgPid
+                    debugStore.addMessage(
+                        source: "WindowManager",
+                        message: "Fallback (CGWindowList) -> \(cgApp.localizedName ?? "Unknown") PID=\(cgPid)",
+                        group: "Informal"
+                    )
+                    return resizeWindowUsingAxApi(applicationPID: String(cgPid), windowElement: cgWin, coordinates: coordinates, dimensions: dimensions)
+                }
+
+                // Priority 3: any active non-self regular app
+                let activeNonSelf = NSWorkspace.shared.runningApplications
+                    .filter { $0.isActive && $0.bundleIdentifier != bundleID }
+                    .sorted { $0.activationPolicy.rawValue < $1.activationPolicy.rawValue }
+                for candidate in activeNonSelf {
+                    if let altWindow = windowForApp(candidate) {
+                        lastExternalWindowPID = candidate.processIdentifier
+                        debugStore.addMessage(
+                            source: "WindowManager",
+                            message: "Fallback (active list) -> \(candidate.localizedName ?? "Unknown") PID=\(candidate.processIdentifier)",
+                            group: "Informal"
+                        )
+                        return resizeWindowUsingAxApi(applicationPID: String(candidate.processIdentifier), windowElement: altWindow, coordinates: coordinates, dimensions: dimensions)
+                    }
+                }
+
+                debugStore.addMessage(
+                    source: "WindowManager",
+                    message: "Fallback failed to identify external window. Aborting resize.",
                     group: "Error"
                 )
                 return
             }
-
-            func windowForApp(_ candidate: NSRunningApplication) -> AXUIElement? {
-                resolveWindowElement(for: candidate)
-            }
-
-            // Priority 0: GlobalStore activeWindowPid (if present, external, and different from self)
-            if let activePidStr = globalStore.global.activeWindowPid,
-               let activePid = pid_t(activePidStr), activePid > 0,
-               let activeApp = NSRunningApplication(processIdentifier: activePid),
-               activeApp.bundleIdentifier != bundleID,
-               let activeWin = windowForApp(activeApp) {
-                lastExternalWindowPID = activePid
-                debugStore.addMessage(
-                    source: "WindowManager",
-                    message: "Fallback (GlobalStore.activeWindowPid) -> \(activeApp.localizedName ?? "Unknown") PID=\(activePid)",
-                    group: "Informal"
-                )
-                return resizeWindowUsingAxApi(applicationPID: String(activePid), windowElement: activeWin, coordinates: coordinates, dimensions: dimensions)
-            }
-
-            // Priority 1: previously remembered PID (if still valid)
-            if let lastPid = lastExternalWindowPID,
-               let remembered = NSRunningApplication(processIdentifier: lastPid),
-               remembered.bundleIdentifier != bundleID,
-               let rememberedWin = windowForApp(remembered) {
-                debugStore.addMessage(
-                    source: "WindowManager",
-                    message: "Fallback (remembered PID) -> \(remembered.localizedName ?? "Unknown") PID=\(remembered.processIdentifier)",
-                    group: "Informal"
-                )
-                return resizeWindowUsingAxApi(applicationPID: String(remembered.processIdentifier), windowElement: rememberedWin, coordinates: coordinates, dimensions: dimensions)
-            }
-
-            // Priority 2: CGWindowList z-order (most reliable visual frontmost)
-            if let cgPid = frontmostExternalPID(),
-               let cgApp = NSRunningApplication(processIdentifier: cgPid),
-               let cgWin = windowForApp(cgApp) {
-                lastExternalWindowPID = cgPid
-                debugStore.addMessage(
-                    source: "WindowManager",
-                    message: "Fallback (CGWindowList) -> \(cgApp.localizedName ?? "Unknown") PID=\(cgPid)",
-                    group: "Informal"
-                )
-                return resizeWindowUsingAxApi(applicationPID: String(cgPid), windowElement: cgWin, coordinates: coordinates, dimensions: dimensions)
-            }
-
-            // Priority 3: any active non-self regular app
-            let activeNonSelf = NSWorkspace.shared.runningApplications
-                .filter { $0.isActive && $0.bundleIdentifier != bundleID }
-                .sorted { $0.activationPolicy.rawValue < $1.activationPolicy.rawValue }
-            for candidate in activeNonSelf {
-                if let altWindow = windowForApp(candidate) {
-                    lastExternalWindowPID = candidate.processIdentifier
-                    debugStore.addMessage(
-                        source: "WindowManager",
-                        message: "Fallback (active list) -> \(candidate.localizedName ?? "Unknown") PID=\(candidate.processIdentifier)",
-                        group: "Informal"
-                    )
-                    return resizeWindowUsingAxApi(applicationPID: String(candidate.processIdentifier), windowElement: altWindow, coordinates: coordinates, dimensions: dimensions)
-                }
-            }
-
-            debugStore.addMessage(
-                source: "WindowManager",
-                message: "Fallback failed to identify external window. Aborting resize.",
-                group: "Error"
-            )
-            return
         }
 
         // Update last external PID when we are resizing a non-self app window
@@ -1339,37 +1356,97 @@ class WindowManager {
             return
         }
 
-        // Never resize another window if the drag originated from our own app window
-        if wasDraggingSelfWindow {
+        // Determine if the active key window is the onboarding window
+        let isOnboardingKeyWindow: Bool = {
+            if isDraggingOnboardingWindow { return true }
+            if let keyWin = NSApp.keyWindow { return keyWin.title == Theme.Window.onboarding.title }
+            return false
+        }()
+        // Never resize other apps if the drag originated from our own window,
+        // but allow resizing our own Onboarding window so users can scale it with TilesWM.
+        if wasDraggingSelfWindow && !isOnboardingKeyWindow {
+            isDraggingOnboardingWindow = false
             debugStore.addMessage(
                 source: "WindowManager",
-                message: "Skipped resize because window not resizable — app=TilesWM",
+                message: "Abort resize: drag originated from TilesWM window (not onboarding).",
                 group: "Error"
             )
             return
         }
 
-        // Calculate coordinates and dimensions in GLOBAL by converting from monitor-local (no y-flip)
+        // Calculate target rect in GLOBAL top-left oriented coordinates by converting from monitor-local
         var x = tileToMaximize.startX
         var y = tileToMaximize.startY
         var width = tileToMaximize.endX - tileToMaximize.startX
         var height = tileToMaximize.endY - tileToMaximize.startY
-          let targetMonitorDevice = currentMatchedMonitorDevice ?? state.currentMonitorName
-          if let activeProfile = activeProfile,
-              let currentMonitor = activeProfile.monitors.first(where: { $0.device == targetMonitorDevice }),
-              let monitorID = MonitorManager.shared.displayID(forName: currentMonitor.device),
-           let runtimeMonitor = MonitorManager.shared.monitor(withID: monitorID) {
-            let global = runtimeMonitor.localToGlobal(CGRect(x: x, y: y, width: width, height: height))
-            x = global.minX; y = global.minY; width = global.width; height = global.height
-            // Adjust Y by menu bar height to account for editor-local coordinates excluding the menu bar region
-            let menuBarHeight = getMacOsTaskbarHeight(forMonitor: currentMonitor.device)
+        let targetMonitorDevice = currentMatchedMonitorDevice ?? state.currentMonitorName
+        var runtimeMonitor: MonitorCoordinateSystem.Monitor?
+        var nsscreenForMonitor: NSScreen?
+        var profileMonitor: Monitor?
+        if let activeProfile = activeProfile,
+           let currentMonitor = activeProfile.monitors.first(where: { $0.device == targetMonitorDevice }) {
+            profileMonitor = currentMonitor
+            if let monitorID = MonitorManager.shared.displayID(forName: currentMonitor.device),
+               let rm = MonitorManager.shared.monitor(withID: monitorID) {
+                runtimeMonitor = rm
+            } else {
+                runtimeMonitor = MonitorManager.shared.monitors.first(where: { $0.name == currentMonitor.device })
+            }
+
+            if let rm = runtimeMonitor {
+                let global = rm.localToGlobal(CGRect(x: x, y: y, width: width, height: height))
+                x = global.minX; y = global.minY; width = global.width; height = global.height
+            } else {
+                // Fallback using stored frame offsets (top-left space)
+                x = currentMonitor.frameX + x
+                y = currentMonitor.frameY + y
+            }
+            nsscreenForMonitor = NSScreen.screens.first(where: { $0.localizedName == currentMonitor.device })
+        }
+
+        // If we're resizing the onboarding window, set the NSWindow frame directly using AppKit coordinates
+        if isOnboardingKeyWindow {
+            if let targetWindow = OnboardingWindowController.shared.currentWindow ?? NSApp.windows.first(where: { $0.title == Theme.Window.onboarding.title }) {
+                let screen = targetWindow.screen
+                    ?? nsscreenForMonitor
+                    ?? NSScreen.screens.first(where: { $0.localizedName == targetMonitorDevice })
+                    ?? NSScreen.main
+
+                if let screen {
+                    let menuBarHeight: CGFloat = {
+                        if let profileMonitor = profileMonitor { return getMacOsTaskbarHeight(forMonitor: profileMonitor.device) }
+                        return 0
+                    }()
+                    let yAdjusted = y + menuBarHeight
+                    if let monitor = runtimeMonitor {
+                        let distanceFromTop = yAdjusted - monitor.frameInGlobal.origin.y
+                        let screenTop = screen.frame.origin.y + screen.frame.size.height
+                        let appKitY = screenTop - (distanceFromTop + height)
+                        let targetFrame = NSRect(x: x, y: appKitY, width: width, height: height)
+                        DispatchQueue.main.async {
+                            targetWindow.setFrame(targetFrame.integral, display: true, animate: false)
+                            self.isDraggingOnboardingWindow = false
+
+                            // Notify interested UI (e.g., onboarding) that a tile was successfully applied
+                            var userInfo: [String: Any] = [
+                                WindowTileAppliedUserInfoKey.windowTitle: targetWindow.title,
+                                WindowTileAppliedUserInfoKey.processIdentifier: ProcessInfo.processInfo.processIdentifier
+                            ]
+                            if let bundleIdentifier = Bundle.main.bundleIdentifier {
+                                userInfo[WindowTileAppliedUserInfoKey.bundleIdentifier] = bundleIdentifier
+                            }
+                            NotificationCenter.default.post(name: .windowTileApplied, object: nil, userInfo: userInfo)
+                        }
+                        return
+                    }
+                }
+            }
+        }
+
+        // For external windows (and other self windows we don't handle specially) use AX API with menu bar adjustment
+        if let profileMonitor = profileMonitor {
+            let menuBarHeight = getMacOsTaskbarHeight(forMonitor: profileMonitor.device)
             y += menuBarHeight
-          } else if let activeProfile = activeProfile,
-                        let currentMonitor = activeProfile.monitors.first(where: { $0.device == targetMonitorDevice }) {
-            // Fallback using stored frame offsets (top-left spaces)
-            x = currentMonitor.frameX + x
-            // Include menu bar height to align with visible area used by tiles
-            y = currentMonitor.frameY + y + getMacOsTaskbarHeight(forMonitor: currentMonitor.device)
         }
 
         debugStore.addMessage(
@@ -1427,6 +1504,7 @@ class WindowManager {
                 activeDraggingAXWindow = win
             }
             wasDraggingSelfWindow = false
+            isDraggingOnboardingWindow = false
             debugStore.addMessage(
                 source: "WindowManager",
                 message: "Revalidated drag origin at drop time: now targeting \(running.localizedName ?? "Unknown") PID=\(pid)",
@@ -1572,6 +1650,16 @@ class WindowManager {
                 )
                 // Reset drag-context flags
                 wasDraggingSelfWindow = false
+                let onboardingWindow = OnboardingWindowController.shared.currentWindow
+                if let onboardingWindow, onboardingWindow.isVisible {
+                    let mouseLocation = NSEvent.mouseLocation
+                    // Allow a small tolerance so title-bar drags near the edge still count
+                    let expandedFrame = onboardingWindow.frame.insetBy(dx: -4, dy: -4)
+                    isDraggingOnboardingWindow = expandedFrame.contains(mouseLocation)
+                        || NSApp.keyWindow === onboardingWindow
+                } else {
+                    isDraggingOnboardingWindow = false
+                }
 
                 // Start matching and show overlay IMMEDIATELY to avoid UI delay
                 startTileMatching()
@@ -1618,6 +1706,7 @@ class WindowManager {
                 isPreconditionMet = false
                 // Reset flags at end of action
                 wasDraggingSelfWindow = false
+                isDraggingOnboardingWindow = false
                 debugStore.addMessage(
                     source: "WindowManager",
                     message: "Preconditions not met",
@@ -1655,6 +1744,7 @@ class WindowManager {
                     if running.bundleIdentifier != selfBundle { // external app
                         if let win = attemptWindow(for: running) {
                             lastExternalWindowPID = pid
+                            isDraggingOnboardingWindow = false
                             wasDraggingSelfWindow = false
                             debugStore.addMessage(
                                 source: "WindowManager",
@@ -1666,6 +1756,15 @@ class WindowManager {
                     } else {
                         // Focused app is TilesWM; this can be transient right after closing editor
                         sawSelfFocus = true
+                        isDraggingOnboardingWindow = {
+                            guard let onboardingWindow = OnboardingWindowController.shared.currentWindow else { return false }
+                            if onboardingWindow.isVisible {
+                                let mouse = NSEvent.mouseLocation
+                                let expanded = onboardingWindow.frame.insetBy(dx: -4, dy: -4)
+                                return expanded.contains(mouse) || NSApp.keyWindow === onboardingWindow
+                            }
+                            return false
+                        }()
                         usleep(40_000)
                         continue
                     }
