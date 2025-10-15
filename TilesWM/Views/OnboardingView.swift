@@ -104,7 +104,9 @@ struct OnboardingView: View {
         VStack(spacing: 0) {
             Spacer(minLength: 0)
 
-            VStack(spacing: 20) {
+            // Center the card and the action button together as one block
+            VStack(spacing: 0) {
+                VStack(spacing: 20) {
                 Image(systemName: "sparkles.rectangle.stack")
                     .font(.system(size: 52, weight: .semibold))
                     .foregroundStyle(accent)
@@ -114,7 +116,7 @@ struct OnboardingView: View {
                     .font(.system(size: 34, weight: .bold, design: .rounded))
                     .multilineTextAlignment(.center)
 
-                Text("🟢Thanks for adding TilesWM to your toolkit. With onboarding behind you, it's time to craft advanced profiles, tweak every setting, and experience the complete feature set to unlock TilesWM's full potential.")
+                Text("🟢Thanks for adding TilesWM to your toolkit. With the onboarding behind you, it's time to craft advanced profiles, tweak every setting, and experience the complete feature set to unlock TilesWM's full potential.")
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -122,7 +124,7 @@ struct OnboardingView: View {
                     .fixedSize(horizontal: false, vertical: true)
 
                 HStack(spacing: 4) {
-                    Text("🟢Help is just a tap away. Visit")
+                    Text("🟢If needed, help is just a tap away. Visit: ")
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(.secondary)
 
@@ -138,29 +140,33 @@ struct OnboardingView: View {
                 }
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(24)
+                .frame(maxWidth: 720)
+                .background(
+                    RoundedRectangle(cornerRadius: 28, style: .continuous)
+                        .fill(.ultraThinMaterial)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 28, style: .continuous)
+                        .stroke(accent.opacity(0.18), lineWidth: 1)
+                )
+                .shadow(color: accent.opacity(0.22), radius: 30, x: 0, y: 22)
+                .frame(maxWidth: .infinity)
+
+                // Place the action button directly below the card with fixed spacing
+                Button("🟢Lets go!") {
+                    globalStore.updateSuppressOnboarding(true)
+                    onCloseRequested()
+                }
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.capsule)
+                .controlSize(.large)
+                .keyboardShortcut(.defaultAction)
+                .padding(.top, 36)
             }
-            .frame(maxWidth: 720)
-            .background(
-                RoundedRectangle(cornerRadius: 28, style: .continuous)
-                    .fill(.ultraThinMaterial)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 28, style: .continuous)
-                    .stroke(accent.opacity(0.18), lineWidth: 1)
-            )
-            .shadow(color: accent.opacity(0.22), radius: 30, x: 0, y: 22)
-            .frame(maxWidth: .infinity)
 
             Spacer(minLength: 0)
-
-            Button("🟢Finish Onboarding") {
-                globalStore.updateSuppressOnboarding(true)
-                onCloseRequested()
-            }
-            .buttonStyle(.borderedProminent)
-            .buttonBorderShape(.capsule)
-            .controlSize(.large)
-            .keyboardShortcut(.defaultAction)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .transition(.opacity.combined(with: .scale))
