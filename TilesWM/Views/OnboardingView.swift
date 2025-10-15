@@ -84,7 +84,7 @@ struct OnboardingView: View {
     }
 
     private func onboardingContent(accent: Color) -> some View {
-        VStack(alignment: .leading, spacing: 24) {
+        VStack(alignment: .leading, spacing: 20) {
             heroHeader(accent: accent)
 
             quickStartStrip(accent: accent)
@@ -232,70 +232,78 @@ struct OnboardingView: View {
     // Removed dynamic hero step tracking (replaced by static app icon)
 
     private func heroHeader(accent: Color) -> some View {
-        HStack(alignment: .center, spacing: 36) {
-            VStack(alignment: .leading, spacing: 14) {
+        HStack(alignment: .top, spacing: 32) {
+            VStack(alignment: .leading, spacing: 0) {
+                // Title - aligned to top of icon
                 Text("🟢Welcome to TilesWM")
-                    .font(.system(size: 32, weight: .bold, design: .rounded))
+                    .font(.system(size: 28, weight: .bold, design: .rounded))
+                    .alignmentGuide(.top) { d in d[.top] }
 
-                Text("🟢The ultimate window manager for power users. Drag with ease, resize instantly and position windows precisely where they belong. Enjoy fully personalizable layouts, unlimited profiles for any workflow, and seamless multi-monitor support.")
-                    .font(.system(size: 15, weight: .medium))
+                Spacer()
+                    .frame(height: 16)
+
+                // Subtitle
+                Text("🟢The Window Manager built around You. - The Way You Work. Effortless.")
+                    .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .lineSpacing(2)
+                    .lineSpacing(1.5)
 
+                Spacer(minLength: 16)
+
+                // Language selector - aligned to bottom of icon
                 languageSelector(accent: accent)
-                    .padding(.top, 14)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(height: 180) // Match icon height exactly
 
-            Spacer(minLength: 0)
-
-            // Replace dynamic accent box with the app icon image
+            // App icon
             appHeroIconView()
-                .frame(width: 260, height: 220)
+                .frame(width: 180, height: 180)
         }
         .padding(24)
         .background(
-            RoundedRectangle(cornerRadius: 28, style: .continuous)
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .fill(.ultraThinMaterial)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .stroke(accent.opacity(0.16), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .stroke(accent.opacity(0.12), lineWidth: 1)
         )
-        .shadow(color: accent.opacity(0.18), radius: 28, x: 0, y: 18)
+        .shadow(color: accent.opacity(0.12), radius: 18, x: 0, y: 12)
     }
 
     @ViewBuilder
     private func languageSelector(accent: Color) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 12) {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text("🟢Pick a language to get started")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.primary)
 
-                Spacer(minLength: 0)
-
-                selectBox(
-                    title: "🟢Language",
-                    items: Language.allCases,
-                    selectedItem: globalStore.global.language ?? .english
-                ) { language in
-                    globalStore.updateLanguage(language)
-                }
+                Text("🟢You can change this anytime in Settings")
+                    .font(.system(size: 10, weight: .regular))
+                    .foregroundStyle(.secondary)
             }
 
-            Text("🟢You can change this anytime in Settings")
-                .font(.system(size: 11, weight: .regular))
-                .foregroundStyle(.secondary)
+            Spacer(minLength: 0)
+
+            selectBox(
+                title: "🟢Language",
+                items: Language.allCases,
+                selectedItem: globalStore.global.language ?? .english
+            ) { language in
+                globalStore.updateLanguage(language)
+            }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .fill(accent.opacity(0.08))
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .stroke(accent.opacity(0.2), lineWidth: 0.5)
         )
     }
@@ -312,8 +320,8 @@ struct OnboardingView: View {
             .interpolation(.high)
             .antialiased(true)
             .aspectRatio(1, contentMode: .fit)
-            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .shadow(color: .black.opacity(0.12), radius: 10, x: 0, y: 6)
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .shadow(color: .black.opacity(0.1), radius: 8, x: 0, y: 4)
     }
 
 
@@ -360,85 +368,88 @@ struct OnboardingView: View {
         let step3Complete = step3Completed
         let isFocused = focusModel.isFocused
 
-        return HStack(spacing: 18) {
-            // Step 1 — Accessibility permission
-            QuickStepItem(
-                index: 1,
-                title: "🟢Grant Accessibility",
-                detail: "🟢TilesWM requires Accessibility permission to manage window placement.",
-                accent: accent,
-                isActive: isFocused && !step1Complete,
-                isComplete: step1Complete,
-                isInactive: step1Complete,
-                animationsDisabled: disableAnimations || !isFocused,
-                disabled: step1Complete,
-                primaryButtonTitle: "🟢Open Settings",
-                primaryAction: {
-                    AccessibilityHelper.shared.requestAccessibilityPermissionAndOpenSettings()
-                },
-                fixedHeight: quickStepHeight,
-                reportsHeight: true
-            )
+        return VStack(spacing: 0) {
+            HStack(spacing: 18) {
+                // Step 1 — Accessibility permission
+                QuickStepItem(
+                    index: 1,
+                    title: "🟢Grant Accessibility",
+                    detail: "🟢TilesWM requires Accessibility permission to manage window placement.",
+                    accent: accent,
+                    isActive: isFocused && !step1Complete,
+                    isComplete: step1Complete,
+                    isInactive: step1Complete,
+                    animationsDisabled: disableAnimations || !isFocused,
+                    disabled: step1Complete,
+                    primaryButtonTitle: "🟢Open Settings",
+                    primaryAction: {
+                        AccessibilityHelper.shared.requestAccessibilityPermissionAndOpenSettings()
+                    },
+                    fixedHeight: quickStepHeight,
+                    reportsHeight: true
+                )
 
-            // Step 2 — First Profile & Tile
-            QuickStepItem(
-                index: 2,
-                title: "🟢First Profile & Tile",
-                detail: "🟢Tell TilesWM where windows belong. Proceed and let the on-screen guide show you how.",
-                accent: accent,
-                isActive: isFocused && step1Complete && !step2Complete,
-                isComplete: step2Complete,
-                isInactive: step2Complete,
-                animationsDisabled: disableAnimations || !isFocused,
-                disabled: step2Complete,
-                primaryButtonTitle: "🟢Open Profiles",
-                primaryAction: {
-                    do {
-                        try SettingsViewController.shared.showWindow(initialTab: .profiles)
-                    } catch {
-                        // Best-effort: ensure Settings window shows Profiles tab if already open
-                        SettingsViewController.shared.ensureTab(.profiles)
-                    }
-                },
-                fixedHeight: quickStepHeight,
-                reportsHeight: true
-            )
+                // Step 2 — First Profile & Tile
+                QuickStepItem(
+                    index: 2,
+                    title: "🟢First Profile & Tile",
+                    detail: "🟢Tell TilesWM where windows belong. Proceed and let the on-screen guide show you how.",
+                    accent: accent,
+                    isActive: isFocused && step1Complete && !step2Complete,
+                    isComplete: step2Complete,
+                    isInactive: step2Complete,
+                    animationsDisabled: disableAnimations || !isFocused,
+                    disabled: step2Complete,
+                    primaryButtonTitle: "🟢Open Profiles",
+                    primaryAction: {
+                        do {
+                            try SettingsViewController.shared.showWindow(initialTab: .profiles)
+                        } catch {
+                            // Best-effort: ensure Settings window shows Profiles tab if already open
+                            SettingsViewController.shared.ensureTab(.profiles)
+                        }
+                    },
+                    fixedHeight: quickStepHeight,
+                    reportsHeight: true
+                )
 
-            // Step 3 — Completed the basics
-            QuickStepItem(
-                index: 3,
-                title: "🟢Try it out",
-                detail: "🟢Hold Utility while dragging a window — release the Mouse on a tile and it snaps instantly.",
-                accent: accent,
-                isActive: isFocused && step2Complete && !step3Complete,
-                isComplete: step3Complete,
-                isInactive: !hasProfile,
-                animationsDisabled: disableAnimations || !isFocused,
-                disabled: false,
-                accessory: AnyView(
-                    HStack(spacing: 4) {
-                        Text("🟢Utility Key:")
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(.secondary)
+                // Step 3 — Completed the basics
+                QuickStepItem(
+                    index: 3,
+                    title: "🟢Try it out",
+                    detail: "🟢Hold Utility while dragging a window — release the Mouse on a tile and it snaps instantly.",
+                    accent: accent,
+                    isActive: isFocused && step2Complete && !step3Complete,
+                    isComplete: step3Complete,
+                    isInactive: !hasProfile,
+                    animationsDisabled: disableAnimations || !isFocused,
+                    disabled: false,
+                    accessory: AnyView(
+                        HStack(spacing: 4) {
+                            Text("🟢Utility Key:")
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundStyle(.secondary)
 
-                        UtilityKeyBadge(key: globalStore.global.utilityKey, forWhiteBackground: false)
-                    }
-                ),
-                fixedHeight: quickStepHeight,
-                reportsHeight: true
-            )
+                            UtilityKeyBadge(key: globalStore.global.utilityKey, forWhiteBackground: false)
+                        }
+                    ),
+                    fixedHeight: quickStepHeight,
+                    reportsHeight: true
+                )
+            }
         }
-        .padding(.vertical, 14)
-        .padding(.horizontal, 18)
+        .padding(.vertical, 18)
+        .padding(.horizontal, 20)
         .background(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
+            RoundedRectangle(cornerRadius: 26, style: .continuous)
                 .fill(.regularMaterial)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .stroke(accent.opacity(0.14), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                .stroke(accent.opacity(0.18), lineWidth: 1.5)
         )
-        .shadow(color: Color.black.opacity(0.08), radius: 18, x: 0, y: 10)
+        .shadow(color: accent.opacity(0.14), radius: 24, x: 0, y: 14)
+        .shadow(color: Color.black.opacity(0.12), radius: 32, x: 0, y: 18)
         .onPreferenceChange(QuickStepHeightKey.self) { newHeight in
             guard newHeight > 0 else { return }
             if newHeight > (quickStepHeight ?? 0) {
@@ -539,18 +550,18 @@ private struct QuickStepItem: View {
     }
 
     private var content: some View {
-        HStack(alignment: .top, spacing: 14) {
+        HStack(alignment: .top, spacing: 16) {
             stepBadge
 
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 10) {
                 Text(title)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.system(size: 15, weight: .bold))
 
                 Text(detail)
-                    .font(.system(size: 12))
+                    .font(.system(size: 13))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .lineSpacing(1.5)
+                    .lineSpacing(2)
 
                 if hasBottomContent {
                     Spacer(minLength: 0)
@@ -559,15 +570,15 @@ private struct QuickStepItem: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 14)
         .background(
             Group {
                 if isInactive {
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
                         .fill(.clear)
                 } else {
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
                         .fill(.thinMaterial)
                 }
             }
@@ -575,31 +586,32 @@ private struct QuickStepItem: View {
         .overlay(
             ZStack {
                 // Base subtle border - colorless and semi-transparent when inactive
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
                     .stroke(
                         isInactive
                             ? Color.primary.opacity(0.1)
-                            : accent.opacity(colorScheme == .dark ? 0.18 : 0.12),
-                        lineWidth: 0.8
+                            : accent.opacity(colorScheme == .dark ? 0.22 : 0.16),
+                        lineWidth: 1.2
                     )
 
                 // Apple-like glow when active: animated "magic" glow by default, static glow if animations disabled
                 if isActive {
                     if animationsDisabled {
-                        RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .stroke(accent.opacity(0.7), lineWidth: 2)
+                        RoundedRectangle(cornerRadius: 20, style: .continuous)
+                            .stroke(accent.opacity(0.7), lineWidth: 2.5)
                             .shadow(color: accent.opacity(0.55), radius: 16)
                             .shadow(color: accent.opacity(0.30), radius: 28)
                             .padding(-3)
                     } else {
                         ZStack {
-                            MagicGlow(cornerRadius: 18, color: accent)
-                            RunningBorderGlow(cornerRadius: 18, color: accent)
+                            MagicGlow(cornerRadius: 20, color: accent)
+                            RunningBorderGlow(cornerRadius: 20, color: accent)
                         }
                     }
                 }
             }
         )
+        .shadow(color: isActive ? accent.opacity(0.25) : Color.black.opacity(0.08), radius: isActive ? 20 : 12, x: 0, y: isActive ? 10 : 6)
         .opacity(isInactive ? 0.4 : (disabled ? 0.5 : 1.0))
         .allowsHitTesting(!disabled || primaryAction != nil)
     }
@@ -654,25 +666,25 @@ private struct QuickStepItem: View {
     private var stepBadge: some View {
         if isComplete {
             Image(systemName: "checkmark")
-                .font(.system(size: 14, weight: .bold, design: .rounded))
+                .font(.system(size: 16, weight: .bold, design: .rounded))
                 .foregroundStyle(Color.white)
-                .frame(width: 28, height: 28)
+                .frame(width: 34, height: 34)
                 .background(
                     Circle()
                         .fill(Color.green)
                 )
-                .shadow(color: Color.green.opacity(0.45), radius: 8, x: 0, y: 6)
+                .shadow(color: Color.green.opacity(0.5), radius: 10, x: 0, y: 8)
                 .accessibilityLabel(Text("🟢Step \(index) completed"))
         } else {
             Text("\(index)")
-                .font(.system(size: 14, weight: .bold, design: .rounded))
+                .font(.system(size: 16, weight: .bold, design: .rounded))
                 .foregroundStyle(.white)
-                .frame(width: 28, height: 28)
+                .frame(width: 34, height: 34)
                 .background(
                     Circle()
                         .fill(stepGradient)
                 )
-                .shadow(color: accent.opacity(0.45), radius: 8, x: 0, y: 6)
+                .shadow(color: accent.opacity(0.5), radius: 10, x: 0, y: 8)
                 .accessibilityLabel(Text("🟢Step \(index) active"))
         }
     }
