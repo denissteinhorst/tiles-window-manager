@@ -320,6 +320,12 @@ struct OnboardingView: View {
             .aspectRatio(1, contentMode: .fit)
             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
             .shadow(color: .black.opacity(0.1), radius: 8, x: 0, y: 4)
+            // Temporary: allow clicking the icon to trigger the completion view
+            .onTapGesture {
+                handleTileApplied(Notification(name: .windowTileApplied))
+            }
+            .onHoverShowPointer()
+            // end Temporary
     }
 
     private func quickStartStrip(accent: Color) -> some View {
