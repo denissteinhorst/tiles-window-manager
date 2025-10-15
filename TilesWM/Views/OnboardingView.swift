@@ -15,6 +15,11 @@ struct OnboardingView: View {
     @State private var showCompletionScreen: Bool = false
     @State private var quickStepHeight: CGFloat?
     @State private var escKeyMonitor: Any?
+    // HUD for scaling indicator during resize
+    @State private var showScaleHUD: Bool = false
+    @State private var displayScale: CGFloat = 1.0
+    @State private var hudHideWorkItem: DispatchWorkItem?
+    @State private var hasInitializedHUDSize: Bool = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(focusModel: OnboardingFocusModel, onCloseRequested: @escaping () -> Void) {
@@ -51,6 +56,48 @@ struct OnboardingView: View {
                 .frame(width: baseWidth, height: baseHeight, alignment: .center)
                 .scaleEffect(scale, anchor: .center)
                 .frame(width: proxy.size.width, height: proxy.size.height, alignment: .center)
+                // Track size changes to drive the resize HUD
+                .onChange(of: proxy.size) { newSize in
+                    // Update HUD state only when size changes (i.e., during live resize)
+                    let baseWidth = Theme.Window.onboarding.width
+                    let baseHeight = Theme.Window.onboarding.height
+                    let sx = max(0.01, newSize.width / max(1, baseWidth))
+                    let sy = max(0.01, newSize.height / max(1, baseHeight))
+                    let newScale = min(min(sx, sy), 1.0)
+                    displayScale = newScale
+                    // Skip showing HUD on the very first layout
+                    if !hasInitializedHUDSize {
+                        hasInitializedHUDSize = true
+                        return
+                    }
+                    // Show HUD immediately
+                    if reduceMotion || disableAnimations {
+                        showScaleHUD = true
+                    } else {
+                        withAnimation(.easeInOut(duration: 0.15)) {
+                            showScaleHUD = true
+                        }
+                    }
+                    // Debounced hide after resize stops for a short period
+                    hudHideWorkItem?.cancel()
+                    let work = DispatchWorkItem { [reduceMotion, disableAnimations] in
+                        if reduceMotion || disableAnimations {
+                            showScaleHUD = false
+                        } else {
+                            withAnimation(.easeInOut(duration: 0.3)) {
+                                showScaleHUD = false
+                            }
+                        }
+                    }
+                    hudHideWorkItem = work
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.8, execute: work)
+                }
+            }
+
+            // Centered scaling HUD overlay (not scaled with content)
+            if showScaleHUD {
+                scalingHUD(accent: isFocused ? colorStore.accentColor : .secondary)
+                    .transition(.opacity)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
@@ -78,6 +125,8 @@ struct OnboardingView: View {
                 NSEvent.removeMonitor(monitor)
                 escKeyMonitor = nil
             }
+            hudHideWorkItem?.cancel()
+            hudHideWorkItem = nil
         }
         .onReceive(NotificationCenter.default.publisher(for: .windowTileApplied)) { notification in
             handleTileApplied(notification)
@@ -100,6 +149,32 @@ struct OnboardingView: View {
         }
         // Keep content width fixed to the designed onboarding width inside the scaler
         .frame(width: Theme.Window.onboarding.width, alignment: .topLeading)
+    }
+
+    // MARK: - Scaling HUD
+    @ViewBuilder
+    private func scalingHUD(accent: Color) -> some View {
+        let percent = Int((displayScale * 100).rounded())
+        HStack(spacing: 8) {
+            Image(systemName: "arrow.up.left.and.arrow.down.right")
+                .font(.system(size: 12, weight: .semibold))
+            Text("\(percent)%")
+                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(
+            Capsule()
+                .fill(.regularMaterial)
+        )
+        .overlay(
+            Capsule()
+                .stroke(accent.opacity(0.25), lineWidth: 0.8)
+        )
+        .shadow(color: Color.black.opacity(0.18), radius: 18, x: 0, y: 10)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+        .allowsHitTesting(false)
     }
 
     private func completionView(accent: Color) -> some View {
@@ -398,7 +473,7 @@ struct OnboardingView: View {
                 QuickStepItem(
                     index: 3,
                     title: "🟢Try it out",
-                    detail: "🟢Hold Utility while dragging a window — release the Mouse on a tile and it snaps instantly.",
+                    detail: "🟢Hold Utility-Key while dragging this window around — release the Mouse on a tile and it snaps instantly.",
                     accent: accent,
                     isActive: isFocused && step2Complete && !step3Complete,
                     isComplete: step3Complete,
@@ -407,7 +482,7 @@ struct OnboardingView: View {
                     disabled: false,
                     accessory: AnyView(
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("🟢Utility Key:")
+                            Text("🟢Your Utility Key:")
                                 .font(.system(size: 10, weight: .medium))
                                 .foregroundStyle(.secondary)
 
