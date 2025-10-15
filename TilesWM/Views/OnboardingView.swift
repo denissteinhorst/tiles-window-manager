@@ -40,8 +40,8 @@ struct OnboardingView: View {
             minWidth: 920,
             idealWidth: 1024,
             maxWidth: .infinity,
-            minHeight: 560,
-            idealHeight: 560,
+            minHeight: 570,
+            idealHeight: 570,
             maxHeight: .infinity,
             alignment: .top
         )
@@ -201,6 +201,7 @@ struct OnboardingView: View {
                 .padding(.trailing, 36)
             }
         }
+        .padding(.bottom, 16)
     }
 
     private var suppressOnboardingToggle: some View {
