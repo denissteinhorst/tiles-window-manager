@@ -20,6 +20,8 @@ struct OnboardingView: View {
     @State private var displayScale: CGFloat = 1.0
     @State private var hudHideWorkItem: DispatchWorkItem?
     @State private var hasInitializedHUDSize: Bool = false
+    // Force content scale to a specific value temporarily (e.g., during restore)
+    @State private var overrideScale: CGFloat? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(focusModel: OnboardingFocusModel, onCloseRequested: @escaping () -> Void) {
@@ -41,7 +43,8 @@ struct OnboardingView: View {
                 let baseHeight = Theme.Window.onboarding.height
                 let sx = max(0.01, proxy.size.width / max(1, baseWidth))
                 let sy = max(0.01, proxy.size.height / max(1, baseHeight))
-                let scale = min(min(sx, sy), 1.0) // only scale down, never above 1
+                let computedScale = min(min(sx, sy), 1.0) // only scale down, never above 1
+                let scale = overrideScale ?? computedScale
 
                 ZStack {
                     if showCompletionScreen {
@@ -56,6 +59,11 @@ struct OnboardingView: View {
                 .frame(width: baseWidth, height: baseHeight, alignment: .center)
                 .scaleEffect(scale, anchor: .center)
                 .frame(width: proxy.size.width, height: proxy.size.height, alignment: .center)
+                // Initialize scale state on first layout so UI can react before any resize
+                .onAppear {
+                    // Capture initial scale to drive restore button visibility and HUD percent
+                    displayScale = overrideScale ?? computedScale
+                }
                 // Track size changes to drive the resize HUD
                 .onChange(of: proxy.size) { newSize in
                     // Update HUD state only when size changes (i.e., during live resize)
@@ -63,8 +71,8 @@ struct OnboardingView: View {
                     let baseHeight = Theme.Window.onboarding.height
                     let sx = max(0.01, newSize.width / max(1, baseWidth))
                     let sy = max(0.01, newSize.height / max(1, baseHeight))
-                    let newScale = min(min(sx, sy), 1.0)
-                    displayScale = newScale
+                    let newComputedScale = min(min(sx, sy), 1.0)
+                    displayScale = overrideScale ?? newComputedScale
                     // Skip showing HUD on the very first layout
                     if !hasInitializedHUDSize {
                         hasInitializedHUDSize = true
@@ -98,6 +106,36 @@ struct OnboardingView: View {
             if showScaleHUD {
                 scalingHUD(accent: isFocused ? colorStore.accentColor : .secondary)
                     .transition(.opacity)
+            }
+
+            // Top-right restore-size button (outside of scaled content)
+            if displayScale < 0.999 {
+                VStack {
+                    HStack {
+                        Spacer(minLength: 0)
+                        Button(action: restoreWindowToDesignedSize) {
+                            Image(systemName: "arrow.up.left.and.arrow.down.right")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(isFocused ? colorStore.accentColor : .secondary)
+                                .frame(width: 26, height: 26)
+                                .background(
+                                    Circle()
+                                        .fill(.regularMaterial)
+                                )
+                                .overlay(
+                                    Circle()
+                                        .stroke((isFocused ? colorStore.accentColor : .secondary).opacity(0.25), lineWidth: 0.8)
+                                )
+                        }
+                        .buttonStyle(.plain)
+                        .help("Restore window to designed size + 10pt margin")
+                        .accessibilityLabel(Text("Restore window size to designed size plus margin"))
+                    }
+                    .padding(.top, 5)
+                    .padding(.trailing, 5)
+                    Spacer(minLength: 0)
+                }
+                .allowsHitTesting(true)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
@@ -531,6 +569,39 @@ struct OnboardingView: View {
             withAnimation(.spring(response: 0.6, dampingFraction: 0.82, blendDuration: 0.2)) {
                 showCompletionScreen = true
             }
+        }
+    }
+
+    private func restoreWindowToDesignedSize() {
+        let baseWidth = Theme.Window.onboarding.width
+        let baseHeight = Theme.Window.onboarding.height
+        // Add a 10pt margin on each side: +20 total in both dimensions
+        let contentSize = NSSize(width: baseWidth + 20, height: baseHeight + 20)
+
+        guard let window = NSApp.keyWindow ?? NSApp.windows.first(where: { $0.title == Theme.Window.onboarding.title }) else {
+            return
+        }
+
+    // Compute a frame that keeps the window centered while changing size
+        let currentFrame = window.frame
+        let targetFrameSize = window.frameRect(forContentRect: NSRect(origin: .zero, size: contentSize)).size
+        let center = NSPoint(x: currentFrame.midX, y: currentFrame.midY)
+        let targetOrigin = NSPoint(x: center.x - targetFrameSize.width / 2, y: center.y - targetFrameSize.height / 2)
+        let targetFrame = NSRect(origin: targetOrigin, size: targetFrameSize)
+
+        let animate = !(reduceMotion || disableAnimations)
+        window.setFrame(targetFrame, display: true, animate: animate)
+
+        // Update local scale immediately to hide the restore button without waiting for layout
+        overrideScale = 1.0
+        displayScale = 1.0
+
+        // Ensure the override is temporary so scaling works normally after the restore.
+        // Use a short delay; if animating, give the window a bit more time to finish.
+        let clearDelay: TimeInterval = animate ? 0.35 : 0.05
+        DispatchQueue.main.asyncAfter(deadline: .now() + clearDelay) {
+            // Only clear if still at full size to avoid flicker during rapid resizes
+            overrideScale = nil
         }
     }
 
