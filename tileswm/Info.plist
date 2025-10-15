@@ -12,13 +12,13 @@
 	<true/>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
-	<key>NSAppleScriptEnabled</key>
-	<true/>
 	<key>CFBundleVersion</key>
 	<string>1</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleDisplayName</key>
 	<string>TilesWM</string>
+	<key>CFBundleIconName</key>
+	<string>TilesWmAppIcon</string>
 </dict>
 </plist>
