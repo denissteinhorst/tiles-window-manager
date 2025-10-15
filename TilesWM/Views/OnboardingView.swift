@@ -228,19 +228,8 @@ struct OnboardingView: View {
         }
     }
 
-    private var currentOnboardingStep: Int {
-        let hasPerm = globalStore.global.hasAccessibilityPerm
-        let hasProfileWithTiles = profileStore.profiles.contains { profile in
-            profile.monitors.contains { monitor in
-                !monitor.tiles.isEmpty
-            }
-        }
-
-        if !hasPerm { return 1 }
-        if !hasProfileWithTiles { return 2 }
-        if !step3Completed { return 3 }
-        return 4 // All done
-    }
+    // removed: dynamic hero step tracking
+    // Removed dynamic hero step tracking (replaced by static app icon)
 
     private func heroHeader(accent: Color) -> some View {
         HStack(alignment: .center, spacing: 36) {
@@ -260,7 +249,8 @@ struct OnboardingView: View {
 
             Spacer(minLength: 0)
 
-            heroVisual(accent: accent, currentStep: currentOnboardingStep)
+            // Replace dynamic accent box with the app icon image
+            appHeroIconView()
                 .frame(width: 260, height: 220)
         }
         .padding(24)
@@ -298,228 +288,64 @@ struct OnboardingView: View {
                 .font(.system(size: 11, weight: .regular))
                 .foregroundStyle(.secondary)
         }
-    }
-
-    @ViewBuilder
-    private func heroVisual(accent: Color, currentStep: Int) -> some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [
-                            accent.opacity(0.78),
-                            accent.opacity(0.35)
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-
-            VStack(spacing: 12) {
-                // Dynamic icon based on current step
-                Image(systemName: heroIcon(for: currentStep))
-                    .font(.system(size: 48, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .shadow(color: .black.opacity(0.25), radius: 12, x: 0, y: 8)
-
-                // Dynamic title based on current step
-                Text(heroTitle(for: currentStep))
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.92))
-
-                Capsule(style: .continuous)
-                    .fill(.white.opacity(0.25))
-                    .frame(width: 140, height: 2)
-
-                // Dynamic content based on current step
-                heroContent(for: currentStep)
-            }
-            .padding(24)
-        }
-        .shadow(color: accent.opacity(0.35), radius: 30, x: 0, y: 24)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(accent.opacity(0.08))
+        )
         .overlay(
-            RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.16), lineWidth: 1.2)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .stroke(accent.opacity(0.2), lineWidth: 0.5)
         )
     }
 
-    private func heroIcon(for step: Int) -> String {
-        switch step {
-        case 1:
-            return "hand.raised.fill"
-        case 2:
-            return "rectangle.3.group"
-        case 3:
-            return "cursorarrow.click.2"
-        default:
-            return "checkmark.circle.fill"
-        }
-    }
-
-    private func heroTitle(for step: Int) -> String {
-        switch step {
-        case 1:
-            return "🟢Grant Accessibility"
-        case 2:
-            return "🟢First Profile & Tile"
-        case 3:
-            return "🟢Try it out"
-        default:
-            return "🟢All Set!"
-        }
-    }
-
+    // App icon helper for hero area (inline to ensure scope)
     @ViewBuilder
-    private func heroContent(for step: Int) -> some View {
-        switch step {
-        case 1:
-            // Step 1: Focus on accessibility permission
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: "gearshape.2")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 20, alignment: .center)
+    private func appHeroIconView() -> some View {
+        let icon: NSImage = NSImage(named: "TilesWmAppIcon")
+            ?? NSApplication.shared.applicationIconImage
+            ?? NSImage(size: NSSize(width: 256, height: 256))
 
-                    Text("🟢System Settings")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.85))
-                }
-
-                HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: "lock.open")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 20, alignment: .center)
-
-                    Text("🟢Privacy & Security")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.85))
-                }
-
-                HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: "accessibility")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 20, alignment: .center)
-
-                    Text("🟢Enable TilesWM")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.85))
-                }
-            }
-
-        case 2:
-            // Step 2: Focus on profile creation methods
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: "wand.and.sparkles")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 20, alignment: .center)
-
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("🟢Auto-map current windows")
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.85))
-
-                        HStack(spacing: 4) {
-                            Image(systemName: "square.stack.3d.up")
-                                .font(.system(size: 9, weight: .semibold))
-                                .foregroundStyle(.white.opacity(0.6))
-                                .frame(width: 12, alignment: .center)
-
-                            Text("Creates tiles from windows")
-                                .font(.system(size: 10, weight: .medium))
-                                .foregroundStyle(.white.opacity(0.6))
-                        }
-                        .padding(.leading, 4)
-                    }
-                }
-
-                HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: "hand.draw")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 20, alignment: .center)
-
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("🟢Design from scratch")
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.85))
-
-                        HStack(spacing: 4) {
-                            Image(systemName: "arrow.turn.down.right")
-                                .font(.system(size: 9, weight: .semibold))
-                                .foregroundStyle(.white.opacity(0.6))
-                                .frame(width: 12, alignment: .center)
-
-                            Text("🟢Guided in this onboarding")
-                                .font(.system(size: 10, weight: .medium))
-                                .foregroundStyle(.white.opacity(0.6))
-                        }
-                        .padding(.leading, 4)
-                    }
-                }
-            }
-
-        case 3:
-            // Step 3: Focus on using the utility key
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: "hand.point.up.left")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 20, alignment: .center)
-
-                    Text("🟢Drag any window")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.85))
-                }
-
-                HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: "keyboard")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 20, alignment: .center)
-
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("🟢Hold Utility Key")
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.85))
-
-                        UtilityKeyBadge(key: globalStore.global.utilityKey, forWhiteBackground: true)
-                            .padding(.top, 2)
-                    }
-                }
-
-                HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: "square.dashed")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 20, alignment: .center)
-
-                    Text("🟢Drop into highlighted tile")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.85))
-                }
-            }
-
-        default:
-            // Completion state
-            VStack(spacing: 10) {
-                HStack(spacing: 10) {
-                    Image(systemName: "checkmark.circle")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.white)
-
-                    Text("🟢Ready to use")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.85))
-                }
-            }
-        }
+        Image(nsImage: icon)
+            .resizable()
+            .interpolation(.high)
+            .antialiased(true)
+            .aspectRatio(1, contentMode: .fit)
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .shadow(color: .black.opacity(0.12), radius: 10, x: 0, y: 6)
     }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    // Removed hero helper visuals and step-specific content (replaced by static app icon)
 
     private func quickStartStrip(accent: Color) -> some View {
         let hasPerm = globalStore.global.hasAccessibilityPerm
@@ -896,3 +722,5 @@ private struct KeyboardKeycap: View {
             .foregroundStyle(forWhiteBackground ? .white : .primary)
     }
 }
+
+// Removed top-level AppHeroIcon; using inline helper within OnboardingView instead

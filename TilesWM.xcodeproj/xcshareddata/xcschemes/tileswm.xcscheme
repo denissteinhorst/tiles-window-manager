@@ -18,7 +18,7 @@
                BlueprintIdentifier = "115B1BC22D671521003DA16C"
                BuildableName = "TilesWM.app"
                BlueprintName = "TilesWM"
-               ReferencedContainer = "container:tileswm.xcodeproj">
+               ReferencedContainer = "container:TilesWM.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -47,7 +47,7 @@
             BlueprintIdentifier = "115B1BC22D671521003DA16C"
             BuildableName = "TilesWM.app"
             BlueprintName = "TilesWM"
-            ReferencedContainer = "container:tileswm.xcodeproj">
+            ReferencedContainer = "container:TilesWM.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>
@@ -64,7 +64,7 @@
             BlueprintIdentifier = "115B1BC22D671521003DA16C"
             BuildableName = "TilesWM.app"
             BlueprintName = "TilesWM"
-            ReferencedContainer = "container:tileswm.xcodeproj">
+            ReferencedContainer = "container:TilesWM.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>
