@@ -53,8 +53,6 @@ final class DatabaseService {
     private let settingsOverlayOpacity = Expression<Double>("overlay_opacity")
     private let settingsPreviousProfileShortcut = Expression<String?>("previous_profile_shortcut")
     private let settingsNextProfileShortcut = Expression<String?>("next_profile_shortcut")
-    private let legacySettingsProfileShortcut = Expression<String?>("profile_manager_shortcut")
-    private let legacySettingsGeneralShortcut = Expression<String?>("general_settings_shortcut")
     private let settingsTileOverlay = Expression<Double>("tile_overlay_opacity")
     private let settingsUtilityKey = Expression<String>("utility_key")
     private let settingsViewHeight = Expression<Double?>("settings_view_height")
@@ -612,7 +610,8 @@ final class DatabaseService {
             table.column(settingsBasicDebug)
             table.column(settingsLanguage)
             table.column(settingsOverlayOpacity)
-            table.column(legacySettingsProfileShortcut)
+            table.column(settingsPreviousProfileShortcut)
+            table.column(settingsNextProfileShortcut)
             table.column(settingsTileOverlay)
             table.column(settingsUtilityKey)
             table.column(settingsViewHeight)
@@ -1014,16 +1013,8 @@ final class DatabaseService {
         settings.isBasicDebugEnabled = row[settingsBasicDebug]
         settings.displayLanguage = Language(rawValue: row[settingsLanguage]) ?? DefaultConfiguration.language
         settings.overlayOpacity = row[settingsOverlayOpacity]
-        var resolvedPrevious = try decodeShortcut(row[settingsPreviousProfileShortcut])
-        if resolvedPrevious == nil, let legacyValue = try? row.get(legacySettingsGeneralShortcut) {
-            resolvedPrevious = try decodeShortcut(legacyValue)
-        }
-        var resolvedNext = try decodeShortcut(row[settingsNextProfileShortcut])
-        if resolvedNext == nil, let legacyValue = try? row.get(legacySettingsProfileShortcut) {
-            resolvedNext = try decodeShortcut(legacyValue)
-        }
-        settings.previousProfileShortcut = resolvedPrevious
-        settings.nextProfileShortcut = resolvedNext
+        settings.previousProfileShortcut = try decodeShortcut(row[settingsPreviousProfileShortcut])
+        settings.nextProfileShortcut = try decodeShortcut(row[settingsNextProfileShortcut])
         settings.tileOverlayOpacity = row[settingsTileOverlay]
         settings.utilityKey = UtilityKey(rawValue: row[settingsUtilityKey]) ?? DefaultConfiguration.utilityKey
         settings.settingsViewHeight = row[settingsViewHeight]

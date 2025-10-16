@@ -1,2 +1,1 @@
-@available(*, deprecated, message: "Use SettingsProfileCyclingShortcutSection instead")
-typealias SettingsProfileManagerShortcutSection = SettingsProfileCyclingShortcutSection
+// Legacy wrapper removed; file retained to avoid stale includes during refactor.

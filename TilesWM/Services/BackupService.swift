@@ -47,8 +47,6 @@ class BackupService {
                 case utilityKey
                 // legacy key still recognized on decode for advanced debug
                 case isDebug
-                case legacyProfileManagerShortcut = "profileManagerShortcut"
-                case legacyGeneralSettingsShortcut = "generalSettingsShortcut"
             }
 
             init(accentColorPreference: AccentColorPreference?, debounceDelay: Double, isAdvancedDebugEnabled: Bool, isBasicDebugEnabled: Bool?, language: Language?, overlayOpacity: Double?, previousProfileShortcut: KeyboardShortcut?, nextProfileShortcut: KeyboardShortcut?, tileOverlayOpacity: Double?, utilityKey: UtilityKey) {
@@ -76,13 +74,8 @@ class BackupService {
                 isBasicDebugEnabled = try c.decodeIfPresent(Bool.self, forKey: .isBasicDebugEnabled)
                 language = try c.decodeIfPresent(Language.self, forKey: .language)
                 overlayOpacity = try c.decodeIfPresent(Double.self, forKey: .overlayOpacity)
-                let decodedPrevious = try c.decodeIfPresent(KeyboardShortcut.self, forKey: .previousProfileShortcut)
-                let legacyPrevious = try c.decodeIfPresent(KeyboardShortcut.self, forKey: .legacyGeneralSettingsShortcut)
-                previousProfileShortcut = decodedPrevious ?? legacyPrevious
-
-                let decodedNext = try c.decodeIfPresent(KeyboardShortcut.self, forKey: .nextProfileShortcut)
-                let legacyNext = try c.decodeIfPresent(KeyboardShortcut.self, forKey: .legacyProfileManagerShortcut)
-                nextProfileShortcut = decodedNext ?? legacyNext
+                previousProfileShortcut = try c.decodeIfPresent(KeyboardShortcut.self, forKey: .previousProfileShortcut)
+                nextProfileShortcut = try c.decodeIfPresent(KeyboardShortcut.self, forKey: .nextProfileShortcut)
                 tileOverlayOpacity = try c.decodeIfPresent(Double.self, forKey: .tileOverlayOpacity)
                 utilityKey = try c.decode(UtilityKey.self, forKey: .utilityKey)
             }

@@ -77,11 +77,8 @@ struct Global: Codable, Equatable {
         case isUtilityKeyPressed
         case hasAccessibilityPerm
         case debounceDelay
-        case previousProfileShortcut
-        case nextProfileShortcut
-        // Legacy
-        case profileManagerShortcut
-        case generalSettingsShortcut
+    case previousProfileShortcut
+    case nextProfileShortcut
         case language
         // Legacy
         case isDebug
@@ -109,13 +106,8 @@ struct Global: Codable, Equatable {
         self.hasAccessibilityPerm = try container.decodeIfPresent(Bool.self, forKey: .hasAccessibilityPerm) ?? false
         let delay = try container.decodeIfPresent(Double.self, forKey: .debounceDelay) ?? 0.50
         self.debounceDelay = min(max(delay, 0.0), 1.00)
-        let decodedPreviousShortcut = try container.decodeIfPresent(KeyboardShortcut.self, forKey: .previousProfileShortcut)
-        let legacyPreviousShortcut = try container.decodeIfPresent(KeyboardShortcut.self, forKey: .generalSettingsShortcut)
-        self.previousProfileShortcut = decodedPreviousShortcut ?? legacyPreviousShortcut
-
-        let decodedNextShortcut = try container.decodeIfPresent(KeyboardShortcut.self, forKey: .nextProfileShortcut)
-        let legacyNextShortcut = try container.decodeIfPresent(KeyboardShortcut.self, forKey: .profileManagerShortcut)
-        self.nextProfileShortcut = decodedNextShortcut ?? legacyNextShortcut
+    self.previousProfileShortcut = try container.decodeIfPresent(KeyboardShortcut.self, forKey: .previousProfileShortcut)
+    self.nextProfileShortcut = try container.decodeIfPresent(KeyboardShortcut.self, forKey: .nextProfileShortcut)
         self.language = try container.decodeIfPresent(Language.self, forKey: .language) ?? .english
     }
 
