@@ -263,7 +263,7 @@ struct ProfilesView: View {
                 let disallowed: NSEvent.ModifierFlags = [.command, .option, .control]
                 if event.modifierFlags.intersection(disallowed).isEmpty {
                     // Cycle forward regardless of shift; could add reverse on shift if desired
-                    controller.advanceActiveProfile()
+                    controller.activateNextProfile()
                     return nil // consume
                 }
             }

@@ -125,35 +125,31 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             addProfilesSection(to: menu)
             // 2. Divider after profiles list
             menu.addItem(.separator())
-            // 3. Profile Manager (show current shortcut if defined)
-            let pmShortcut = globalStore.settings.profileManagerShortcut?.displayString
-            let pmHint = pmShortcut.map { spacedShortcut($0) }
-            let generalShortcut = globalStore.settings.generalSettingsShortcut?.displayString
-            let generalHint = generalShortcut.map { spacedShortcut($0) }
+            // 4. Profile Manager
             addActionWithRightLabel(
-            title: "🟢Profile Manager",
-                rightLabel: pmHint,
+                title: "🟢Profile Manager",
+                rightLabel: nil,
                 iconSystemName: "folder",
                 selector: #selector(openProfileManager),
                 to: menu
             )
-            // 4. Settings
+            // 5. Settings
             addActionWithRightLabel(
                 title: "🟢Settings",
-                rightLabel: generalHint,
+                rightLabel: nil,
                 iconSystemName: "gearshape",
                 selector: #selector(openSettings),
                 to: menu
             )
-            // 5. About
+            // 6. About
             addAction(title: "🟢About", iconSystemName: "info.circle", selector: #selector(openAbout), to: menu)
-            // 6. Divider
+            // 7. Divider
             menu.addItem(.separator())
-            // 7. Test Alert
+            // 8. Test Alert
             addAction(title: "🟢Test Alert", iconSystemName: "exclamationmark.triangle", selector: #selector(testAlert), to: menu)
-            // 8. Divider
+            // 9. Divider
             menu.addItem(.separator())
-            // 9. Quit (show informational shortcut hint)
+            // 10. Quit (show informational shortcut hint)
             addActionWithRightLabel(
                 title: "🟢Quit TilesWM",
                 rightLabel: "⌘ Q",
@@ -330,6 +326,14 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
     @objc private func addProfile() { /* no longer used (manager handles) */ }
 
+    @objc private func activatePreviousProfile() {
+        ProfileListViewController.shared.activatePreviousProfile()
+    }
+
+    @objc private func activateNextProfile() {
+        ProfileListViewController.shared.activateNextProfile()
+    }
+
     @objc private func openProfileManager() {
         do { try SettingsViewController.shared.showWindow(initialTab: .profiles) } catch { print("Settings error: \(error)") }
     }
@@ -380,8 +384,6 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 private extension StatusBarController {
     private struct GlobalMenuSnapshot: Equatable {
         let hasAccessibilityPerm: Bool
-        let profileShortcut: ProfileManagerShortcut?
-        let generalShortcut: ProfileManagerShortcut?
     }
 
     func observeProfileChanges() {
@@ -395,9 +397,11 @@ private extension StatusBarController {
 
     func observeGlobalChanges() {
         globalStore.$global
-            .map { GlobalMenuSnapshot(hasAccessibilityPerm: $0.hasAccessibilityPerm,
-                                      profileShortcut: $0.profileManagerShortcut,
-                                      generalShortcut: $0.generalSettingsShortcut) }
+            .map {
+                GlobalMenuSnapshot(
+                    hasAccessibilityPerm: $0.hasAccessibilityPerm,
+                )
+            }
             .removeDuplicates()
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in

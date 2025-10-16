@@ -24,9 +24,9 @@ struct Global: Codable, Equatable {
     var isUtilityKeyPressed: Bool
     var hasAccessibilityPerm: Bool
     var debounceDelay: Double
-    // Optional keyboard shortcut to open the profile manager/editor window
-    var profileManagerShortcut: ProfileManagerShortcut?
-    var generalSettingsShortcut: ProfileManagerShortcut?
+    // Optional keyboard shortcuts for cycling through profiles
+    var previousProfileShortcut: KeyboardShortcut?
+    var nextProfileShortcut: KeyboardShortcut?
     // User selected language (UI preference)
     var language: Language? // Optional for backward compatibility with older saved globals
 
@@ -43,8 +43,8 @@ struct Global: Codable, Equatable {
         isUtilityKeyPressed: Bool = false,
         hasAccessibilityPerm: Bool = false,
         debounceDelay: Double = 0.50,
-        profileManagerShortcut: ProfileManagerShortcut? = nil,
-        generalSettingsShortcut: ProfileManagerShortcut? = nil,
+    previousProfileShortcut: KeyboardShortcut? = nil,
+    nextProfileShortcut: KeyboardShortcut? = nil,
         language: Language? = DefaultConfiguration.language
     ) {
     self.isAdvancedDebugEnabled = isAdvancedDebugEnabled ?? Self.isDebugMode()
@@ -59,8 +59,8 @@ struct Global: Codable, Equatable {
         self.isUtilityKeyPressed = isUtilityKeyPressed
         self.hasAccessibilityPerm = hasAccessibilityPerm
         self.debounceDelay = min(max(debounceDelay, 0.0), 1.00)
-        self.profileManagerShortcut = profileManagerShortcut
-        self.generalSettingsShortcut = generalSettingsShortcut
+    self.previousProfileShortcut = previousProfileShortcut
+    self.nextProfileShortcut = nextProfileShortcut
         self.language = language
     }
     // Custom CodingKeys to allow backward compatibility (legacy key: isDebug)
@@ -77,8 +77,11 @@ struct Global: Codable, Equatable {
         case isUtilityKeyPressed
         case hasAccessibilityPerm
         case debounceDelay
+        case previousProfileShortcut
+        case nextProfileShortcut
+        // Legacy
         case profileManagerShortcut
-    case generalSettingsShortcut
+        case generalSettingsShortcut
         case language
         // Legacy
         case isDebug
@@ -106,8 +109,13 @@ struct Global: Codable, Equatable {
         self.hasAccessibilityPerm = try container.decodeIfPresent(Bool.self, forKey: .hasAccessibilityPerm) ?? false
         let delay = try container.decodeIfPresent(Double.self, forKey: .debounceDelay) ?? 0.50
         self.debounceDelay = min(max(delay, 0.0), 1.00)
-        self.profileManagerShortcut = try container.decodeIfPresent(ProfileManagerShortcut.self, forKey: .profileManagerShortcut)
-        self.generalSettingsShortcut = try container.decodeIfPresent(ProfileManagerShortcut.self, forKey: .generalSettingsShortcut)
+        let decodedPreviousShortcut = try container.decodeIfPresent(KeyboardShortcut.self, forKey: .previousProfileShortcut)
+        let legacyPreviousShortcut = try container.decodeIfPresent(KeyboardShortcut.self, forKey: .generalSettingsShortcut)
+        self.previousProfileShortcut = decodedPreviousShortcut ?? legacyPreviousShortcut
+
+        let decodedNextShortcut = try container.decodeIfPresent(KeyboardShortcut.self, forKey: .nextProfileShortcut)
+        let legacyNextShortcut = try container.decodeIfPresent(KeyboardShortcut.self, forKey: .profileManagerShortcut)
+        self.nextProfileShortcut = decodedNextShortcut ?? legacyNextShortcut
         self.language = try container.decodeIfPresent(Language.self, forKey: .language) ?? .english
     }
 
@@ -125,8 +133,8 @@ struct Global: Codable, Equatable {
         try container.encode(isUtilityKeyPressed, forKey: .isUtilityKeyPressed)
         try container.encode(hasAccessibilityPerm, forKey: .hasAccessibilityPerm)
         try container.encode(debounceDelay, forKey: .debounceDelay)
-        try container.encode(profileManagerShortcut, forKey: .profileManagerShortcut)
-        try container.encode(generalSettingsShortcut, forKey: .generalSettingsShortcut)
+    try container.encode(previousProfileShortcut, forKey: .previousProfileShortcut)
+    try container.encode(nextProfileShortcut, forKey: .nextProfileShortcut)
         try container.encode(language, forKey: .language)
         // Intentionally do not encode legacy key
     }

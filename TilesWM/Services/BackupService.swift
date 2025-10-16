@@ -29,7 +29,8 @@ class BackupService {
             var isBasicDebugEnabled: Bool?
             var language: Language?
             var overlayOpacity: Double?
-            var profileManagerShortcut: ProfileManagerShortcut?
+            var previousProfileShortcut: KeyboardShortcut?
+            var nextProfileShortcut: KeyboardShortcut?
             var tileOverlayOpacity: Double?
             var utilityKey: UtilityKey
 
@@ -40,21 +41,25 @@ class BackupService {
                 case isBasicDebugEnabled
                 case language
                 case overlayOpacity
-                case profileManagerShortcut
+                case previousProfileShortcut
+                case nextProfileShortcut
                 case tileOverlayOpacity
                 case utilityKey
                 // legacy key still recognized on decode for advanced debug
                 case isDebug
+                case legacyProfileManagerShortcut = "profileManagerShortcut"
+                case legacyGeneralSettingsShortcut = "generalSettingsShortcut"
             }
 
-            init(accentColorPreference: AccentColorPreference?, debounceDelay: Double, isAdvancedDebugEnabled: Bool, isBasicDebugEnabled: Bool?, language: Language?, overlayOpacity: Double?, profileManagerShortcut: ProfileManagerShortcut?, tileOverlayOpacity: Double?, utilityKey: UtilityKey) {
+            init(accentColorPreference: AccentColorPreference?, debounceDelay: Double, isAdvancedDebugEnabled: Bool, isBasicDebugEnabled: Bool?, language: Language?, overlayOpacity: Double?, previousProfileShortcut: KeyboardShortcut?, nextProfileShortcut: KeyboardShortcut?, tileOverlayOpacity: Double?, utilityKey: UtilityKey) {
                 self.accentColorPreference = accentColorPreference
                 self.debounceDelay = debounceDelay
                 self.isAdvancedDebugEnabled = isAdvancedDebugEnabled
                 self.isBasicDebugEnabled = isBasicDebugEnabled
                 self.language = language
                 self.overlayOpacity = overlayOpacity
-                self.profileManagerShortcut = profileManagerShortcut
+                self.previousProfileShortcut = previousProfileShortcut
+                self.nextProfileShortcut = nextProfileShortcut
                 self.tileOverlayOpacity = tileOverlayOpacity
                 self.utilityKey = utilityKey
             }
@@ -71,7 +76,13 @@ class BackupService {
                 isBasicDebugEnabled = try c.decodeIfPresent(Bool.self, forKey: .isBasicDebugEnabled)
                 language = try c.decodeIfPresent(Language.self, forKey: .language)
                 overlayOpacity = try c.decodeIfPresent(Double.self, forKey: .overlayOpacity)
-                profileManagerShortcut = try c.decodeIfPresent(ProfileManagerShortcut.self, forKey: .profileManagerShortcut)
+                let decodedPrevious = try c.decodeIfPresent(KeyboardShortcut.self, forKey: .previousProfileShortcut)
+                let legacyPrevious = try c.decodeIfPresent(KeyboardShortcut.self, forKey: .legacyGeneralSettingsShortcut)
+                previousProfileShortcut = decodedPrevious ?? legacyPrevious
+
+                let decodedNext = try c.decodeIfPresent(KeyboardShortcut.self, forKey: .nextProfileShortcut)
+                let legacyNext = try c.decodeIfPresent(KeyboardShortcut.self, forKey: .legacyProfileManagerShortcut)
+                nextProfileShortcut = decodedNext ?? legacyNext
                 tileOverlayOpacity = try c.decodeIfPresent(Double.self, forKey: .tileOverlayOpacity)
                 utilityKey = try c.decode(UtilityKey.self, forKey: .utilityKey)
             }
@@ -84,7 +95,8 @@ class BackupService {
                 try c.encodeIfPresent(isBasicDebugEnabled, forKey: .isBasicDebugEnabled)
                 try c.encodeIfPresent(language, forKey: .language)
                 try c.encodeIfPresent(overlayOpacity, forKey: .overlayOpacity)
-                try c.encodeIfPresent(profileManagerShortcut, forKey: .profileManagerShortcut)
+                try c.encodeIfPresent(previousProfileShortcut, forKey: .previousProfileShortcut)
+                try c.encodeIfPresent(nextProfileShortcut, forKey: .nextProfileShortcut)
                 try c.encodeIfPresent(tileOverlayOpacity, forKey: .tileOverlayOpacity)
                 try c.encode(utilityKey, forKey: .utilityKey)
                 // Intentionally do not encode legacy isDebug key
@@ -227,7 +239,8 @@ class BackupService {
             isBasicDebugEnabled: settings.isBasicDebugEnabled,
             language: settings.displayLanguage,
             overlayOpacity: overlay,
-            profileManagerShortcut: settings.profileManagerShortcut,
+            previousProfileShortcut: settings.previousProfileShortcut,
+            nextProfileShortcut: settings.nextProfileShortcut,
             tileOverlayOpacity: tileOverlay,
             utilityKey: settings.utilityKey
         )
@@ -271,7 +284,8 @@ class BackupService {
             isBasicDebugEnabled: settings.isBasicDebugEnabled ?? DefaultConfiguration.basicDebugMode,
             displayLanguage: settings.language ?? DefaultConfiguration.language,
             overlayOpacity: settings.overlayOpacity ?? DefaultConfiguration.overlayOpacity,
-            profileManagerShortcut: settings.profileManagerShortcut,
+            previousProfileShortcut: settings.previousProfileShortcut,
+            nextProfileShortcut: settings.nextProfileShortcut,
             tileOverlayOpacity: settings.tileOverlayOpacity ?? DefaultConfiguration.tileOverlayOpacity,
             utilityKey: settings.utilityKey
         )

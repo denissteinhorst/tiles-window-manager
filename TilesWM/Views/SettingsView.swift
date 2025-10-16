@@ -243,7 +243,7 @@ struct SettingsView: View {
             VStack(spacing: 16) {
                 SettingsLanguageSection()
                 SettingsInputSection(globalStore: globalStore)
-                SettingsProfileManagerShortcutSection(globalStore: globalStore)
+                SettingsProfileCyclingShortcutSection(globalStore: globalStore)
                 SettingsColorPreferenceSection(profileController: profileController)
                 SettingsDebugSection(globalStore: globalStore)
 
@@ -276,8 +276,8 @@ struct SettingsView: View {
     // MARK: - Actions
 
     private func handleReset() {
-        EventTapManager.shared.endProfileManagerShortcutCapture()
-        EventTapManager.shared.endGeneralSettingsShortcutCapture()
+        EventTapManager.shared.endPreviousProfileShortcutCapture()
+        EventTapManager.shared.endNextProfileShortcutCapture()
         globalStore.resetSettingsToDefaults()
         ColorStore.shared.updateAccentColor(for: DefaultConfiguration.accentColorPreference)
 
@@ -290,9 +290,6 @@ struct SettingsView: View {
         }
 
         NotificationCenter.default.post(name: .resetColorPreferences, object: nil)
-
-        globalStore.updateProfileManagerShortcut(DefaultConfiguration.profileManagerShortcut)
-        globalStore.updateGeneralSettingsShortcut(DefaultConfiguration.generalSettingsShortcut)
 
         debugStore.addMessage(
             source: "SettingsView",

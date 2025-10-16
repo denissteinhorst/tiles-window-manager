@@ -23,7 +23,7 @@ enum DatabaseServiceError: Error {
 final class DatabaseService {
     static let shared = DatabaseService()
 
-    private enum SchemaVersion: Int64 { case v1 = 1, v2 = 2, v3 = 3, v4 = 4, v5 = 5, v6 = 6, v7 = 7, v8 = 8, v9 = 9 }
+    private enum SchemaVersion: Int64 { case v1 = 1, v2 = 2, v3 = 3, v4 = 4, v5 = 5, v6 = 6, v7 = 7, v8 = 8, v9 = 9, v10 = 10 }
 
     private let fileManager = FileManager.default
     private let writerQueue = DispatchQueue(label: "dev.steinhorst.tileswm.db.writer", qos: .userInitiated)
@@ -51,8 +51,10 @@ final class DatabaseService {
     private let settingsBasicDebug = Expression<Bool>("is_basic_debug_enabled")
     private let settingsLanguage = Expression<String>("display_language")
     private let settingsOverlayOpacity = Expression<Double>("overlay_opacity")
-    private let settingsProfileShortcut = Expression<String?>("profile_manager_shortcut")
-    private let settingsGeneralShortcut = Expression<String?>("general_settings_shortcut")
+    private let settingsPreviousProfileShortcut = Expression<String?>("previous_profile_shortcut")
+    private let settingsNextProfileShortcut = Expression<String?>("next_profile_shortcut")
+    private let legacySettingsProfileShortcut = Expression<String?>("profile_manager_shortcut")
+    private let legacySettingsGeneralShortcut = Expression<String?>("general_settings_shortcut")
     private let settingsTileOverlay = Expression<Double>("tile_overlay_opacity")
     private let settingsUtilityKey = Expression<String>("utility_key")
     private let settingsViewHeight = Expression<Double?>("settings_view_height")
@@ -185,8 +187,8 @@ final class DatabaseService {
                         settingsBasicDebug <- settings.isBasicDebugEnabled,
                         settingsLanguage <- settings.displayLanguage.rawValue,
                         settingsOverlayOpacity <- settings.overlayOpacity,
-                        settingsProfileShortcut <- encodeShortcut(settings.profileManagerShortcut),
-                        settingsGeneralShortcut <- encodeShortcut(settings.generalSettingsShortcut),
+                        settingsPreviousProfileShortcut <- encodeShortcut(settings.previousProfileShortcut),
+                        settingsNextProfileShortcut <- encodeShortcut(settings.nextProfileShortcut),
                         settingsTileOverlay <- settings.tileOverlayOpacity,
                         settingsUtilityKey <- settings.utilityKey.rawValue,
                         settingsViewHeight <- settings.settingsViewHeight,
@@ -589,6 +591,11 @@ final class DatabaseService {
                     currentVersion = SchemaVersion.v9.rawValue
                     try db.run("PRAGMA user_version = \(SchemaVersion.v9.rawValue)")
                 }
+                if currentVersion < SchemaVersion.v10.rawValue {
+                    try migrateSchemaToV10_ReplaceProfileShortcuts(using: db)
+                    currentVersion = SchemaVersion.v10.rawValue
+                    try db.run("PRAGMA user_version = \(SchemaVersion.v10.rawValue)")
+                }
             }
         }
     }
@@ -605,8 +612,7 @@ final class DatabaseService {
             table.column(settingsBasicDebug)
             table.column(settingsLanguage)
             table.column(settingsOverlayOpacity)
-            table.column(settingsProfileShortcut)
-            table.column(settingsGeneralShortcut)
+            table.column(legacySettingsProfileShortcut)
             table.column(settingsTileOverlay)
             table.column(settingsUtilityKey)
             table.column(settingsViewHeight)
@@ -700,7 +706,8 @@ final class DatabaseService {
             table.column(settingsBasicDebug)
             table.column(settingsLanguage)
             table.column(settingsOverlayOpacity)
-            table.column(settingsProfileShortcut)
+            table.column(settingsPreviousProfileShortcut)
+            table.column(settingsNextProfileShortcut)
             table.column(settingsTileOverlay)
             table.column(settingsUtilityKey)
             table.column(settingsViewHeight)
@@ -815,9 +822,6 @@ final class DatabaseService {
         }
         if !existingColumns.contains("general_settings_shortcut") {
             try db.run("ALTER TABLE settings ADD COLUMN general_settings_shortcut TEXT")
-            if let encoded = encodeShortcut(DefaultConfiguration.generalSettingsShortcut) {
-                try db.run(settingsTable.update(settingsGeneralShortcut <- encoded))
-            }
         }
     }
 
@@ -849,6 +853,87 @@ final class DatabaseService {
         }
     }
 
+    private func migrateSchemaToV10_ReplaceProfileShortcuts(using db: Connection) throws {
+        var existingColumns: Set<String> = []
+        for row in try db.prepare("PRAGMA table_info(settings)") {
+            if let name = row[1] as? String {
+                existingColumns.insert(name)
+            }
+        }
+
+        let hasPrevious = existingColumns.contains("previous_profile_shortcut")
+        let hasNext = existingColumns.contains("next_profile_shortcut")
+
+        guard !hasPrevious || !hasNext else { return }
+
+        let tempSettings = Table("settings_temp_v10")
+        try db.run(tempSettings.create { table in
+            table.column(settingsId, primaryKey: true)
+            table.column(settingsAccent)
+            table.column(settingsDebounce)
+            table.column(settingsAdvancedDebug)
+            table.column(settingsAdvancedDebugActivatedAt)
+            table.column(settingsBasicDebug)
+            table.column(settingsLanguage)
+            table.column(settingsOverlayOpacity)
+            table.column(settingsPreviousProfileShortcut)
+            table.column(settingsNextProfileShortcut)
+            table.column(settingsTileOverlay)
+            table.column(settingsUtilityKey)
+            table.column(settingsViewHeight)
+            table.column(settingsViewPosition)
+            table.column(settingsSuppressOnboarding, defaultValue: DefaultConfiguration.suppressOnboarding)
+            table.column(settingsAnimationsDisabled, defaultValue: DefaultConfiguration.animationsDisabled)
+            table.column(settingsUpdatedAt)
+        })
+
+        try db.run(
+            """
+            INSERT INTO settings_temp_v10 (
+                id,
+                accent_color_preference,
+                debounce_delay,
+                is_advanced_debug_enabled,
+                advanced_debug_activated_at,
+                is_basic_debug_enabled,
+                display_language,
+                overlay_opacity,
+                previous_profile_shortcut,
+                next_profile_shortcut,
+                tile_overlay_opacity,
+                utility_key,
+                settings_view_height,
+                settings_view_position,
+                suppress_onboarding,
+                animations_disabled,
+                updated_at
+            )
+            SELECT
+                id,
+                accent_color_preference,
+                debounce_delay,
+                is_advanced_debug_enabled,
+                advanced_debug_activated_at,
+                is_basic_debug_enabled,
+                display_language,
+                overlay_opacity,
+                general_settings_shortcut,
+                profile_manager_shortcut,
+                tile_overlay_opacity,
+                utility_key,
+                settings_view_height,
+                settings_view_position,
+                suppress_onboarding,
+                animations_disabled,
+                updated_at
+            FROM settings
+            """
+        )
+
+        try db.run("DROP TABLE settings")
+        try db.run("ALTER TABLE settings_temp_v10 RENAME TO settings")
+    }
+
     /// Remove all existing profiles as they may contain global coordinates. This is a one-time cleanup.
     private func invalidateLegacyProfiles(using db: Connection) throws {
         try db.transaction {
@@ -870,8 +955,8 @@ final class DatabaseService {
                                         settingsBasicDebug <- settings.isBasicDebugEnabled,
                                         settingsLanguage <- settings.displayLanguage.rawValue,
                                         settingsOverlayOpacity <- settings.overlayOpacity,
-                                        settingsProfileShortcut <- encodeShortcut(settings.profileManagerShortcut),
-                                        settingsGeneralShortcut <- encodeShortcut(settings.generalSettingsShortcut),
+                                        settingsPreviousProfileShortcut <- encodeShortcut(settings.previousProfileShortcut),
+                                        settingsNextProfileShortcut <- encodeShortcut(settings.nextProfileShortcut),
                                         settingsTileOverlay <- settings.tileOverlayOpacity,
                                         settingsUtilityKey <- settings.utilityKey.rawValue,
                                         settingsViewHeight <- settings.settingsViewHeight,
@@ -929,8 +1014,16 @@ final class DatabaseService {
         settings.isBasicDebugEnabled = row[settingsBasicDebug]
         settings.displayLanguage = Language(rawValue: row[settingsLanguage]) ?? DefaultConfiguration.language
         settings.overlayOpacity = row[settingsOverlayOpacity]
-    settings.profileManagerShortcut = try decodeShortcut(row[settingsProfileShortcut])
-    settings.generalSettingsShortcut = try decodeShortcut(row[settingsGeneralShortcut])
+        var resolvedPrevious = try decodeShortcut(row[settingsPreviousProfileShortcut])
+        if resolvedPrevious == nil, let legacyValue = try? row.get(legacySettingsGeneralShortcut) {
+            resolvedPrevious = try decodeShortcut(legacyValue)
+        }
+        var resolvedNext = try decodeShortcut(row[settingsNextProfileShortcut])
+        if resolvedNext == nil, let legacyValue = try? row.get(legacySettingsProfileShortcut) {
+            resolvedNext = try decodeShortcut(legacyValue)
+        }
+        settings.previousProfileShortcut = resolvedPrevious
+        settings.nextProfileShortcut = resolvedNext
         settings.tileOverlayOpacity = row[settingsTileOverlay]
         settings.utilityKey = UtilityKey(rawValue: row[settingsUtilityKey]) ?? DefaultConfiguration.utilityKey
         settings.settingsViewHeight = row[settingsViewHeight]
@@ -940,15 +1033,15 @@ final class DatabaseService {
         return settings
     }
 
-    private func encodeShortcut(_ shortcut: ProfileManagerShortcut?) -> String? {
+    private func encodeShortcut(_ shortcut: KeyboardShortcut?) -> String? {
         guard let shortcut else { return nil }
         guard let data = try? JSONEncoder().encode(shortcut) else { return nil }
         return String(data: data, encoding: .utf8)
     }
 
-    private func decodeShortcut(_ value: String?) throws -> ProfileManagerShortcut? {
+    private func decodeShortcut(_ value: String?) throws -> KeyboardShortcut? {
         guard let value, let data = value.data(using: .utf8) else { return nil }
-        return try JSONDecoder().decode(ProfileManagerShortcut.self, from: data)
+        return try JSONDecoder().decode(KeyboardShortcut.self, from: data)
     }
 
     private func encodeSettingsWindowPosition(_ position: SettingsWindowPosition?) -> String? {

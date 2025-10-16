@@ -13,17 +13,17 @@ struct DefaultConfiguration {
     // Language
     static let language: Language = .english
 
-    // Shortcuts (profile manager & general settings)
-    static let profileManagerShortcut: ProfileManagerShortcut = .init(
-        keyCode: 2,
-        modifiers: [.command, .shift],
-        character: "d"
+    // Shortcuts (profile cycling)
+    static let previousProfileShortcut: KeyboardShortcut = .init(
+        keyCode: 33,
+        modifiers: [.command, .option],
+        character: "["
     )
 
-    static let generalSettingsShortcut: ProfileManagerShortcut = .init(
-        keyCode: 3,
-        modifiers: [.command, .shift],
-        character: "f"
+    static let nextProfileShortcut: KeyboardShortcut = .init(
+        keyCode: 30,
+        modifiers: [.command, .option],
+        character: "]"
     )
 
     // Per Profile visual preferences

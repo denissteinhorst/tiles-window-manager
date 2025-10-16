@@ -39,8 +39,8 @@ final class GlobalStore: ObservableObject {
 				utilityKey: sanitizedSettings.utilityKey,
 				hasAccessibilityPerm: hasAccessibilityPermission,
 				debounceDelay: sanitizedSettings.debounceDelay,
-				profileManagerShortcut: sanitizedSettings.profileManagerShortcut,
-				generalSettingsShortcut: sanitizedSettings.generalSettingsShortcut,
+				previousProfileShortcut: sanitizedSettings.previousProfileShortcut,
+				nextProfileShortcut: sanitizedSettings.nextProfileShortcut,
 				language: sanitizedSettings.displayLanguage
 			)
 		} catch {
@@ -54,8 +54,8 @@ final class GlobalStore: ObservableObject {
 				utilityKey: defaults.utilityKey,
 				hasAccessibilityPerm: hasAccessibilityPermission,
 				debounceDelay: defaults.debounceDelay,
-				profileManagerShortcut: defaults.profileManagerShortcut,
-				generalSettingsShortcut: defaults.generalSettingsShortcut,
+				previousProfileShortcut: defaults.previousProfileShortcut,
+				nextProfileShortcut: defaults.nextProfileShortcut,
 				language: defaults.displayLanguage
 			)
 			showError = true
@@ -183,37 +183,37 @@ final class GlobalStore: ObservableObject {
 		)
 	}
 
-	func updateProfileManagerShortcut(_ shortcut: ProfileManagerShortcut?) {
-		guard settings.profileManagerShortcut != shortcut else { return }
-		updateSettings { $0.profileManagerShortcut = shortcut }
+	func updatePreviousProfileShortcut(_ shortcut: KeyboardShortcut?) {
+		guard settings.previousProfileShortcut != shortcut else { return }
+		updateSettings { $0.previousProfileShortcut = shortcut }
 		if let shortcut {
 			debugStore.addMessage(
 				source: "GlobalStore",
-				message: "Profile manager shortcut set to: \(shortcut.displayString)",
+				message: "Previous profile shortcut set to: \(shortcut.displayString)",
 				group: "Settings"
 			)
 		} else {
 			debugStore.addMessage(
 				source: "GlobalStore",
-				message: "Profile manager shortcut cleared",
+				message: "Previous profile shortcut cleared",
 				group: "Settings"
 			)
 		}
 	}
 
-	func updateGeneralSettingsShortcut(_ shortcut: ProfileManagerShortcut?) {
-		guard settings.generalSettingsShortcut != shortcut else { return }
-		updateSettings { $0.generalSettingsShortcut = shortcut }
+	func updateNextProfileShortcut(_ shortcut: KeyboardShortcut?) {
+		guard settings.nextProfileShortcut != shortcut else { return }
+		updateSettings { $0.nextProfileShortcut = shortcut }
 		if let shortcut {
 			debugStore.addMessage(
 				source: "GlobalStore",
-				message: "General settings shortcut set to: \(shortcut.displayString)",
+				message: "Next profile shortcut set to: \(shortcut.displayString)",
 				group: "Settings"
 			)
 		} else {
 			debugStore.addMessage(
 				source: "GlobalStore",
-				message: "General settings shortcut cleared",
+				message: "Next profile shortcut cleared",
 				group: "Settings"
 			)
 		}
@@ -379,8 +379,8 @@ final class GlobalStore: ObservableObject {
 		global.isAdvancedDebugEnabled = settings.isAdvancedDebugEnabled
 		global.isBasicDebugEnabled = settings.isBasicDebugEnabled
 		global.language = settings.displayLanguage
-		global.profileManagerShortcut = settings.profileManagerShortcut
-		global.generalSettingsShortcut = settings.generalSettingsShortcut
+		global.previousProfileShortcut = settings.previousProfileShortcut
+		global.nextProfileShortcut = settings.nextProfileShortcut
 		NotificationCenter.default.post(name: NSNotification.Name("DebounceTimeChanged"), object: nil)
 	}
 

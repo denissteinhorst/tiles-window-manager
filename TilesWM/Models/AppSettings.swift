@@ -9,8 +9,8 @@ struct AppSettings: Equatable {
     var isBasicDebugEnabled: Bool
     var displayLanguage: Language
     var overlayOpacity: Double
-    var profileManagerShortcut: ProfileManagerShortcut?
-    var generalSettingsShortcut: ProfileManagerShortcut?
+    var previousProfileShortcut: KeyboardShortcut?
+    var nextProfileShortcut: KeyboardShortcut?
     var tileOverlayOpacity: Double
     var utilityKey: UtilityKey
     var settingsViewHeight: Double?
@@ -27,8 +27,8 @@ struct AppSettings: Equatable {
         isBasicDebugEnabled: Bool = DefaultConfiguration.basicDebugMode,
         displayLanguage: Language = DefaultConfiguration.language,
         overlayOpacity: Double = DefaultConfiguration.overlayOpacity,
-        profileManagerShortcut: ProfileManagerShortcut? = DefaultConfiguration.profileManagerShortcut,
-        generalSettingsShortcut: ProfileManagerShortcut? = DefaultConfiguration.generalSettingsShortcut,
+    previousProfileShortcut: KeyboardShortcut? = DefaultConfiguration.previousProfileShortcut,
+    nextProfileShortcut: KeyboardShortcut? = DefaultConfiguration.nextProfileShortcut,
         tileOverlayOpacity: Double = DefaultConfiguration.tileOverlayOpacity,
         utilityKey: UtilityKey = DefaultConfiguration.utilityKey,
         settingsViewHeight: Double? = nil,
@@ -43,8 +43,8 @@ struct AppSettings: Equatable {
         self.isBasicDebugEnabled = isBasicDebugEnabled
         self.displayLanguage = displayLanguage
         self.overlayOpacity = overlayOpacity
-        self.profileManagerShortcut = profileManagerShortcut
-        self.generalSettingsShortcut = generalSettingsShortcut
+    self.previousProfileShortcut = previousProfileShortcut
+    self.nextProfileShortcut = nextProfileShortcut
         self.tileOverlayOpacity = tileOverlayOpacity
         self.utilityKey = utilityKey
         self.settingsViewHeight = settingsViewHeight

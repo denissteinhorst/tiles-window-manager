@@ -387,14 +387,44 @@ final class ProfileListViewController: ObservableObject {
     }
 
     // MARK: - Profile Cycling
-    func advanceActiveProfile() {
-        let currentProfiles = profiles
-        guard !currentProfiles.isEmpty else { return }
-        // Find active index
-        let activeIndex = currentProfiles.firstIndex { $0.id == activeProfileId } ?? 0
-        let nextIndex = (activeIndex + 1) % currentProfiles.count
-        let nextProfile = currentProfiles[nextIndex]
-        setActiveProfile(nextProfile)
+    private func cyclingCandidates() -> [Profile] {
+        let ordered = profiles.sorted { $0.order < $1.order }
+        let compatible = ordered.filter { isProfileOrientationCompatible($0).compatible }
+        return compatible.isEmpty ? ordered : compatible
+    }
+
+    func activateNextProfile() {
+        let candidates = cyclingCandidates()
+        guard !candidates.isEmpty else { return }
+
+        let targetIndex: Int
+        if let activeId = activeProfileId, let currentIndex = candidates.firstIndex(where: { $0.id == activeId }) {
+            targetIndex = (currentIndex + 1) % candidates.count
+        } else {
+            targetIndex = 0
+        }
+
+        let target = candidates[targetIndex]
+        if target.id != activeProfileId {
+            setActiveProfile(target)
+        }
+    }
+
+    func activatePreviousProfile() {
+        let candidates = cyclingCandidates()
+        guard !candidates.isEmpty else { return }
+
+        let targetIndex: Int
+        if let activeId = activeProfileId, let currentIndex = candidates.firstIndex(where: { $0.id == activeId }) {
+            targetIndex = (currentIndex - 1 + candidates.count) % candidates.count
+        } else {
+            targetIndex = candidates.count - 1
+        }
+
+        let target = candidates[targetIndex]
+        if target.id != activeProfileId {
+            setActiveProfile(target)
+        }
     }
 
     // MARK: - Monitor Management
