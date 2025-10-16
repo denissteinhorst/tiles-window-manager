@@ -136,35 +136,7 @@ struct OnboardingView: View {
                     .transition(.opacity)
             }
 
-            // Top-right restore-size button (outside of scaled content)
-            if suppressScaleUIUntilFullSize == false && displayScale < 0.999 {
-                VStack {
-                    HStack {
-                        Spacer(minLength: 0)
-                        Button(action: restoreWindowToDesignedSize) {
-                            Image(systemName: "arrow.up.left.and.arrow.down.right")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(isFocused ? colorStore.accentColor : .secondary)
-                                .frame(width: 26, height: 26)
-                                .background(
-                                    Circle()
-                                        .fill(.regularMaterial)
-                                )
-                                .overlay(
-                                    Circle()
-                                        .stroke((isFocused ? colorStore.accentColor : .secondary).opacity(0.25), lineWidth: 0.8)
-                                )
-                        }
-                        .buttonStyle(.plain)
-                        .help("Restore window to designed size")
-                        .accessibilityLabel(Text("Restore window size to designed size"))
-                    }
-                    .padding(.top, 5)
-                    .padding(.trailing, 5)
-                    Spacer(minLength: 0)
-                }
-                .allowsHitTesting(true)
-            }
+            // Restore-size button removed per request
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
         .accentColor(isFocused ? colorStore.accentColor : .secondary)
@@ -632,32 +604,7 @@ struct OnboardingView: View {
         }
     }
 
-    private func restoreWindowToDesignedSize() {
-        let baseWidth = Theme.Window.onboarding.width
-        let baseHeight = Theme.Window.onboarding.height
-    // Restore exactly to the designed content size (no margins)
-    let contentSize = NSSize(width: baseWidth, height: baseHeight)
-
-        guard let window = NSApp.keyWindow ?? NSApp.windows.first(where: { $0.title == Theme.Window.onboarding.title }) else {
-            return
-        }
-
-    // Compute a frame that keeps the window centered while changing size
-        let currentFrame = window.frame
-        let targetFrameSize = window.frameRect(forContentRect: NSRect(origin: .zero, size: contentSize)).size
-        let center = NSPoint(x: currentFrame.midX, y: currentFrame.midY)
-        let targetOrigin = NSPoint(x: center.x - targetFrameSize.width / 2, y: center.y - targetFrameSize.height / 2)
-        let targetFrame = NSRect(origin: targetOrigin, size: targetFrameSize)
-
-        let animate = !(reduceMotion || disableAnimations)
-        window.setFrame(targetFrame, display: true, animate: animate)
-
-        // Update local scale immediately to hide the restore button without waiting for layout
-        overrideScale = 1.0
-        displayScale = 1.0
-        // Defer clearing until geometry reports we're at full size
-        pendingOverrideClear = true
-    }
+    // restoreWindowToDesignedSize removed per request
 
     private func backgroundLayer(accent: Color, isFocused: Bool) -> some View {
         GeometryReader { proxy in
