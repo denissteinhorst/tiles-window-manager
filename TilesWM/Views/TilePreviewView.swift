@@ -190,6 +190,8 @@ struct TilePreviewView: View {
             linkedNeighborIDs = isCommandHeld ? [] : determineLinkedNeighborIDs(edge: edge, pointerInView: pointerInView, currentRect: currentRect)
         } else if isCommandHeld {
             linkedNeighborIDs.removeAll()
+        } else if linkedNeighborIDs.isEmpty {
+            linkedNeighborIDs = determineLinkedNeighborIDs(edge: edge, pointerInView: pointerInView, currentRect: currentRect)
         }
 
         applyLiveResizeSnapping(newStart: &newStart, newEnd: &newEnd)
@@ -249,6 +251,10 @@ struct TilePreviewView: View {
         }
 
         return matches
+    }
+
+    private var shouldShowSoloResizeIndicator: Bool {
+        isCommandKeyPressed && isHighlighted && !isPreview && !isOverlayMode
     }
 
     @ViewBuilder
@@ -520,6 +526,27 @@ struct TilePreviewView: View {
                                 Capsule().stroke(textColor.opacity(0.25), lineWidth: 0.5)
                             )
                             .shadow(color: .black.opacity(0.25), radius: 1, y: 1)
+                            if shouldShowSoloResizeIndicator {
+                                HStack(spacing: 6) {
+                                    Image(systemName: "command")
+                                        .font(.system(size: 11, weight: .medium))
+                                        .foregroundColor(Theme.dangerColor)
+                                    Text("Single-tile resize")
+                                        .font(.system(size: 11, weight: .semibold))
+                                        .foregroundColor(Theme.dangerColor)
+                                }
+                                .padding(.vertical, 4)
+                                .padding(.horizontal, 10)
+                                .background(
+                                    Capsule().fill(Color.black.opacity(0.22))
+                                )
+                                .overlay(
+                                    Capsule().stroke(Theme.dangerColor.opacity(0.35), lineWidth: 0.5)
+                                )
+                                .shadow(color: .black.opacity(0.25), radius: 1, y: 1)
+                                .transition(.opacity.combined(with: .scale))
+                                .animation(.easeInOut(duration: 0.12), value: shouldShowSoloResizeIndicator)
+                            }
                         }
                         .frame(width: rect.width) // Make VStack full width of tile
                         .offset(x: rect.minX + dragOffset.width, y: rect.minY + dragOffset.height + tileInset)
@@ -629,6 +656,7 @@ struct TilePreviewView: View {
                     })
                     .position(x: rect.maxX + dragOffset.width, y: rect.midY + dragOffset.height)
                 }
+
                 // Draw snap guidelines if any
                 ForEach(activeGuidelines, id: \._id) { guide in
                     Path { path in
@@ -650,6 +678,8 @@ struct TilePreviewView: View {
                     onGestureStart: { startGesture() },
                     onGestureEnd: { endGesture() }
                 )
+
+                isCommandKeyPressed = NSEvent.modifierFlags.contains(.command)
 
                 // Defer drawing mode changes to avoid view update cycle
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
