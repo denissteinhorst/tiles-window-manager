@@ -20,12 +20,6 @@ struct OnboardingView: View {
     @State private var displayScale: CGFloat = 1.0
     @State private var hudHideWorkItem: DispatchWorkItem?
     @State private var hasInitializedHUDSize: Bool = false
-    // Force content scale to a specific value temporarily (e.g., during restore)
-    @State private var overrideScale: CGFloat? = nil
-    // Defer clearing override until window reaches full size to avoid snapping
-    @State private var pendingOverrideClear: Bool = false
-    // Hide HUD and reset button until we've ensured full-size at startup
-    @State private var suppressScaleUIUntilFullSize: Bool = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(focusModel: OnboardingFocusModel, onCloseRequested: @escaping () -> Void) {
@@ -48,7 +42,7 @@ struct OnboardingView: View {
                 let sx = max(0.01, proxy.size.width / max(1, baseWidth))
                 let sy = max(0.01, proxy.size.height / max(1, baseHeight))
                 let computedScale = min(min(sx, sy), 1.0) // only scale down, never above 1
-                let scale = overrideScale ?? computedScale
+                let scale = computedScale
 
                 ZStack {
                     if showCompletionScreen {
@@ -65,18 +59,7 @@ struct OnboardingView: View {
                 .frame(width: proxy.size.width, height: proxy.size.height, alignment: .center)
                 // Initialize scale state on first layout and correct the window if needed
                 .onAppear {
-                    displayScale = overrideScale ?? computedScale
-                    // If we start below 100%, bump to designed size without HUD flicker
-                    if computedScale < 0.999 {
-                        ensureWindowAtFullScaleIfNeeded()
-                        overrideScale = 1.0
-                        displayScale = 1.0
-                        pendingOverrideClear = true
-                        // Keep scale UI suppressed until we reach full size
-                        suppressScaleUIUntilFullSize = true
-                    } else {
-                        suppressScaleUIUntilFullSize = false
-                    }
+                    displayScale = computedScale
                 }
                 // Track size changes to drive the resize HUD
                 .onChange(of: proxy.size) { _, newSize in
@@ -86,32 +69,18 @@ struct OnboardingView: View {
                     let sx = max(0.01, newSize.width / max(1, baseWidth))
                     let sy = max(0.01, newSize.height / max(1, baseHeight))
                     let newComputedScale = min(min(sx, sy), 1.0)
-                    // If a restore is in progress, clear override elegantly:
-                    // - allow the window to reach near-full size without a visual snap
-                    // - but clear immediately if the user starts shrinking again
-                    if pendingOverrideClear {
-                        if newComputedScale >= 0.999 || newComputedScale < 0.9995 {
-                            overrideScale = nil
-                            pendingOverrideClear = false
-                        }
-                    }
-                    displayScale = overrideScale ?? newComputedScale
-                    if suppressScaleUIUntilFullSize && newComputedScale >= 0.999 {
-                        suppressScaleUIUntilFullSize = false
-                    }
+                    displayScale = newComputedScale
                     // Skip showing HUD on the very first layout
                     if !hasInitializedHUDSize {
                         hasInitializedHUDSize = true
                         return
                     }
                     // Show HUD immediately
-                    if !suppressScaleUIUntilFullSize {
-                        if reduceMotion || disableAnimations {
+                    if reduceMotion || disableAnimations {
+                        showScaleHUD = true
+                    } else {
+                        withAnimation(.easeInOut(duration: 0.15)) {
                             showScaleHUD = true
-                        } else {
-                            withAnimation(.easeInOut(duration: 0.15)) {
-                                showScaleHUD = true
-                            }
                         }
                     }
                     // Debounced hide after resize stops for a short period
@@ -131,7 +100,7 @@ struct OnboardingView: View {
             }
 
             // Centered scaling HUD overlay (not scaled with content)
-            if suppressScaleUIUntilFullSize == false && showScaleHUD {
+            if showScaleHUD {
                 scalingHUD(accent: isFocused ? colorStore.accentColor : .secondary)
                     .transition(.opacity)
             }
@@ -158,8 +127,7 @@ struct OnboardingView: View {
                 }
             }
 
-            // Ensure the window opens at 100% scale (no downscaling) without showing the HUD.
-            ensureWindowAtFullScaleIfNeeded()
+            // Window sizing handled in controller; no additional forcing here.
         }
         .onDisappear {
             if let monitor = escKeyMonitor {
@@ -182,34 +150,7 @@ struct OnboardingView: View {
         }
     }
 
-    private func ensureWindowAtFullScaleIfNeeded() {
-        let baseWidth = Theme.Window.onboarding.width
-        let baseHeight = Theme.Window.onboarding.height
-
-        guard let window = NSApp.keyWindow ?? NSApp.windows.first(where: { $0.title == Theme.Window.onboarding.title }) else {
-            return
-        }
-
-        // If current content size is smaller than designed size, bump window to designed size.
-        let currentContentRect = window.contentRect(forFrameRect: window.frame)
-        if currentContentRect.size.width < baseWidth || currentContentRect.size.height < baseHeight {
-            let targetContentSize = NSSize(width: baseWidth, height: baseHeight)
-            let targetFrameSize = window.frameRect(forContentRect: NSRect(origin: .zero, size: targetContentSize)).size
-            let center = NSPoint(x: window.frame.midX, y: window.frame.midY)
-            let targetOrigin = NSPoint(x: center.x - targetFrameSize.width / 2, y: center.y - targetFrameSize.height / 2)
-            let targetFrame = NSRect(origin: targetOrigin, size: targetFrameSize)
-
-            // Force crisp content and prevent initial HUD/button flicker
-            overrideScale = 1.0
-            displayScale = 1.0
-            pendingOverrideClear = true
-
-            // Do not animate the initial correction
-            window.setFrame(targetFrame, display: true, animate: false)
-
-            // First geometry change will set hasInitializedHUDSize=true and skip HUD
-        }
-    }
+    // Window sizing/scale is managed by the controller; no additional forcing here.
 
     private func onboardingContent(accent: Color) -> some View {
         VStack(alignment: .leading, spacing: 36) {

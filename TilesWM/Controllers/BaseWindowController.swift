@@ -37,9 +37,19 @@ class WindowFactory {
         // Disable state restoration for custom windows
         window.isRestorable = false
 
-        let viewController = NSViewController()
-        viewController.view = view
-        window.contentViewController = viewController
+        // Attach the hosted view directly to the contentView and pin to all edges.
+        // This avoids contentLayoutGuide insets (e.g., titlebar) shrinking the effective
+        // SwiftUI geometry, which can lead to an initial <100% scale.
+        let root = window.contentView ?? NSView(frame: .zero)
+        window.contentView = root
+        view.translatesAutoresizingMaskIntoConstraints = false
+        root.addSubview(view)
+        NSLayoutConstraint.activate([
+            view.leadingAnchor.constraint(equalTo: root.leadingAnchor),
+            view.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+            view.topAnchor.constraint(equalTo: root.topAnchor),
+            view.bottomAnchor.constraint(equalTo: root.bottomAnchor)
+        ])
 
         return window
     }
@@ -138,6 +148,11 @@ class BaseWindowController: NSObject, NSWindowDelegate {
 
         try configureWindow(window, title: title)
 
+        // Prevent visible flash on an incorrect monitor: start hidden for onboarding until final placement
+        if windowType == .onboarding {
+            window.alphaValue = 0.0
+        }
+
         let windowController = NSWindowController(window: window)
         self.windowController = windowController
         BaseWindowController.activeWindows[windowType] = windowController
@@ -149,17 +164,22 @@ class BaseWindowController: NSObject, NSWindowDelegate {
 
         self.currentWindow = window
 
-        // After initial presentation, relax the minimum size for onboarding so it can scale down
+        // Finalize onboarding placement and sizing in a single pass, then reveal
         if windowType == .onboarding {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+            DispatchQueue.main.async {
+                do { try centerWindowOnActiveScreen(window) } catch { /* ignore */ }
                 let w = Theme.Window.onboarding.width
-                let h = Theme.Window.onboarding.height
-                let minW = max(480, w * 0.6)
-                let minH = max(360, h * 0.6)
-                window.minSize = NSSize(width: minW, height: minH)
-                window.contentMinSize = NSSize(width: minW, height: minH)
+                let h = Theme.Window.onboarding.height + 30
+                let targetContentSize = NSSize(width: w, height: h)
+                let targetFrameSize = window.frameRect(forContentRect: NSRect(origin: .zero, size: targetContentSize)).size
+                let center = NSPoint(x: window.frame.midX, y: window.frame.midY)
+                let targetOrigin = NSPoint(x: center.x - targetFrameSize.width / 2, y: center.y - targetFrameSize.height / 2)
+                window.setFrame(NSRect(origin: targetOrigin, size: targetFrameSize), display: true, animate: false)
+                window.alphaValue = 1.0
             }
         }
+
+        // No further adjustments here for onboarding; we finalize placement and sizing below.
     }
 
     private func configureWindow(_ window: NSWindow, title: String) throws {
@@ -189,12 +209,9 @@ class BaseWindowController: NSObject, NSWindowDelegate {
             // Resizable onboarding: allow smaller than the designed base so content can scale down
             let w = Theme.Window.onboarding.width
             let h = Theme.Window.onboarding.height
-            // Start slightly larger than designed (+15pt on each side) to ensure scale=100%
-            let startW = w + 30
-            let startH = h + 30
-            window.setContentSize(NSSize(width: startW, height: startH))
-            // Ensure initial min size equals designed size (not the larger start size)
-            // so we still allow shrinking to the designed baseline and downscaling later
+            // Set initial content size slightly taller than the designed height to guarantee 100% scale
+            window.setContentSize(NSSize(width: w, height: h + 80))
+            // Enforce designed baseline as the minimum content size
             window.minSize = NSSize(width: w, height: h)
             window.contentMinSize = NSSize(width: w, height: h)
             // Allow generous maximum growth; content will stay centered with whitespace
@@ -321,16 +338,6 @@ class BaseWindowController: NSObject, NSWindowDelegate {
         return frameSize
     }
 
-    private func cleanupResources() {
-        if let eventMonitor = eventMonitor {
-            NSEvent.removeMonitor(eventMonitor)
-            self.eventMonitor = nil
-        }
-        BaseWindowController.activeWindows.removeValue(forKey: windowType)
-        windowController = nil
-        suppressedSettingsHeightPersistenceEvents = 0
-    }
-
     deinit {
         cleanupResources()
     }
@@ -448,6 +455,22 @@ class BaseWindowController: NSObject, NSWindowDelegate {
             let position = SettingsWindowPosition(point: CGPoint(x: origin.x, y: origin.y))
             GlobalStore.shared.updateSettingsViewPosition(position)
         }
+    }
+
+    private func cleanupResources() {
+        // Remove event monitor if present
+        if let monitor = eventMonitor {
+            NSEvent.removeMonitor(monitor)
+            eventMonitor = nil
+        }
+
+        // Remove from active windows registry
+        BaseWindowController.activeWindows.removeValue(forKey: windowType)
+
+        // Clear references and reset counters
+        windowController = nil
+        currentWindow = nil
+        suppressedSettingsHeightPersistenceEvents = 0
     }
 }
 

@@ -22,17 +22,30 @@ func centerWindowOnActiveScreen(_ window: NSWindow) throws {
     let mouseLocation = NSEvent.mouseLocation
     let screens = NSScreen.screens
 
-    guard let screen = screens.first(where: { NSPointInRect(mouseLocation, $0.frame) }) ?? NSScreen.main else {
+    // Prefer the screen whose full frame contains the mouse; fall back to visibleFrame, then nearest by distance
+    let targetScreen: NSScreen? = screens.first(where: { $0.frame.contains(mouseLocation) })
+        ?? screens.first(where: { $0.visibleFrame.contains(mouseLocation) })
+        ?? screens.min(by: { a, b in
+            // Compare squared distance from mouse to each screen's center
+            let ca = CGPoint(x: a.frame.midX, y: a.frame.midY)
+            let cb = CGPoint(x: b.frame.midX, y: b.frame.midY)
+            let da = (mouseLocation.x - ca.x) * (mouseLocation.x - ca.x) + (mouseLocation.y - ca.y) * (mouseLocation.y - ca.y)
+            let db = (mouseLocation.x - cb.x) * (mouseLocation.x - cb.x) + (mouseLocation.y - cb.y) * (mouseLocation.y - cb.y)
+            return da < db
+        })
+
+    guard let screen = targetScreen ?? NSScreen.main else {
         throw WindowError.screenNotAvailable
     }
 
-    let screenRect = screen.visibleFrame
+    let visible = screen.visibleFrame
     let windowRect = window.frame
 
-    let origin = NSPoint(
-        x: screenRect.midX - windowRect.width / 2,
-        y: screenRect.midY - windowRect.height / 2
-    )
+    // Center within visible frame, then clamp so the window remains fully visible
+    var targetX = visible.midX - windowRect.width / 2
+    var targetY = visible.midY - windowRect.height / 2
+    targetX = max(visible.minX, min(targetX, visible.maxX - windowRect.width))
+    targetY = max(visible.minY, min(targetY, visible.maxY - windowRect.height))
 
-    window.setFrameOrigin(origin)
+    window.setFrameOrigin(NSPoint(x: targetX, y: targetY))
 }
