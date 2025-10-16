@@ -182,10 +182,14 @@ struct TilePreviewView: View {
         let currentRect = rect.offsetBy(dx: dragOffset.width, dy: dragOffset.height)
         let pointerInView = convertToViewSpace(location, windowFrame: windowFrame)
 
+        let isCommandHeld = NSEvent.modifierFlags.contains(.command)
+
         if activeEdge == nil {
             // Only link neighbors when the drag originates on a shared edge span.
             activeEdge = edge
-            linkedNeighborIDs = determineLinkedNeighborIDs(edge: edge, pointerInView: pointerInView, currentRect: currentRect)
+            linkedNeighborIDs = isCommandHeld ? [] : determineLinkedNeighborIDs(edge: edge, pointerInView: pointerInView, currentRect: currentRect)
+        } else if isCommandHeld {
+            linkedNeighborIDs.removeAll()
         }
 
         applyLiveResizeSnapping(newStart: &newStart, newEnd: &newEnd)
