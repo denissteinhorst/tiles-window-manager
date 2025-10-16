@@ -13,7 +13,7 @@ struct TilePreviewView: View {
     var monitor: Monitor?
     var menuBarHeight: CGFloat = 0
     var allTiles: [Tile] = []
-    var onPositionChanged: ((CGPoint, CGPoint) -> Void)?
+    var onPositionChanged: ((CGPoint, CGPoint, Set<UUID>?) -> Void)?
     var onDelete: (() -> Void)?
     var onDuplicate: (() -> Void)?
 
@@ -33,6 +33,8 @@ struct TilePreviewView: View {
     @State private var coordinator: GestureCoordinator?
     @State private var isPerformingGesture: Bool = false
     @State private var isInDrawingOperation: Bool = false
+    @State private var activeEdge: EdgeResizeHandle.Edge?
+    @State private var linkedNeighborIDs: Set<UUID> = []
 
     // External (injected) fill opacity for overlay mode tile highlight
     private let tileFillOpacity: Double?
@@ -56,7 +58,7 @@ struct TilePreviewView: View {
         monitor: Monitor? = nil,
         menuBarHeight: CGFloat = 0,
         allTiles: [Tile] = [],
-        onPositionChanged: ((CGPoint, CGPoint) -> Void)? = nil,
+    onPositionChanged: ((CGPoint, CGPoint, Set<UUID>?) -> Void)? = nil,
         onDelete: (() -> Void)? = nil,
         onDuplicate: (() -> Void)? = nil,
         tileFillOpacity: Double? = nil
@@ -72,7 +74,7 @@ struct TilePreviewView: View {
     self.monitor = monitor
     self.menuBarHeight = menuBarHeight
     self.allTiles = allTiles
-        self.onPositionChanged = onPositionChanged
+    self.onPositionChanged = onPositionChanged
     self.onDelete = onDelete
     self.onDuplicate = onDuplicate
     self.tileFillOpacity = tileFillOpacity
@@ -140,7 +142,7 @@ struct TilePreviewView: View {
 
         applyLiveResizeSnapping(newStart: &newStart, newEnd: &newEnd)
 
-        onPositionChanged?(newStart, newEnd)
+        onPositionChanged?(newStart, newEnd, nil)
     }
 
     private func handleResizeEdge(edge: EdgeResizeHandle.Edge, location: CGPoint, windowFrame: CGRect) {
@@ -177,9 +179,72 @@ struct TilePreviewView: View {
             newEnd.x = proposedX
         }
 
+        let currentRect = rect.offsetBy(dx: dragOffset.width, dy: dragOffset.height)
+        let pointerInView = convertToViewSpace(location, windowFrame: windowFrame)
+
+        if activeEdge == nil {
+            // Only link neighbors when the drag originates on a shared edge span.
+            activeEdge = edge
+            linkedNeighborIDs = determineLinkedNeighborIDs(edge: edge, pointerInView: pointerInView, currentRect: currentRect)
+        }
+
         applyLiveResizeSnapping(newStart: &newStart, newEnd: &newEnd)
 
-        onPositionChanged?(newStart, newEnd)
+        onPositionChanged?(newStart, newEnd, linkedNeighborIDs.isEmpty ? nil : linkedNeighborIDs)
+    }
+
+    private func convertToViewSpace(_ globalPoint: CGPoint, windowFrame: CGRect) -> CGPoint {
+        CGPoint(
+            x: min(max(globalPoint.x - windowFrame.origin.x, 0), windowFrame.width),
+            y: min(max(globalPoint.y - windowFrame.origin.y, 0), windowFrame.height)
+        )
+    }
+
+    private func determineLinkedNeighborIDs(edge: EdgeResizeHandle.Edge, pointerInView: CGPoint, currentRect: CGRect) -> Set<UUID> {
+        guard let monitor = monitor, let currentTileId = tileId else { return [] }
+        let edgeTolerance: CGFloat = 18
+        let overlapPadding: CGFloat = 6
+        var matches: Set<UUID> = []
+
+        for candidate in allTiles where candidate.id != currentTileId {
+            let neighborRect = TileUtils.viewRect(for: candidate, monitor: monitor, menuBarHeight: menuBarHeight)
+            switch edge {
+            case .left:
+                guard abs(neighborRect.maxX - currentRect.minX) <= TileUtils.adjacencyTolerance else { continue }
+                let overlapMin = max(currentRect.minY, neighborRect.minY)
+                let overlapMax = min(currentRect.maxY, neighborRect.maxY)
+                guard overlapMax - overlapMin >= TileUtils.overlapThreshold else { continue }
+                guard pointerInView.y >= overlapMin - overlapPadding, pointerInView.y <= overlapMax + overlapPadding else { continue }
+                guard abs(pointerInView.x - currentRect.minX) <= edgeTolerance else { continue }
+                matches.insert(candidate.id)
+            case .right:
+                guard abs(neighborRect.minX - currentRect.maxX) <= TileUtils.adjacencyTolerance else { continue }
+                let overlapMin = max(currentRect.minY, neighborRect.minY)
+                let overlapMax = min(currentRect.maxY, neighborRect.maxY)
+                guard overlapMax - overlapMin >= TileUtils.overlapThreshold else { continue }
+                guard pointerInView.y >= overlapMin - overlapPadding, pointerInView.y <= overlapMax + overlapPadding else { continue }
+                guard abs(pointerInView.x - currentRect.maxX) <= edgeTolerance else { continue }
+                matches.insert(candidate.id)
+            case .top:
+                guard abs(neighborRect.maxY - currentRect.minY) <= TileUtils.adjacencyTolerance else { continue }
+                let overlapMin = max(currentRect.minX, neighborRect.minX)
+                let overlapMax = min(currentRect.maxX, neighborRect.maxX)
+                guard overlapMax - overlapMin >= TileUtils.overlapThreshold else { continue }
+                guard pointerInView.x >= overlapMin - overlapPadding, pointerInView.x <= overlapMax + overlapPadding else { continue }
+                guard abs(pointerInView.y - currentRect.minY) <= edgeTolerance else { continue }
+                matches.insert(candidate.id)
+            case .bottom:
+                guard abs(neighborRect.minY - currentRect.maxY) <= TileUtils.adjacencyTolerance else { continue }
+                let overlapMin = max(currentRect.minX, neighborRect.minX)
+                let overlapMax = min(currentRect.maxX, neighborRect.maxX)
+                guard overlapMax - overlapMin >= TileUtils.overlapThreshold else { continue }
+                guard pointerInView.x >= overlapMin - overlapPadding, pointerInView.x <= overlapMax + overlapPadding else { continue }
+                guard abs(pointerInView.y - currentRect.maxY) <= edgeTolerance else { continue }
+                matches.insert(candidate.id)
+            }
+        }
+
+        return matches
     }
 
     @ViewBuilder
@@ -421,7 +486,7 @@ struct TilePreviewView: View {
                                                         x: currentPoint.x + dragOffset.width,
                                                         y: currentPoint.y + dragOffset.height
                                                     )
-                                                    onPositionChanged?(newStart, newEnd)
+                                                    onPositionChanged?(newStart, newEnd, nil)
                                                 }
                                                 dragOffset = .zero
                                                 activeGuidelines.removeAll()
@@ -529,7 +594,7 @@ struct TilePreviewView: View {
                     }, onStart: {
                         startGesture()
                     }, onEnd: {
-                        activeGuidelines.removeAll(); endGesture()
+                        activeGuidelines.removeAll(); activeEdge = nil; linkedNeighborIDs.removeAll(); endGesture()
                     })
                     .position(x: rect.midX + dragOffset.width, y: rect.minY + dragOffset.height)
 
@@ -538,7 +603,7 @@ struct TilePreviewView: View {
                     }, onStart: {
                         startGesture()
                     }, onEnd: {
-                        activeGuidelines.removeAll(); endGesture()
+                        activeGuidelines.removeAll(); activeEdge = nil; linkedNeighborIDs.removeAll(); endGesture()
                     })
                     .position(x: rect.midX + dragOffset.width, y: rect.maxY + dragOffset.height)
 
@@ -547,7 +612,7 @@ struct TilePreviewView: View {
                     }, onStart: {
                         startGesture()
                     }, onEnd: {
-                        activeGuidelines.removeAll(); endGesture()
+                        activeGuidelines.removeAll(); activeEdge = nil; linkedNeighborIDs.removeAll(); endGesture()
                     })
                     .position(x: rect.minX + dragOffset.width, y: rect.midY + dragOffset.height)
 
@@ -556,7 +621,7 @@ struct TilePreviewView: View {
                     }, onStart: {
                         startGesture()
                     }, onEnd: {
-                        activeGuidelines.removeAll(); endGesture()
+                        activeGuidelines.removeAll(); activeEdge = nil; linkedNeighborIDs.removeAll(); endGesture()
                     })
                     .position(x: rect.maxX + dragOffset.width, y: rect.midY + dragOffset.height)
                 }
@@ -614,6 +679,8 @@ struct TilePreviewView: View {
         isInDrawingOperation = true
         // Forcibly disable window observer during gesture
         WindowObserver.shared.setEnabled(false)
+        activeEdge = nil
+        linkedNeighborIDs.removeAll()
         if let tileId = tileId {
             // Lock highlight to this tile for the duration of the gesture
             ProfileEditorViewController.beginTileOperation(tileId: tileId)
@@ -628,6 +695,8 @@ struct TilePreviewView: View {
             WindowObserver.shared.enableDrawingMode(false)
         }
         // Don't re-enable here - let ProfileEditorViewController handle that
+        activeEdge = nil
+        linkedNeighborIDs.removeAll()
         if tileId != nil {
             ProfileEditorViewController.endTileOperation()
         }

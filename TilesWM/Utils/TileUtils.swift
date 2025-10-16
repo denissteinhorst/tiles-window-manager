@@ -6,9 +6,15 @@ class TileUtils {
     // MARK: - Snapping Configuration
     private static let snapThreshold: CGFloat = 8          // Distance within which edges snap
     private static let minTileSize: CGFloat = 150          // Keep in sync with validateTileSize
+    static let adjacencyTolerance: CGFloat = 1.0           // Max gap to consider tiles touching
+    static let overlapThreshold: CGFloat = 8.0             // Required shared span when linking edges
 
     // Public accessor for snap threshold (used by live resize snapping in views)
     static var snapThresholdValue: CGFloat { snapThreshold }
+
+    private enum TileEdge {
+        case left, right, top, bottom
+    }
 
     // MARK: - Snapping Helpers
     /// Returns the tile's rect in VIEW coordinates (monitor-local coordinates map 1:1 to view space here)
@@ -297,7 +303,7 @@ class TileUtils {
         return success ? updatedProfile : nil
     }
 
-    static func generateTileView(tile: Tile, monitor: Monitor, menuBarHeight: CGFloat, isOverlayMode: Bool = false, tileOverlayOpacity: Double? = nil, highlightedTileId: UUID? = nil, onPositionChanged: @escaping (CGPoint, CGPoint) -> Void, onDelete: @escaping () -> Void, onDuplicate: @escaping () -> Void) -> TilePreviewView {
+    static func generateTileView(tile: Tile, monitor: Monitor, menuBarHeight: CGFloat, isOverlayMode: Bool = false, tileOverlayOpacity: Double? = nil, highlightedTileId: UUID? = nil, onPositionChanged: @escaping (CGPoint, CGPoint, Set<UUID>?) -> Void, onDelete: @escaping () -> Void, onDuplicate: @escaping () -> Void) -> TilePreviewView {
         let viewStart = CGPoint(x: tile.startX, y: tile.startY)
         let viewEnd = CGPoint(x: tile.endX, y: tile.endY)
 
@@ -320,7 +326,7 @@ class TileUtils {
     }
 
     @ViewBuilder
-    static func tilesForMonitor(_ monitor: Monitor, currentMonitor: Monitor?, profile: Profile, menuBarHeight: CGFloat, isOverlayMode: Bool = false, highlightedTileId: UUID? = nil, onTileUpdate: @escaping (Tile, CGPoint, CGPoint) -> Void, onTileDelete: @escaping (Tile, Monitor) -> Void, onTileDuplicate: @escaping (Tile, Monitor) -> Void) -> some View {
+    static func tilesForMonitor(_ monitor: Monitor, currentMonitor: Monitor?, profile: Profile, menuBarHeight: CGFloat, isOverlayMode: Bool = false, highlightedTileId: UUID? = nil, onTileUpdate: @escaping (Tile, CGPoint, CGPoint, Set<UUID>?) -> Void, onTileDelete: @escaping (Tile, Monitor) -> Void, onTileDuplicate: @escaping (Tile, Monitor) -> Void) -> some View {
         Group {
             if let currentMonitor = currentMonitor,
                currentMonitor.device == monitor.device {
@@ -333,8 +339,8 @@ class TileUtils {
                         isOverlayMode: isOverlayMode,
                         tileOverlayOpacity: effectiveTileOpacity,
                         highlightedTileId: highlightedTileId,
-                        onPositionChanged: { newStart, newEnd in
-                            onTileUpdate(tile, newStart, newEnd)
+                        onPositionChanged: { newStart, newEnd, linkedIDs in
+                            onTileUpdate(tile, newStart, newEnd, linkedIDs)
                         },
                         onDelete: { onTileDelete(tile, monitor) },
                         onDuplicate: { if !isOverlayMode { onTileDuplicate(tile, monitor) } }
@@ -344,7 +350,7 @@ class TileUtils {
         }
     }
 
-        static func handleTileDrag(start: CGPoint?, end: CGPoint?, windowController: ProfileEditorViewController, currentMonitor: Monitor?) {
+    static func handleTileDrag(start: CGPoint?, end: CGPoint?, windowController: ProfileEditorViewController, currentMonitor: Monitor?) {
         guard let profile = windowController.updatedProfile,
               let currentMonitor = currentMonitor,
               let updatedProfile = handleTileDragEnd(
@@ -360,7 +366,202 @@ class TileUtils {
         windowController.updateProfile(updatedProfile)
     }
 
-    static func updateTilePositionWithController(tile: Tile, newStart: CGPoint, newEnd: CGPoint, windowController: ProfileEditorViewController, currentMonitor: Monitor?) {
+    private typealias NeighborInfo = (tile: Tile, rect: CGRect)
+
+    private static func detectSingleEdgeResize(original: CGRect, new: CGRect, tolerance: CGFloat = 0.5) -> TileEdge? {
+        let deltaLeft = new.minX - original.minX
+        let deltaRight = new.maxX - original.maxX
+        let deltaTop = new.minY - original.minY
+        let deltaBottom = new.maxY - original.maxY
+
+        let movedHorizontalEdges = (abs(deltaLeft) > tolerance ? 1 : 0) + (abs(deltaRight) > tolerance ? 1 : 0)
+        let movedVerticalEdges = (abs(deltaTop) > tolerance ? 1 : 0) + (abs(deltaBottom) > tolerance ? 1 : 0)
+
+        if movedHorizontalEdges == 1 && movedVerticalEdges == 0 {
+            return abs(deltaLeft) > tolerance ? .left : .right
+        }
+        if movedHorizontalEdges == 0 && movedVerticalEdges == 1 {
+            return abs(deltaTop) > tolerance ? .top : .bottom
+        }
+        return nil
+    }
+
+    private static func overlapLength(aMin: CGFloat, aMax: CGFloat, bMin: CGFloat, bMax: CGFloat) -> CGFloat {
+        return min(aMax, bMax) - max(aMin, bMin)
+    }
+
+    private static func clampDeltaForTile(_ delta: CGFloat, edge: TileEdge, originalRect: CGRect) -> CGFloat {
+        var result = delta
+        switch edge {
+        case .left:
+            if result > 0 {
+                let allowance = max(0, originalRect.width - minTileSize)
+                result = min(result, allowance)
+            }
+        case .right:
+            if result < 0 {
+                let allowance = min(0, minTileSize - originalRect.width)
+                result = max(result, allowance)
+            }
+        case .top:
+            if result > 0 {
+                let allowance = max(0, originalRect.height - minTileSize)
+                result = min(result, allowance)
+            }
+        case .bottom:
+            if result < 0 {
+                let allowance = min(0, minTileSize - originalRect.height)
+                result = max(result, allowance)
+            }
+        }
+        return result
+    }
+
+    private static func clampDeltaForNeighbors(_ delta: CGFloat, edge: TileEdge, neighbors: [NeighborInfo]) -> CGFloat {
+        var result = delta
+        switch edge {
+        case .left:
+            if result < 0 {
+                let minAllowed = neighbors
+                    .map { min(0, minTileSize - $0.rect.width) }
+                    .max() ?? 0
+                result = max(result, minAllowed)
+            }
+        case .right:
+            if result > 0 {
+                let maxAllowed = neighbors
+                    .map { max(0, $0.rect.width - minTileSize) }
+                    .min() ?? 0
+                result = min(result, maxAllowed)
+            }
+        case .top:
+            if result < 0 {
+                let minAllowed = neighbors
+                    .map { min(0, minTileSize - $0.rect.height) }
+                    .max() ?? 0
+                result = max(result, minAllowed)
+            }
+        case .bottom:
+            if result > 0 {
+                let maxAllowed = neighbors
+                    .map { max(0, $0.rect.height - minTileSize) }
+                    .min() ?? 0
+                result = min(result, maxAllowed)
+            }
+        }
+        return result
+    }
+
+    private static func neighborAwareRectAdjustment(
+        tile: Tile,
+        originalRect: CGRect,
+        snappedRect: CGRect,
+        tiles: [Tile],
+        monitor: Monitor,
+        menuBarHeight: CGFloat,
+        allowedNeighborIDs: Set<UUID>?
+    ) -> (CGRect, [NeighborInfo]) {
+        guard let allowedNeighborIDs, !allowedNeighborIDs.isEmpty else {
+            return (snappedRect, [])
+        }
+
+        guard let edge = detectSingleEdgeResize(original: originalRect, new: snappedRect) else {
+            return (snappedRect, [])
+        }
+
+        let delta: CGFloat
+        switch edge {
+        case .left:
+            delta = snappedRect.minX - originalRect.minX
+        case .right:
+            delta = snappedRect.maxX - originalRect.maxX
+        case .top:
+            delta = snappedRect.minY - originalRect.minY
+        case .bottom:
+            delta = snappedRect.maxY - originalRect.maxY
+        }
+
+        if abs(delta) < 0.01 {
+            return (snappedRect, [])
+        }
+
+        let neighbors: [NeighborInfo] = tiles.compactMap { candidate in
+            guard candidate.id != tile.id else { return nil }
+            guard allowedNeighborIDs.contains(candidate.id) else { return nil }
+            let rect = viewRect(for: candidate, monitor: monitor, menuBarHeight: menuBarHeight)
+            switch edge {
+            case .left:
+                guard abs(rect.maxX - originalRect.minX) <= adjacencyTolerance else { return nil }
+                let overlap = overlapLength(aMin: rect.minY, aMax: rect.maxY, bMin: originalRect.minY, bMax: originalRect.maxY)
+                return overlap >= overlapThreshold ? (candidate, rect) : nil
+            case .right:
+                guard abs(rect.minX - originalRect.maxX) <= adjacencyTolerance else { return nil }
+                let overlap = overlapLength(aMin: rect.minY, aMax: rect.maxY, bMin: originalRect.minY, bMax: originalRect.maxY)
+                return overlap >= overlapThreshold ? (candidate, rect) : nil
+            case .top:
+                guard abs(rect.maxY - originalRect.minY) <= adjacencyTolerance else { return nil }
+                let overlap = overlapLength(aMin: rect.minX, aMax: rect.maxX, bMin: originalRect.minX, bMax: originalRect.maxX)
+                return overlap >= overlapThreshold ? (candidate, rect) : nil
+            case .bottom:
+                guard abs(rect.minY - originalRect.maxY) <= adjacencyTolerance else { return nil }
+                let overlap = overlapLength(aMin: rect.minX, aMax: rect.maxX, bMin: originalRect.minX, bMax: originalRect.maxX)
+                return overlap >= overlapThreshold ? (candidate, rect) : nil
+            }
+        }
+
+        guard !neighbors.isEmpty else {
+            return (snappedRect, [])
+        }
+
+        var finalDelta = clampDeltaForTile(delta, edge: edge, originalRect: originalRect)
+        finalDelta = clampDeltaForNeighbors(finalDelta, edge: edge, neighbors: neighbors)
+
+        if abs(finalDelta) < 0.01 {
+            return (originalRect, [])
+        }
+
+        var adjustedRect = snappedRect
+        switch edge {
+        case .left:
+            adjustedRect.origin.x = originalRect.minX + finalDelta
+            adjustedRect.size.width = originalRect.width - finalDelta
+        case .right:
+            adjustedRect.origin.x = originalRect.minX
+            adjustedRect.size.width = originalRect.width + finalDelta
+        case .top:
+            adjustedRect.origin.y = originalRect.minY + finalDelta
+            adjustedRect.size.height = originalRect.height - finalDelta
+        case .bottom:
+            adjustedRect.origin.y = originalRect.minY
+            adjustedRect.size.height = originalRect.height + finalDelta
+        }
+
+        let neighborRects: [NeighborInfo] = neighbors.map { neighbor in
+            var rect = neighbor.rect
+            switch edge {
+            case .left:
+                rect.size.width += finalDelta
+            case .right:
+                rect.origin.x += finalDelta
+                rect.size.width -= finalDelta
+            case .top:
+                rect.size.height += finalDelta
+            case .bottom:
+                rect.origin.y += finalDelta
+                rect.size.height -= finalDelta
+            }
+            return (neighbor.tile, rect)
+        }
+
+        return (adjustedRect, neighborRects)
+    }
+
+    static func updateTilePositionWithController(tile: Tile,
+                                                 newStart: CGPoint,
+                                                 newEnd: CGPoint,
+                                                 windowController: ProfileEditorViewController,
+                                                 currentMonitor: Monitor?,
+                                                 linkedNeighborIDs: Set<UUID>? = nil) {
         guard let profile = windowController.updatedProfile,
               let currentMonitor = currentMonitor else { return }
 
@@ -382,14 +583,49 @@ class TileUtils {
             menuBarHeight: menuBarHeight
         )
 
-        guard let updatedProfile = updateTilePosition(
+        let snappedRect = CGRect(
+            x: min(snappedStart.x, snappedEnd.x),
+            y: min(snappedStart.y, snappedEnd.y),
+            width: abs(snappedEnd.x - snappedStart.x),
+            height: abs(snappedEnd.y - snappedStart.y)
+        )
+
+        let tilesOnMonitor = profile.monitors.first(where: { $0.device == currentMonitor.device })?.tiles ?? []
+        let (finalRect, neighborUpdates) = neighborAwareRectAdjustment(
             tile: tile,
-            newStart: snappedStart,
-            newEnd: snappedEnd,
-            profile: profile,
-            currentMonitor: currentMonitor,
-            menuBarHeight: menuBarHeight
-        ) else { return }
+            originalRect: originalRect,
+            snappedRect: snappedRect,
+            tiles: tilesOnMonitor,
+            monitor: currentMonitor,
+            menuBarHeight: menuBarHeight,
+            allowedNeighborIDs: linkedNeighborIDs
+        )
+
+        var updatedProfile = profile
+        guard let monitorIndex = updatedProfile.monitors.firstIndex(where: { $0.device == currentMonitor.device }),
+              let tileIndex = updatedProfile.monitors[monitorIndex].tiles.firstIndex(where: { $0.id == tile.id }) else {
+            return
+        }
+
+        func applyRect(_ rect: CGRect, to tile: inout Tile) {
+            let normalized = rect.standardized
+            tile.startX = Double(normalized.minX)
+            tile.startY = Double(normalized.minY)
+            tile.endX = Double(normalized.maxX)
+            tile.endY = Double(normalized.maxY)
+            tile.size = "\(Int(normalized.width))×\(Int(normalized.height))"
+        }
+
+        var updatedTile = tile
+        applyRect(finalRect, to: &updatedTile)
+        updatedProfile.monitors[monitorIndex].tiles[tileIndex] = updatedTile
+
+        for neighbor in neighborUpdates {
+            guard let neighborIndex = updatedProfile.monitors[monitorIndex].tiles.firstIndex(where: { $0.id == neighbor.tile.id }) else { continue }
+            var neighborTile = updatedProfile.monitors[monitorIndex].tiles[neighborIndex]
+            applyRect(neighbor.rect, to: &neighborTile)
+            updatedProfile.monitors[monitorIndex].tiles[neighborIndex] = neighborTile
+        }
 
         windowController.updateProfile(updatedProfile)
     }
@@ -410,13 +646,14 @@ class TileUtils {
                 menuBarHeight: windowController.getMenuBarHeight(for: monitor),
                 isOverlayMode: ProfileEditorViewController.isOverlayWindowOpen,  // Pass the overlay mode
                 highlightedTileId: highlightedTileId,
-                onTileUpdate: { tile, newStart, newEnd in
+                onTileUpdate: { tile, newStart, newEnd, linkedIDs in
                     updateTilePositionWithController(
                         tile: tile,
                         newStart: newStart,
                         newEnd: newEnd,
                         windowController: windowController,
-                        currentMonitor: currentMonitor
+                        currentMonitor: currentMonitor,
+                        linkedNeighborIDs: linkedIDs
                     )
                 },
                 onTileDelete: { tile, monitor in
