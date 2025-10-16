@@ -8,6 +8,7 @@ final class ProfileListViewController: ObservableObject {
     static let shared = ProfileListViewController()
     private let store = ProfileStore.shared
     private let debugStore = DebugStore.shared
+    private let notificationService = NotificationService.shared
     private let maxProfiles = 99  // maximum number of profiles user can create
     private var monitorCheckTimer: Timer?
     private var lastKnownMonitorState: Set<String> = []
@@ -25,6 +26,7 @@ final class ProfileListViewController: ObservableObject {
     // Hint UI: temporarily highlight the Profile Editor icon for a given profile
     @Published var highlightEditorIconProfileId: UUID?
     private var highlightResetTask: DispatchWorkItem?
+    private var suppressActivationNotification = true
 
     private init() {
         profiles = store.profiles.sorted { $0.order < $1.order }
@@ -95,6 +97,10 @@ final class ProfileListViewController: ObservableObject {
             }
         } else {
             ensureActiveProfile()
+        }
+
+        DispatchQueue.main.async { [weak self] in
+            self?.suppressActivationNotification = false
         }
     }
 
@@ -362,6 +368,9 @@ final class ProfileListViewController: ObservableObject {
     func setActiveProfile(_ profile: Profile?) {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
+            let previousId = self.activeProfileId
+            let targetId = profile?.id
+            if previousId == targetId { return }
             if let profile {
                 // Prevent activating incompatible profiles
                 let compat = isProfileOrientationCompatible(profile)
@@ -373,6 +382,9 @@ final class ProfileListViewController: ObservableObject {
                 self.store.setActiveProfile(profile)
                 UserDefaults.standard.set(profile.id.uuidString, forKey: "activeProfileId")
                 ColorStore.shared.applyActiveProfile(profile)
+                if !self.suppressActivationNotification {
+                    self.notificationService.notifyProfileActivated(named: profile.name)
+                }
             } else {
                 self.activeProfileId = nil
                 self.store.setActiveProfile(nil)

@@ -14,6 +14,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // Ensure accessory mode on launch (no Dock icon) – will be overridden
         // temporarily when Settings window is shown.
         ensureAccessoryModeIfNoSettingsWindow()
+        // Warm up notification handling early so permission prompts, if any, are coherent.
+        _ = NotificationService.shared
         // Initialize status bar UI
         _ = StatusBarController.shared
     }
