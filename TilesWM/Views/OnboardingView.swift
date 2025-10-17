@@ -205,7 +205,7 @@ struct OnboardingView: View {
                     .font(.system(size: 34, weight: .bold, design: .rounded))
                     .multilineTextAlignment(.center)
 
-                Text("Thanks for adding TilesWM to your toolkit. With the onboarding behind you, it's time to craft advanced profiles, tweak every setting, and experience the complete feature set to unlock TilesWM's full potential.")
+                Text("🟢Thanks for adding TilesWM to your toolkit. With the onboarding behind you, it's time to craft advanced profiles, tweak every setting, and experience the complete feature set to unlock TilesWM's full potential.")
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -214,7 +214,7 @@ struct OnboardingView: View {
 
                 VStack(spacing: 8) {
                     HStack(spacing: 4) {
-                        Text("Need help? Visit")
+                        Text("🟢Need help? Visit")
                             .font(.system(size: 13, weight: .medium))
                             .foregroundStyle(.secondary)
 
@@ -237,7 +237,7 @@ struct OnboardingView: View {
                             }
                         }
 
-                        Text("for tutorials, FAQs, and expert support.")
+                        Text("🟢for tutorials, FAQs, and expert support.")
                             .font(.system(size: 13, weight: .medium))
                             .foregroundStyle(.secondary)
                     }
@@ -245,7 +245,7 @@ struct OnboardingView: View {
                     .fixedSize(horizontal: false, vertical: true)
 
                     HStack(spacing: 4) {
-                        Text("Join our")
+                        Text("🟢Join our")
                             .font(.system(size: 13, weight: .medium))
                             .foregroundStyle(.secondary)
 
@@ -254,7 +254,7 @@ struct OnboardingView: View {
                                 NSWorkspace.shared.open(url)
                             }
                         } label: {
-                            Text("Feedback Hub")
+                            Text("🟢Feedback Hub")
                                 .font(.system(size: 13, weight: .semibold))
                                 .underline()
                         }
@@ -268,7 +268,7 @@ struct OnboardingView: View {
                             }
                         }
 
-                        Text("to share ideas, connect with the community, and hear directly from the developer.")
+                        Text("🟢to share ideas, connect with the community, and hear directly from the developer.")
                             .font(.system(size: 13, weight: .medium))
                             .foregroundStyle(.secondary)
                     }
