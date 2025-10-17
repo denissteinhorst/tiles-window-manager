@@ -211,9 +211,10 @@ class BaseWindowController: NSObject, NSWindowDelegate {
             let h = Theme.Window.onboarding.height
             // Set initial content size slightly taller than the designed height to guarantee 100% scale
             window.setContentSize(NSSize(width: w, height: h + 80))
-            // Enforce designed baseline as the minimum content size
-            window.minSize = NSSize(width: w, height: h)
-            window.contentMinSize = NSSize(width: w, height: h)
+            // Allow resizing down to 60% of the designed size for better flexibility
+            let minScale: CGFloat = 0.3
+            window.minSize = NSSize(width: w * minScale, height: h * minScale)
+            window.contentMinSize = NSSize(width: w * minScale, height: h * minScale)
             // Allow generous maximum growth; content will stay centered with whitespace
             let max = NSSize(width: 10000, height: 10000)
             window.maxSize = max

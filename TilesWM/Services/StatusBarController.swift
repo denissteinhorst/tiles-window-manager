@@ -135,7 +135,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
                     to: menu
                 )
             } else {
-                let item = NSMenuItem(title: "Quick-Edit Current Profile", action: nil, keyEquivalent: "")
+                let item = NSMenuItem(title: "🟢Quick-Edit Current Profile", action: nil, keyEquivalent: "")
                 item.isEnabled = false
                 item.image = symbol("square.and.pencil")
                 menu.addItem(item)
