@@ -5,23 +5,40 @@ import UniformTypeIdentifiers
 struct AboutView: View {
     @ObservedObject private var profileController: ProfileListViewController
     private let appVersion: String
-    private let githubURL: URL
+    private let productUrl: URL
 
     init(profileController: ProfileListViewController) {
         self.profileController = profileController
         self.appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
-        self.githubURL = URL(string: "https://github.com/denissteinhorst/tileswm")!
+        self.productUrl = URL(string: "https://www.tileswm.app")!
     }
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 0) {
+            Spacer()
+
             AppIcon()
+                .padding(.bottom, 12)
+
             AppTitle()
+                .padding(.bottom, 3)
+
             VersionInfo(version: appVersion)
-            GitHubLink(url: githubURL)
+                .padding(.bottom, 16)
+
+            Divider()
+                .padding(.horizontal, 40)
+                .padding(.bottom, 14)
+
+            GitHubLink(url: productUrl)
+                .padding(.bottom, 14)
+
             CopyrightInfo()
+
+            Spacer()
         }
-        .standardWindowStyle(width: 320, height: 320)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .standardWindowStyle(width: 340, height: 340)
         .accentColor(ColorStore.shared.accentColor)
         .tint(ColorStore.shared.accentColor)
     }
@@ -29,17 +46,25 @@ struct AboutView: View {
 
 private struct AppIcon: View {
     var body: some View {
-        Image(systemName: "square.grid.2x2")
-            .font(.system(size: 100))
-            .foregroundColor(.accentColor)
-            .padding(.bottom, 4)
+        let icon: NSImage = NSImage(named: "TilesWmAppIcon")
+            ?? NSApplication.shared.applicationIconImage
+            ?? NSImage(size: NSSize(width: 128, height: 128))
+
+        Image(nsImage: icon)
+            .resizable()
+            .interpolation(.high)
+            .antialiased(true)
+            .aspectRatio(1, contentMode: .fit)
+            .frame(width: 120, height: 120)
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .shadow(color: .black.opacity(0.15), radius: 10, x: 0, y: 5)
     }
 }
 
 private struct AppTitle: View {
     var body: some View {
         Text("TilesWM")
-            .font(.system(size: 32))
+            .font(.system(size: 28, weight: .semibold, design: .default))
             .foregroundColor(.primary)
     }
 }
@@ -48,8 +73,8 @@ private struct VersionInfo: View {
     let version: String
 
     var body: some View {
-        Text("Window Manager v\(version)")
-            .font(.system(size: 10, weight: .bold))
+        Text("Version \(version)")
+            .font(.system(size: 13, weight: .regular))
             .foregroundColor(.secondary)
     }
 }
@@ -58,11 +83,19 @@ private struct GitHubLink: View {
     let url: URL
 
     var body: some View {
-        Link("GitHub Repository", destination: url)
-            .font(.system(size: 14))
-            .foregroundColor(.accentColor)
-            .padding(.top, 8)
+        VStack(spacing: 8) {
+            Text("Product & Support")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundColor(.secondary)
+
+            Link(destination: url) {
+                Text("www.tileswm.app")
+                    .font(.system(size: 13, weight: .regular))
+                    .foregroundColor(.accentColor)
+            }
+            .buttonStyle(.plain)
             .onHoverShowPointer()
+        }
     }
 }
 
@@ -74,10 +107,15 @@ private struct CopyrightInfo: View {
     }
 
     var body: some View {
-        Text("© \(currentYear) Denis Steinhorst\nAll Rights Reserved")
-            .font(.system(size: 14))
-            .foregroundColor(.secondary)
-            .multilineTextAlignment(.center)
-            .padding(.top, 8)
+        VStack(spacing: 2) {
+            Text("© \(currentYear) Denis Steinhorst")
+                .font(.system(size: 11, weight: .regular))
+                .foregroundColor(.secondary)
+
+            Text("All Rights Reserved")
+                .font(.system(size: 11, weight: .regular))
+                .foregroundColor(.secondary.opacity(0.7))
+        }
+        .multilineTextAlignment(.center)
     }
 }
