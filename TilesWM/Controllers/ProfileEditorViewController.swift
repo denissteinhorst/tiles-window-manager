@@ -343,9 +343,9 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
     private func createOverlayWindow(with view: ProfileEditorView, on screen: NSScreen) throws -> NSWindow? {
         let controller = NSHostingController(rootView: view)
 
-        class KeyablePanel: NSPanel {
-            override var canBecomeKey: Bool { return true }
-            override var canBecomeMain: Bool { return true }
+        class OverlayPanel: NSPanel {
+            override var canBecomeKey: Bool { false }
+            override var canBecomeMain: Bool { false }
         }
 
         // Use the same visible area as the editor: exclude the menu bar height for this screen
@@ -358,7 +358,7 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
             height: screenFrame.size.height - max(0, menuBarHeight)
         )
 
-        let panel = KeyablePanel(
+        let panel = OverlayPanel(
             contentRect: adjustedFrame,
             styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView],
             backing: .buffered,
@@ -402,8 +402,8 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
     }
 
     private func setupWindowController(with window: NSWindow, on screen: NSScreen) {
-        let windowController = NSWindowController(window: window)
-        self.windowControllers.append(windowController)
+    let windowController = NSWindowController(window: window)
+    self.windowControllers.append(windowController)
 
         // Dismiss the menu bar extra if it exists
         DispatchQueue.main.async {
@@ -434,8 +434,8 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
     }
 
     private func setupOverlayWindowController(with window: NSWindow, on screen: NSScreen) {
-        let windowController = NSWindowController(window: window)
-        self.windowControllers.append(windowController)
+    let windowController = NSWindowController(window: window)
+    self.windowControllers.append(windowController)
 
         // For overlay, match editor's visible area by excluding the menu bar on this screen
         let screenFrame = screen.frame
@@ -448,9 +448,8 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
         )
         window.setFrame(adjusted, display: true)
 
-    windowController.showWindow(nil)
-    window.orderFrontRegardless()
-    window.makeKeyAndOrderFront(nil)
+        // For transparent overlays we avoid grabbing key focus; non-activating panel keeps other apps frontmost.
+        window.orderFrontRegardless()
     }
 
     func windowWillClose(_ notification: Notification) {

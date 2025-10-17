@@ -22,7 +22,7 @@ struct TilePreviewView: View {
     @State private var isResizing: Bool = false
     @State private var isDeletionActive = false
     @State private var opacity: Double = 1.0
-    @State private var isCommandKeyPressed = false
+    @State private var isCommandKeyPressed = CommandKeyTracker.shared.isCommandPressed
     @State private var fillProgress: CGFloat = 0
     @State private var deleteTimer: Timer?
 
@@ -30,11 +30,11 @@ struct TilePreviewView: View {
     @State private var activeGuidelines: [SnapGuide] = []
 
     // Add these properties
-    @State private var coordinator: GestureCoordinator?
     @State private var isPerformingGesture: Bool = false
     @State private var isInDrawingOperation: Bool = false
     @State private var activeEdge: EdgeResizeHandle.Edge?
     @State private var linkedNeighborIDs: Set<UUID> = []
+    @ObservedObject private var commandTracker = CommandKeyTracker.shared
 
     // External (injected) fill opacity for overlay mode tile highlight
     private let tileFillOpacity: Double?
@@ -183,9 +183,7 @@ struct TilePreviewView: View {
         let pointerInView = convertToViewSpace(location, windowFrame: windowFrame)
 
         let isCommandHeld = NSEvent.modifierFlags.contains(.command)
-        if isCommandKeyPressed != isCommandHeld {
-            isCommandKeyPressed = isCommandHeld
-        }
+        commandTracker.setPressed(isCommandHeld)
 
         if activeEdge == nil {
             // Only link neighbors when the drag originates on a shared edge span.
@@ -473,9 +471,7 @@ struct TilePreviewView: View {
                                                     height: value.location.y - value.startLocation.y
                                                 )
                                                 let commandActive = NSEvent.modifierFlags.contains(.command)
-                                                if isCommandKeyPressed != commandActive {
-                                                    isCommandKeyPressed = commandActive
-                                                }
+                                                commandTracker.setPressed(commandActive)
                                                 var clamped = clampDragOffset(delta, windowFrame: geometry.frame(in: .global))
 
                                                 // Live snapping (move only). Convert to proposed rect in view coords.
@@ -499,9 +495,7 @@ struct TilePreviewView: View {
                                             .onEnded { _ in
                                                 NSCursor.openHand.set()
                                                 let commandActive = NSEvent.modifierFlags.contains(.command)
-                                                if isCommandKeyPressed != commandActive {
-                                                    isCommandKeyPressed = commandActive
-                                                }
+                                                commandTracker.setPressed(commandActive)
                                                 if dragOffset != .zero {
                                                     let newStart = CGPoint(
                                                         x: startPoint.x + dragOffset.width,
@@ -573,12 +567,6 @@ struct TilePreviewView: View {
                         }
                         .frame(width: rect.width) // Make VStack full width of tile
                         .offset(x: rect.minX + dragOffset.width, y: rect.minY + dragOffset.height + tileInset)
-                        .onAppear {
-                            NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { event in
-                                isCommandKeyPressed = event.modifierFlags.contains(.command)
-                                return event
-                            }
-                        }
 
                         // Dimensions row relocated to bottom of tile with subtle background
                         ZStack(alignment: .bottom) {
@@ -697,24 +685,13 @@ struct TilePreviewView: View {
                 }
             }
             .onAppear {
-                coordinator = GestureCoordinator(
-                    onGestureStart: { startGesture() },
-                    onGestureEnd: { endGesture() }
-                )
-
-                isCommandKeyPressed = NSEvent.modifierFlags.contains(.command)
-
+                commandTracker.refreshFromCurrentFlags()
                 // Defer drawing mode changes to avoid view update cycle
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
                     if isPreview {
                         WindowObserver.shared.enableDrawingMode(true)
                         isInDrawingOperation = true
                     }
-                }
-
-                NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { event in
-                    isCommandKeyPressed = event.modifierFlags.contains(.command)
-                    return event
                 }
             }
             .onDisappear {
@@ -725,10 +702,19 @@ struct TilePreviewView: View {
                         isInDrawingOperation = false
                     }
                 }
+                cancelDeletion()
+                if isPerformingGesture {
+                    endGesture()
+                }
             }
-            .onChange(of: isCommandKeyPressed) { isPressed in
+            .onChange(of: isCommandKeyPressed) { _, isPressed in
                 if isPressed {
                     activeGuidelines.removeAll()
+                }
+            }
+            .onReceive(commandTracker.$isCommandPressed) { newValue in
+                if isCommandKeyPressed != newValue {
+                    isCommandKeyPressed = newValue
                 }
             }
         }
@@ -835,9 +821,7 @@ struct TilePreviewView: View {
         let proposed = TileUtils.calculateTileRect(start: newStart, end: newEnd)
         let original = rect // current stored rect before applying
         let commandActive = NSEvent.modifierFlags.contains(.command)
-        if isCommandKeyPressed != commandActive {
-            isCommandKeyPressed = commandActive
-        }
+        commandTracker.setPressed(commandActive)
         let shouldSnap = !commandActive
         var snapped = proposed
 
@@ -900,26 +884,6 @@ struct TilePreviewView: View {
         newStart = CGPoint(x: snapped.minX, y: snapped.minY)
         newEnd = CGPoint(x: snapped.maxX, y: snapped.maxY)
     }
-
-    // Add a coordinator to capture gestures and prevent window closing
-    class GestureCoordinator: NSObject {
-        var onGestureStart: () -> Void
-        var onGestureEnd: () -> Void
-
-        init(onGestureStart: @escaping () -> Void, onGestureEnd: @escaping () -> Void) {
-            self.onGestureStart = onGestureStart
-            self.onGestureEnd = onGestureEnd
-            super.init()
-        }
-
-        @objc func handleGestureStart() {
-            onGestureStart()
-        }
-
-        @objc func handleGestureEnd() {
-            onGestureEnd()
-        }
-    }
 }
 
 // MARK: - Snap Guideline Support
@@ -946,5 +910,41 @@ private extension TilePreviewView {
         if abs(snapped.minY - original.minY) > epsilon { newGuides.append(SnapGuide(position: snapped.minY, isVertical: false, color: accent)) }
         if abs(snapped.maxY - original.maxY) > epsilon { newGuides.append(SnapGuide(position: snapped.maxY, isVertical: false, color: accent)) }
         activeGuidelines = newGuides
+    }
+}
+
+// Shared tracker so we only install one NSEvent monitor for the Command key.
+private final class CommandKeyTracker: ObservableObject {
+    static let shared = CommandKeyTracker()
+
+    @Published private(set) var isCommandPressed: Bool
+    private var monitor: Any?
+
+    private init() {
+        isCommandPressed = NSEvent.modifierFlags.contains(.command)
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
+            self?.handleFlagsChange(event)
+            return event
+        }
+    }
+
+    func setPressed(_ value: Bool) {
+        if value != isCommandPressed {
+            isCommandPressed = value
+        }
+    }
+
+    func refreshFromCurrentFlags() {
+        setPressed(NSEvent.modifierFlags.contains(.command))
+    }
+
+    private func handleFlagsChange(_ event: NSEvent) {
+        setPressed(event.modifierFlags.contains(.command))
+    }
+
+    deinit {
+        if let monitor {
+            NSEvent.removeMonitor(monitor)
+        }
     }
 }
