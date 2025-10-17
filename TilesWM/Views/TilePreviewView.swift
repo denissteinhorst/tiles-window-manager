@@ -83,104 +83,123 @@ struct TilePreviewView: View {
     }
 
     private func clampDragOffset(_ proposedOffset: CGSize, windowFrame: CGRect) -> CGSize {
+        let bounds = effectiveBounds(for: windowFrame)
         let proposedRect = rect.offsetBy(dx: proposedOffset.width, dy: proposedOffset.height)
 
         var clampedOffset = proposedOffset
 
-        // Clamp left edge
         if proposedRect.minX < 0 {
             clampedOffset.width = -rect.minX
         }
 
-        // Clamp right edge
-        if proposedRect.maxX > windowFrame.width {
-            clampedOffset.width = windowFrame.width - rect.maxX
+        if proposedRect.maxX > bounds.width {
+            clampedOffset.width = bounds.width - rect.maxX
         }
 
-        // Clamp top edge
         if proposedRect.minY < 0 {
             clampedOffset.height = -rect.minY
         }
 
-        // Clamp bottom edge
-        if proposedRect.maxY > windowFrame.height {
-            clampedOffset.height = windowFrame.height - rect.maxY
+        if proposedRect.maxY > bounds.height {
+            clampedOffset.height = bounds.height - rect.maxY
         }
 
         return clampedOffset
     }
 
-    private func handleResize(from corner: ResizeHandle.Corner, location: CGPoint) {
+    private func effectiveBounds(for windowFrame: CGRect) -> CGSize {
+        let frameWidth = max(windowFrame.width, 0)
+        let frameHeight = max(windowFrame.height, 0)
+
+        guard let monitor else {
+            return CGSize(width: frameWidth, height: frameHeight)
+        }
+
+        let monitorWidth = max(0, CGFloat(monitor.totalWidth))
+        let visibleHeight = max(0, CGFloat(monitor.totalHeight) - menuBarHeight)
+
+        let boundedWidth = monitorWidth > 0 ? min(frameWidth, monitorWidth) : frameWidth
+        let boundedHeightInput = visibleHeight > 0 ? min(frameHeight, visibleHeight) : frameHeight
+        let boundedHeight = max(0, boundedHeightInput)
+
+        return CGSize(width: max(0, boundedWidth), height: boundedHeight)
+    }
+
+    private func handleResize(from corner: ResizeHandle.Corner, location: CGPoint, windowFrame: CGRect) {
         guard !isPreview else { return }
 
-        // Enable drawing mode when resizing starts
         WindowObserver.shared.enableDrawingMode(true)
         isInDrawingOperation = true
 
-        // Use current position including drag offset
         var newStart = CGPoint(x: startPoint.x + dragOffset.width, y: startPoint.y + dragOffset.height)
         var newEnd = CGPoint(x: currentPoint.x + dragOffset.width, y: currentPoint.y + dragOffset.height)
 
-        // Store original points for minimum size check
-        let originalStart = newStart
-        let originalEnd = newEnd
+        let bounds = effectiveBounds(for: windowFrame)
+        let localPoint = convertToViewSpace(location, windowFrame: windowFrame)
+        let minWidth: CGFloat = 150
+        let minHeight: CGFloat = 150
 
         switch corner {
         case .topLeft:
-            newStart.x = min(originalEnd.x - 150, location.x)
-            newStart.y = min(originalEnd.y - 150, location.y)
+            let maxX = max(0, min(newEnd.x - minWidth, bounds.width))
+            let maxY = max(0, min(newEnd.y - minHeight, bounds.height))
+            newStart.x = min(max(localPoint.x, 0), maxX)
+            newStart.y = min(max(localPoint.y, 0), maxY)
         case .topRight:
-            newStart.y = min(originalEnd.y - 150, location.y)
-            newEnd.x = max(originalStart.x + 150, location.x)
+            let minX = min(bounds.width, newStart.x + minWidth)
+            let maxY = max(0, min(newEnd.y - minHeight, bounds.height))
+            newEnd.x = max(min(localPoint.x, bounds.width), minX)
+            newStart.y = min(max(localPoint.y, 0), maxY)
         case .bottomLeft:
-            newStart.x = min(originalEnd.x - 150, location.x)
-            newEnd.y = max(originalStart.y + 150, location.y)
+            let maxX = max(0, min(newEnd.x - minWidth, bounds.width))
+            let minY = min(bounds.height, newStart.y + minHeight)
+            newStart.x = min(max(localPoint.x, 0), maxX)
+            newEnd.y = max(min(localPoint.y, bounds.height), minY)
         case .bottomRight:
-            newEnd.x = max(originalStart.x + 150, location.x)
-            newEnd.y = max(originalStart.y + 150, location.y)
+            let minX = min(bounds.width, newStart.x + minWidth)
+            let minY = min(bounds.height, newStart.y + minHeight)
+            newEnd.x = max(min(localPoint.x, bounds.width), minX)
+            newEnd.y = max(min(localPoint.y, bounds.height), minY)
         }
 
         applyLiveResizeSnapping(newStart: &newStart, newEnd: &newEnd)
 
-    onPositionChanged?(newStart, newEnd, nil, isCommandKeyPressed)
+        onPositionChanged?(newStart, newEnd, nil, isCommandKeyPressed)
     }
 
     private func handleResizeEdge(edge: EdgeResizeHandle.Edge, location: CGPoint, windowFrame: CGRect) {
         guard !isPreview else { return }
 
-        // Enable drawing mode when resizing starts
         WindowObserver.shared.enableDrawingMode(true)
         isInDrawingOperation = true
 
-        // Use current position including drag offset
         var newStart = CGPoint(x: startPoint.x + dragOffset.width, y: startPoint.y + dragOffset.height)
         var newEnd = CGPoint(x: currentPoint.x + dragOffset.width, y: currentPoint.y + dragOffset.height)
 
-        // Clamp to current monitor bounds if available
+        let bounds = effectiveBounds(for: windowFrame)
+        let localPoint = convertToViewSpace(location, windowFrame: windowFrame)
         let minWidth: CGFloat = 150
         let minHeight: CGFloat = 150
 
         switch edge {
         case .top:
-            let maxYForTop = newEnd.y - minHeight
-            let proposedY = min(max(location.y, 0), min(maxYForTop, windowFrame.height))
-            newStart.y = proposedY
+            let maxYForTop = max(0, min(newEnd.y - minHeight, bounds.height))
+            newStart.y = min(max(localPoint.y, 0), maxYForTop)
         case .bottom:
-            let minYForBottom = newStart.y + minHeight
-            let proposedY = max(min(location.y, windowFrame.height), minYForBottom)
-            newEnd.y = proposedY
+            let minYForBottom = min(bounds.height, newStart.y + minHeight)
+            let proposedY = max(localPoint.y, minYForBottom)
+            newEnd.y = min(proposedY, bounds.height)
         case .left:
-            let maxXForLeft = newEnd.x - minWidth
-            let proposedX = min(max(location.x, 0), min(maxXForLeft, windowFrame.width))
-            newStart.x = proposedX
+            let maxXForLeft = max(0, min(newEnd.x - minWidth, bounds.width))
+            newStart.x = min(max(localPoint.x, 0), maxXForLeft)
         case .right:
-            let minXForRight = newStart.x + minWidth
-            let proposedX = max(min(location.x, windowFrame.width), minXForRight)
-            newEnd.x = proposedX
+            let minXForRight = min(bounds.width, newStart.x + minWidth)
+            let proposedX = max(localPoint.x, minXForRight)
+            newEnd.x = min(proposedX, bounds.width)
         }
 
         let currentRect = rect.offsetBy(dx: dragOffset.width, dy: dragOffset.height)
-        let pointerInView = convertToViewSpace(location, windowFrame: windowFrame)
+        let pointerInView = localPoint
 
         let isCommandHeld = NSEvent.modifierFlags.contains(.command)
         commandTracker.setPressed(isCommandHeld)
@@ -201,9 +220,13 @@ struct TilePreviewView: View {
     }
 
     private func convertToViewSpace(_ globalPoint: CGPoint, windowFrame: CGRect) -> CGPoint {
-        CGPoint(
-            x: min(max(globalPoint.x - windowFrame.origin.x, 0), windowFrame.width),
-            y: min(max(globalPoint.y - windowFrame.origin.y, 0), windowFrame.height)
+        let bounds = effectiveBounds(for: windowFrame)
+        let localX = globalPoint.x - windowFrame.origin.x
+        let localY = globalPoint.y - windowFrame.origin.y
+
+        return CGPoint(
+            x: min(max(localX, 0), bounds.width),
+            y: min(max(localY, 0), bounds.height)
         )
     }
 
@@ -595,7 +618,7 @@ struct TilePreviewView: View {
                 // Only show resize handles if not preview and not in overlay mode
                 if !isPreview && !isOverlayMode {
                     ResizeHandle(color: textColor, corner: .topLeft, onResize: { pt in
-                        handleResize(from: .topLeft, location: pt)
+                        handleResize(from: .topLeft, location: pt, windowFrame: geometry.frame(in: .global))
                     }, onStart: {
                         startGesture()
                     }, onEnd: {
@@ -604,7 +627,7 @@ struct TilePreviewView: View {
                         .position(x: rect.minX + dragOffset.width + 8, y: rect.minY + dragOffset.height + 8)
 
                     ResizeHandle(color: textColor, corner: .topRight, onResize: { pt in
-                        handleResize(from: .topRight, location: pt)
+                        handleResize(from: .topRight, location: pt, windowFrame: geometry.frame(in: .global))
                     }, onStart: {
                         startGesture()
                     }, onEnd: {
@@ -613,7 +636,7 @@ struct TilePreviewView: View {
                         .position(x: rect.maxX + dragOffset.width - 8, y: rect.minY + dragOffset.height + 8)
 
                     ResizeHandle(color: textColor, corner: .bottomLeft, onResize: { pt in
-                        handleResize(from: .bottomLeft, location: pt)
+                        handleResize(from: .bottomLeft, location: pt, windowFrame: geometry.frame(in: .global))
                     }, onStart: {
                         startGesture()
                     }, onEnd: {
@@ -622,7 +645,7 @@ struct TilePreviewView: View {
                         .position(x: rect.minX + dragOffset.width + 8, y: rect.maxY + dragOffset.height - 8)
 
                     ResizeHandle(color: textColor, corner: .bottomRight, onResize: { pt in
-                        handleResize(from: .bottomRight, location: pt)
+                        handleResize(from: .bottomRight, location: pt, windowFrame: geometry.frame(in: .global))
                     }, onStart: {
                         startGesture()
                     }, onEnd: {
@@ -831,12 +854,15 @@ struct TilePreviewView: View {
         let resizingTop = abs(proposed.minY - original.minY) > 0.1
         let resizingBottom = abs(proposed.maxY - original.maxY) > 0.1
 
+        let monitorWidth = max(0, CGFloat(monitor.totalWidth))
+        let monitorHeight = max(0, CGFloat(monitor.totalHeight) - menuBarHeight)
+
         if shouldSnap {
             let otherRects = allTiles.filter { $0.id != tileId }.map { TileUtils.viewRect(for: $0, monitor: monitor, menuBarHeight: menuBarHeight) }
 
             // Collect candidate edges
-            let hTargets = ([CGFloat(0), CGFloat(monitor.totalWidth)] + otherRects.flatMap { [$0.minX, $0.maxX] }).sorted()
-            let vTargets = ([CGFloat(0), CGFloat(monitor.totalHeight)] + otherRects.flatMap { [$0.minY, $0.maxY] }).sorted()
+            let hTargets = ([CGFloat(0), monitorWidth] + otherRects.flatMap { [$0.minX, $0.maxX] }).sorted()
+            let vTargets = ([CGFloat(0), monitorHeight] + otherRects.flatMap { [$0.minY, $0.maxY] }).sorted()
 
             func nearest(to value: CGFloat, in targets: [CGFloat]) -> CGFloat? {
                 guard let n = targets.min(by: { abs($0 - value) < abs($1 - value) }), abs(n - value) <= TileUtils.snapThresholdValue else { return nil }
@@ -873,12 +899,18 @@ struct TilePreviewView: View {
         }
 
         // Enforce minimum size regardless of snapping state
-        if snapped.width < 150 { snapped.size.width = max(150, proposed.width) }
-        if snapped.height < 150 { snapped.size.height = max(150, proposed.height) }
-        if snapped.minX < 0 { snapped.origin.x = 0 }
-        if snapped.minY < 0 { snapped.origin.y = 0 }
-        if snapped.maxX > CGFloat(monitor.totalWidth) { snapped.origin.x = CGFloat(monitor.totalWidth) - snapped.width }
-        if snapped.maxY > CGFloat(monitor.totalHeight) { snapped.origin.y = CGFloat(monitor.totalHeight) - snapped.height }
+    if snapped.width < 150 { snapped.size.width = max(150, proposed.width) }
+    if snapped.height < 150 { snapped.size.height = max(150, proposed.height) }
+    if snapped.minX < 0 { snapped.origin.x = 0 }
+    if snapped.minY < 0 { snapped.origin.y = 0 }
+        if snapped.maxX > monitorWidth {
+            let adjustedOrigin = monitorWidth - snapped.width
+            snapped.origin.x = monitorWidth > 0 ? max(0, adjustedOrigin) : 0
+        }
+        if snapped.maxY > monitorHeight {
+            let adjustedOrigin = monitorHeight - snapped.height
+            snapped.origin.y = monitorHeight > 0 ? max(0, adjustedOrigin) : 0
+        }
 
         // Update start/end points from snapped (or unsnapped) rect
         newStart = CGPoint(x: snapped.minX, y: snapped.minY)

@@ -89,8 +89,8 @@ class TileUtils {
                                     shouldSnap: Bool = true) -> (CGPoint, CGPoint) {
 
         var snapped = proposed
-        let monitorWidth = CGFloat(monitor.totalWidth)
-        let monitorHeight = CGFloat(monitor.totalHeight)
+    let monitorWidth = max(0, CGFloat(monitor.totalWidth))
+    let monitorHeight = max(0, CGFloat(monitor.totalHeight) - menuBarHeight)
 
         if shouldSnap {
             let dragType = classifyDrag(original: original, proposed: proposed)
@@ -162,8 +162,14 @@ class TileUtils {
         if snapped.height < minTileSize { snapped.size.height = max(minTileSize, original.height) }
         if snapped.minX < 0 { snapped.origin.x = 0 }
         if snapped.minY < 0 { snapped.origin.y = 0 }
-        if snapped.maxX > monitorWidth { snapped.origin.x = monitorWidth - snapped.width }
-        if snapped.maxY > monitorHeight { snapped.origin.y = monitorHeight - snapped.height }
+        if snapped.maxX > monitorWidth {
+            let adjustedOrigin = monitorWidth - snapped.width
+            snapped.origin.x = monitorWidth > 0 ? max(0, adjustedOrigin) : 0
+        }
+        if snapped.maxY > monitorHeight {
+            let adjustedOrigin = monitorHeight - snapped.height
+            snapped.origin.y = monitorHeight > 0 ? max(0, adjustedOrigin) : 0
+        }
 
         let start = CGPoint(x: snapped.minX, y: snapped.minY)
         let end = CGPoint(x: snapped.maxX, y: snapped.maxY)
@@ -197,18 +203,58 @@ class TileUtils {
             }
     }
 
-    static func isTileWithinMonitorBounds(rect: CGRect, monitor: Monitor) -> Bool {
+    static func isTileWithinMonitorBounds(rect: CGRect, monitor: Monitor, menuBarHeight: CGFloat) -> Bool {
+        let widthLimit = max(0, CGFloat(monitor.totalWidth))
+        let heightLimit = max(0, CGFloat(monitor.totalHeight) - menuBarHeight)
+
         return rect.minX >= 0 &&
-               rect.maxX <= CGFloat(monitor.totalWidth) &&
+               rect.maxX <= widthLimit &&
                rect.minY >= 0 &&
-               rect.maxY <= CGFloat(monitor.totalHeight)
+               rect.maxY <= heightLimit
+    }
+
+    static func clampRectToMonitor(_ rect: CGRect, monitor: Monitor, menuBarHeight: CGFloat) -> CGRect {
+        var clamped = rect.standardized
+        let maxWidth = max(0, CGFloat(monitor.totalWidth))
+        let visibleHeight = max(0, CGFloat(monitor.totalHeight) - menuBarHeight)
+
+        if maxWidth == 0 || visibleHeight == 0 {
+            return CGRect(origin: .zero, size: CGSize(width: maxWidth, height: visibleHeight))
+        }
+
+        clamped.origin.x = max(0, clamped.origin.x)
+        clamped.origin.y = max(0, clamped.origin.y)
+
+        if clamped.width >= maxWidth {
+            clamped.origin.x = 0
+            clamped.size.width = maxWidth
+        } else if clamped.maxX > maxWidth {
+            let overflow = clamped.maxX - maxWidth
+            clamped.origin.x = max(0, clamped.origin.x - overflow)
+            clamped.size.width = min(clamped.size.width, maxWidth - clamped.origin.x)
+        }
+
+        if clamped.height >= visibleHeight {
+            clamped.origin.y = 0
+            clamped.size.height = visibleHeight
+        } else if clamped.maxY > visibleHeight {
+            let overflow = clamped.maxY - visibleHeight
+            clamped.origin.y = max(0, clamped.origin.y - overflow)
+            clamped.size.height = min(clamped.size.height, visibleHeight - clamped.origin.y)
+        }
+
+        clamped.size.width = max(0, clamped.size.width)
+        clamped.size.height = max(0, clamped.size.height)
+
+        return clamped
     }
 
     static func createTile(start: CGPoint, end: CGPoint, profile: Profile, currentMonitor: Monitor, menuBarHeight: CGFloat) -> (Profile, Bool) {
-        let rect = calculateTileRect(start: start, end: end)
+        let rawRect = calculateTileRect(start: start, end: end)
+        let clampedRect = clampRectToMonitor(rawRect, monitor: currentMonitor, menuBarHeight: menuBarHeight)
 
-        guard validateTileSize(width: rect.width, height: rect.height) &&
-              isTileWithinMonitorBounds(rect: rect, monitor: currentMonitor) else {
+        guard validateTileSize(width: clampedRect.width, height: clampedRect.height) &&
+              isTileWithinMonitorBounds(rect: clampedRect, monitor: currentMonitor, menuBarHeight: menuBarHeight) else {
             return (profile, false)
         }
 
@@ -219,12 +265,12 @@ class TileUtils {
 
             let tile = Tile(
                 id: UUID(),
-                startX: Double(rect.minX),
-                startY: Double(rect.minY),
-                endX: Double(rect.maxX),
-                endY: Double(rect.maxY),
+                startX: Double(clampedRect.minX),
+                startY: Double(clampedRect.minY),
+                endX: Double(clampedRect.maxX),
+                endY: Double(clampedRect.maxY),
                 zIndex: zIndex,
-                size: "\(Int(rect.width))×\(Int(rect.height))"
+                size: "\(Int(clampedRect.width))×\(Int(clampedRect.height))"
             )
 
             updatedProfile.monitors[monitorIndex].tiles.append(tile)
@@ -623,13 +669,15 @@ class TileUtils {
         }
 
         var updatedTile = tile
-        applyRect(finalRect, to: &updatedTile)
+        let clampedFinalRect = clampRectToMonitor(finalRect, monitor: currentMonitor, menuBarHeight: menuBarHeight)
+        applyRect(clampedFinalRect, to: &updatedTile)
         updatedProfile.monitors[monitorIndex].tiles[tileIndex] = updatedTile
 
         for neighbor in neighborUpdates {
             guard let neighborIndex = updatedProfile.monitors[monitorIndex].tiles.firstIndex(where: { $0.id == neighbor.tile.id }) else { continue }
             var neighborTile = updatedProfile.monitors[monitorIndex].tiles[neighborIndex]
-            applyRect(neighbor.rect, to: &neighborTile)
+            let clampedNeighborRect = clampRectToMonitor(neighbor.rect, monitor: currentMonitor, menuBarHeight: menuBarHeight)
+            applyRect(clampedNeighborRect, to: &neighborTile)
             updatedProfile.monitors[monitorIndex].tiles[neighborIndex] = neighborTile
         }
 
