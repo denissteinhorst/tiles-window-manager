@@ -121,12 +121,18 @@ final class WindowObserver {
             window.contentView?.subviews.contains(where: { $0 is NSHostingView<ProfileEditorView> }) ?? false
         })
 
-        // Update our thread-safe flag
-        editorCheckQueue.sync {
-            editorViewPresent = hasEditorWindow ||
-                                ProfileEditorViewController.isRegularWindowOpen ||
-                                ProfileEditorViewController.isOverlayWindowOpen
+        // Update our thread-safe flag and log only when the state actually changes
+        let newState = hasEditorWindow ||
+                       ProfileEditorViewController.isRegularWindowOpen ||
+                       ProfileEditorViewController.isOverlayWindowOpen
+
+        let stateChanged = editorCheckQueue.sync { () -> Bool in
+            let changed = editorViewPresent != newState
+            editorViewPresent = newState
+            return changed
         }
+
+        guard stateChanged else { return }
 
         debugStore.addMessage(
             source: "WindowObserver",
