@@ -450,7 +450,13 @@ private struct ProfileManagerRow: View {
                 HStack(spacing: 8) {
                     if !isUnavailable {
                         ZStack {
-                            Button(action: openProfileEditor) { Image(systemName: "slider.horizontal.3") }
+                            Button(action: openProfileEditor) {
+                                Image(systemName: "square.and.pencil")
+                                    .font(.system(size: 14))
+                                    .fontWeight(.medium)
+                                    .foregroundColor(.secondary)
+
+                            }
                                 .buttonStyle(.plain)
                                 .help("🟢Open Profile Editor")
                                 .frame(width: 24, height: 24)
@@ -480,6 +486,7 @@ private struct ProfileManagerRow: View {
                     }
                     Button(action: { onRequestDuplicate(profile) }) {
                         Image(systemName: "doc.on.doc")
+                            .fontWeight(.medium)
                             .foregroundColor(.secondary)
                     }
                     .buttonStyle(.plain)
@@ -559,6 +566,7 @@ private struct ProfileManagerRow: View {
                     .rotationEffect(.degrees(-90))
             } else {
                 Image(systemName: "trash")
+                    .fontWeight(.medium)
                     .foregroundColor(isCommandKeyPressed ? .red : .secondary)
             }
         }

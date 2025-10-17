@@ -125,15 +125,23 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             addProfilesSection(to: menu)
             // 2. Divider after profiles list
             menu.addItem(.separator())
-            // 4. Profile Manager
-            addActionWithRightLabel(
-                title: "🟢Profile Manager",
-                rightLabel: nil,
-                iconSystemName: "folder",
-                selector: #selector(openProfileManager),
-                to: menu
-            )
-            // 5. Settings
+            // 3. Edit current profile (disabled if no active profile)
+            if let activeProfile = profileStore.profiles.first(where: { $0.isActive }) {
+                addActionWithRightLabel(
+                    title: "🟢Quick-Edit: \"\(activeProfile.name)\"",
+                    rightLabel: nil,
+                    iconSystemName: "square.and.pencil",
+                    selector: #selector(editCurrentProfile),
+                    to: menu
+                )
+            } else {
+                let item = NSMenuItem(title: "Quick-Edit Current Profile", action: nil, keyEquivalent: "")
+                item.isEnabled = false
+                item.image = symbol("square.and.pencil")
+                menu.addItem(item)
+            }
+            menu.addItem(.separator())
+            // 4. Settings
             addActionWithRightLabel(
                 title: "🟢Settings",
                 rightLabel: nil,
@@ -296,7 +304,8 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
     private func symbol(_ name: String) -> NSImage? {
         guard var img = NSImage(systemSymbolName: name, accessibilityDescription: nil) else { return nil }
-        let config = NSImage.SymbolConfiguration(pointSize: 14, weight: .regular)
+        // Use medium weight for all icons to ensure consistent visual weight
+        let config = NSImage.SymbolConfiguration(pointSize: 14, weight: .medium)
         if let configured = img.withSymbolConfiguration(config) { img = configured }
         img.isTemplate = true
         img.size = NSSize(width: 14, height: 14)
@@ -334,8 +343,10 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         ProfileListViewController.shared.activateNextProfile()
     }
 
-    @objc private func openProfileManager() {
-        do { try SettingsViewController.shared.showWindow(initialTab: .profiles) } catch { print("Settings error: \(error)") }
+    @objc private func editCurrentProfile() {
+        // Open the profile editor directly for the active profile
+        guard let activeProfile = profileStore.profiles.first(where: { $0.isActive }) else { return }
+        ProfileEditorViewController.shared.showWindow(with: activeProfile)
     }
 
     @objc private func openAbout() {
