@@ -661,15 +661,12 @@ private struct QuickStepItem: View {
             .padding(12)
         }
         .background(
-            Group {
-                if isInactive {
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .fill(.clear)
-                } else {
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .fill(.thinMaterial)
-                }
-            }
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .fill(
+                    isInactive
+                        ? (colorScheme == .dark ? Color(white: 0.12) : Color(white: 0.96))
+                        : (colorScheme == .dark ? Color(white: 0.15) : Color.white)
+                )
         )
         .overlay(
             ZStack {
@@ -677,17 +674,20 @@ private struct QuickStepItem: View {
                 RoundedRectangle(cornerRadius: 22, style: .continuous)
                     .stroke(
                         isInactive
-                            ? Color.primary.opacity(0.1)
+                            ? Color.gray.opacity(0.2)
                             : accent.opacity(colorScheme == .dark ? 0.22 : 0.16),
                         lineWidth: 1.2
                     )
 
                 // Apple-like glow when active: only shown when animations are enabled
+                // Clipped to prevent spillage into the inner content
                 if isActive && !animationsDisabled {
                     ZStack {
                         MagicGlow(cornerRadius: 22, color: accent)
                         RunningBorderGlow(cornerRadius: 22, color: accent)
                     }
+                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .allowsHitTesting(false)
                 }
             }
         )

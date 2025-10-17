@@ -8,22 +8,46 @@ struct MagicGlow: View {
 
     var body: some View {
         let progress = animate ? 1.0 : 0.0
-        return ZStack {
-            // Base stroke (matches box radius exactly)
-            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .stroke(color.opacity(0.85), lineWidth: 1.2)
+        return GeometryReader { proxy in
+            let size = proxy.size
+            ZStack {
+                // Base stroke (matches box radius exactly)
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .stroke(color.opacity(0.85), lineWidth: 1.2)
 
-            // Inner soft glow
-            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .stroke(color.opacity(0.45 + 0.40 * progress), lineWidth: 3)
-                .blur(radius: 7 + 8 * progress)
-                .blendMode(.plusLighter)
+                // Inner soft glow - only extends outward
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .stroke(color.opacity(0.45 + 0.40 * progress), lineWidth: 3)
+                    .blur(radius: 5 + 6 * progress)
+                    .blendMode(.plusLighter)
+                    .mask(
+                        // Mask out the inner area - only show glow outside
+                        Rectangle()
+                            .frame(width: size.width + 50, height: size.height + 50)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: cornerRadius - 1, style: .continuous)
+                                    .frame(width: size.width, height: size.height)
+                                    .blendMode(.destinationOut)
+                            )
+                    )
 
-            // Outer halo
-            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .stroke(color.opacity(0.26 + 0.36 * progress), lineWidth: 6)
-                .blur(radius: 14 + 15 * progress)
-                .blendMode(.plusLighter)
+                // Outer halo - only extends outward
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .stroke(color.opacity(0.26 + 0.36 * progress), lineWidth: 6)
+                    .blur(radius: 12 + 12 * progress)
+                    .blendMode(.plusLighter)
+                    .mask(
+                        // Mask out the inner area - only show glow outside
+                        Rectangle()
+                            .frame(width: size.width + 100, height: size.height + 100)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: cornerRadius - 1, style: .continuous)
+                                    .frame(width: size.width, height: size.height)
+                                    .blendMode(.destinationOut)
+                            )
+                    )
+            }
+            .frame(width: size.width, height: size.height)
         }
         .compositingGroup()
         .onAppear { animate = true }
