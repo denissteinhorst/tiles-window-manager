@@ -46,41 +46,6 @@ struct DebugView: View {
                 }
                 .controlSize(.small)
 
-                Button("🟢Copy Console") {
-                    let text = consoleTextToCopy()
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(text, forType: .string)
-
-                    withAnimation {
-                        showCopyConsoleFeedback = true
-                    }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-                        withAnimation {
-                            showCopyConsoleFeedback = false
-                        }
-                    }
-                }
-                .help("🟢Copy all currently visible messages to clipboard")
-                .controlSize(.small)
-
-                Group {
-                    if showCopyConsoleFeedback {
-                        Image(systemName: "checkmark.circle.fill")
-                            .foregroundColor(.green)
-                            .font(.system(size: 12))
-                            .transition(.opacity)
-                    } else {
-                        Color.clear
-                            .frame(width: 16, height: 16)
-                    }
-                }
-
-                Button("🟢Export Log") {
-                    exportLog()
-                }
-                .help("🟢Save the full debug session log to disk")
-                .controlSize(.small)
-
                 Button("🟢Clear Console") {
                     debugStore.clearAllMessages()
                     debugStore.addMessage(
@@ -105,30 +70,68 @@ struct DebugView: View {
             // Bottom action bar
             Divider()
 
-            HStack {
-                Spacer()
+            HStack(spacing: 12) {
 
-                Button {
-                    if let url = URL(string: "https://github.com/denissteinhorst/tileswm-feedback-hub") {
-                        NSWorkspace.shared.open(url)
-                        debugStore.addMessage(
-                            source: "DebugView",
-                            message: "Opened feedback hub URL: \(url.absoluteString)",
-                            group: "Informal"
-                        )
-                    }
-                } label: {
-                    Label("🟢 Report an issue via the Feedback Hub", systemImage: "exclamationmark.triangle.fill")
-                        .font(.system(size: 12, weight: .semibold))
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 6)
-                        .frame(maxWidth: 560)
+                 Button("🟢Feedback-Hub") {
+                    openFeedbackURL("https://github.com/denissteinhorst/tileswm-feedback-hub", label: "Feedback Hub")
                 }
-                .buttonStyle(.borderedProminent)
-                .help("🟢Open the TilesWM Feedback Hub in your default browser")
-                .accessibilityLabel("Report an issue via the Feedback Hub")
+                .controlSize(.small)
+                .help("🟢Open the Feedback-Hub in your default browser")
+
+                Divider()
+                    .frame(height: 16)
+
+                Button("🟢Report a Bug") {
+                    openFeedbackURL("https://github.com/denissteinhorst/tileswm-feedback-hub/issues/new?template=bug-report.md", label: "Bug report")
+                }
+                .controlSize(.small)
+                .help("🟢Open the bug report form in your default browser")
+
+                Button("🟢Request a Feature") {
+                    openFeedbackURL("https://github.com/denissteinhorst/tileswm-feedback-hub/issues/new?template=feature-request.md", label: "Feature request")
+                }
+                .controlSize(.small)
+                .help("🟢Open the feature request form in your default browser")
+
+                Button("🟢Ask a Question") {
+                    openFeedbackURL("https://github.com/denissteinhorst/tileswm-feedback-hub/discussions/new?category=q-a", label: "Question")
+                }
+                .controlSize(.small)
+                .help("🟢Start a new Q&A discussion in your default browser")
 
                 Spacer()
+
+                Button("🟢Copy Console") {
+                    let text = consoleTextToCopy()
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(text, forType: .string)
+
+                    withAnimation {
+                        showCopyConsoleFeedback = true
+                    }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                        withAnimation {
+                            showCopyConsoleFeedback = false
+                        }
+                    }
+                }
+                .help("🟢Copy all currently visible messages to clipboard")
+                .controlSize(.small)
+                .overlay(alignment: .trailing) {
+                    if showCopyConsoleFeedback {
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundColor(.green)
+                            .font(.system(size: 12))
+                            .transition(.opacity)
+                            .offset(x: 16)
+                    }
+                }
+
+                Button("🟢Export Log") {
+                    exportLog()
+                }
+                .help("🟢Save the full debug session log to disk")
+                .controlSize(.small)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
@@ -274,5 +277,23 @@ struct DebugView: View {
         }
 
         return lines.joined(separator: "\n")
+    }
+
+    private func openFeedbackURL(_ urlString: String, label: String) {
+        guard let url = URL(string: urlString) else {
+            debugStore.addMessage(
+                source: "DebugView",
+                message: "Failed to create URL for \(label)",
+                group: "Error"
+            )
+            return
+        }
+
+        NSWorkspace.shared.open(url)
+        debugStore.addMessage(
+            source: "DebugView",
+            message: "Opened \(label) feedback URL: \(url.absoluteString)",
+            group: "Informal"
+        )
     }
 }
