@@ -78,78 +78,82 @@ class TileUtils {
     ///   - profile: Current profile state.
     ///   - monitor: Active monitor.
     ///   - menuBarHeight: Menu bar offset.
+    ///   - shouldSnap: Pass `false` to skip magnetic snapping while still enforcing bounds.
     /// - Returns: Snapped start & end points (view coordinates) to feed back into update logic.
     static func applySnappingToRect(original: CGRect,
                                     proposed: CGRect,
                                     currentTile: Tile,
                                     profile: Profile,
                                     monitor: Monitor,
-                                    menuBarHeight: CGFloat) -> (CGPoint, CGPoint) {
+                                    menuBarHeight: CGFloat,
+                                    shouldSnap: Bool = true) -> (CGPoint, CGPoint) {
 
         var snapped = proposed
-        let dragType = classifyDrag(original: original, proposed: proposed)
-
-        // Collect candidate edges (view coordinates)
-        let otherRects: [CGRect] = profile.monitors
-            .first(where: { $0.device == monitor.device })?
-            .tiles
-            .filter { $0.id != currentTile.id }
-            .map { viewRect(for: $0, monitor: monitor, menuBarHeight: menuBarHeight) } ?? []
-
         let monitorWidth = CGFloat(monitor.totalWidth)
         let monitorHeight = CGFloat(monitor.totalHeight)
 
-        let horizontalSnapTargets: [CGFloat] = ([CGFloat(0), monitorWidth] + otherRects.flatMap { [$0.minX, $0.maxX] }).uniqueSorted()
-        let verticalSnapTargets: [CGFloat] = ([CGFloat(0), monitorHeight] + otherRects.flatMap { [$0.minY, $0.maxY] }).uniqueSorted()
+        if shouldSnap {
+            let dragType = classifyDrag(original: original, proposed: proposed)
 
-        func snap(value: CGFloat, targets: [CGFloat]) -> CGFloat {
-            guard let nearest = targets.min(by: { abs($0 - value) < abs($1 - value) }), abs(nearest - value) <= snapThreshold else { return value }
-            return nearest
-        }
+            // Collect candidate edges (view coordinates)
+            let otherRects: [CGRect] = profile.monitors
+                .first(where: { $0.device == monitor.device })?
+                .tiles
+                .filter { $0.id != currentTile.id }
+                .map { viewRect(for: $0, monitor: monitor, menuBarHeight: menuBarHeight) } ?? []
 
-        // Movement: shift whole rect so the nearest edge snaps.
-        if dragType.contains(.moveX) {
-            // Determine best delta by considering left & right edges
-            let left = snapped.minX
-            let right = snapped.maxX
-            let snapLeft = snap(value: left, targets: horizontalSnapTargets)
-            let snapRight = snap(value: right, targets: horizontalSnapTargets)
-            let deltaLeft = snapLeft - left
-            let deltaRight = snapRight - right
-            let dx = abs(deltaLeft) < abs(deltaRight) ? deltaLeft : deltaRight
-            snapped.origin.x += dx
-        } else {
-            if dragType.contains(.left) {
-                let newLeft = snap(value: snapped.minX, targets: horizontalSnapTargets)
-                let delta = newLeft - snapped.minX
-                snapped.origin.x += delta
-                snapped.size.width -= delta
-            }
-            if dragType.contains(.right) {
-                let newRight = snap(value: snapped.maxX, targets: horizontalSnapTargets)
-                snapped.size.width += (newRight - snapped.maxX)
-            }
-        }
+            let horizontalSnapTargets: [CGFloat] = ([CGFloat(0), monitorWidth] + otherRects.flatMap { [$0.minX, $0.maxX] }).uniqueSorted()
+            let verticalSnapTargets: [CGFloat] = ([CGFloat(0), monitorHeight] + otherRects.flatMap { [$0.minY, $0.maxY] }).uniqueSorted()
 
-        if dragType.contains(.moveY) {
-            let top = snapped.minY
-            let bottom = snapped.maxY
-            let snapTop = snap(value: top, targets: verticalSnapTargets)
-            let snapBottom = snap(value: bottom, targets: verticalSnapTargets)
-            let deltaTop = snapTop - top
-            let deltaBottom = snapBottom - bottom
-            let dy = abs(deltaTop) < abs(deltaBottom) ? deltaTop : deltaBottom
-            snapped.origin.y += dy
-        } else {
-            if dragType.contains(.top) {
-                let newTop = snap(value: snapped.minY, targets: verticalSnapTargets)
-                let delta = newTop - snapped.minY
-                snapped.origin.y += delta
-                snapped.size.height -= delta
+            func snap(value: CGFloat, targets: [CGFloat]) -> CGFloat {
+                guard let nearest = targets.min(by: { abs($0 - value) < abs($1 - value) }), abs(nearest - value) <= snapThreshold else { return value }
+                return nearest
             }
-            if dragType.contains(.bottom) {
-                let newBottom = snap(value: snapped.maxY, targets: verticalSnapTargets)
-                snapped.size.height += (newBottom - snapped.maxY)
+
+            // Movement: shift whole rect so the nearest edge snaps.
+            if dragType.contains(.moveX) {
+                // Determine best delta by considering left & right edges
+                let left = snapped.minX
+                let right = snapped.maxX
+                let snapLeft = snap(value: left, targets: horizontalSnapTargets)
+                let snapRight = snap(value: right, targets: horizontalSnapTargets)
+                let deltaLeft = snapLeft - left
+                let deltaRight = snapRight - right
+                let dx = abs(deltaLeft) < abs(deltaRight) ? deltaLeft : deltaRight
+                snapped.origin.x += dx
+            } else {
+                if dragType.contains(.left) {
+                    let newLeft = snap(value: snapped.minX, targets: horizontalSnapTargets)
+                    let delta = newLeft - snapped.minX
+                    snapped.origin.x += delta
+                    snapped.size.width -= delta
+                }
+                if dragType.contains(.right) {
+                    let newRight = snap(value: snapped.maxX, targets: horizontalSnapTargets)
+                    snapped.size.width += (newRight - snapped.maxX)
+                }
+            }
+
+            if dragType.contains(.moveY) {
+                let top = snapped.minY
+                let bottom = snapped.maxY
+                let snapTop = snap(value: top, targets: verticalSnapTargets)
+                let snapBottom = snap(value: bottom, targets: verticalSnapTargets)
+                let deltaTop = snapTop - top
+                let deltaBottom = snapBottom - bottom
+                let dy = abs(deltaTop) < abs(deltaBottom) ? deltaTop : deltaBottom
+                snapped.origin.y += dy
+            } else {
+                if dragType.contains(.top) {
+                    let newTop = snap(value: snapped.minY, targets: verticalSnapTargets)
+                    let delta = newTop - snapped.minY
+                    snapped.origin.y += delta
+                    snapped.size.height -= delta
+                }
+                if dragType.contains(.bottom) {
+                    let newBottom = snap(value: snapped.maxY, targets: verticalSnapTargets)
+                    snapped.size.height += (newBottom - snapped.maxY)
+                }
             }
         }
 
@@ -303,7 +307,7 @@ class TileUtils {
         return success ? updatedProfile : nil
     }
 
-    static func generateTileView(tile: Tile, monitor: Monitor, menuBarHeight: CGFloat, isOverlayMode: Bool = false, tileOverlayOpacity: Double? = nil, highlightedTileId: UUID? = nil, onPositionChanged: @escaping (CGPoint, CGPoint, Set<UUID>?) -> Void, onDelete: @escaping () -> Void, onDuplicate: @escaping () -> Void) -> TilePreviewView {
+    static func generateTileView(tile: Tile, monitor: Monitor, menuBarHeight: CGFloat, isOverlayMode: Bool = false, tileOverlayOpacity: Double? = nil, highlightedTileId: UUID? = nil, onPositionChanged: @escaping (CGPoint, CGPoint, Set<UUID>?, Bool) -> Void, onDelete: @escaping () -> Void, onDuplicate: @escaping () -> Void) -> TilePreviewView {
         let viewStart = CGPoint(x: tile.startX, y: tile.startY)
         let viewEnd = CGPoint(x: tile.endX, y: tile.endY)
 
@@ -326,7 +330,7 @@ class TileUtils {
     }
 
     @ViewBuilder
-    static func tilesForMonitor(_ monitor: Monitor, currentMonitor: Monitor?, profile: Profile, menuBarHeight: CGFloat, isOverlayMode: Bool = false, highlightedTileId: UUID? = nil, onTileUpdate: @escaping (Tile, CGPoint, CGPoint, Set<UUID>?) -> Void, onTileDelete: @escaping (Tile, Monitor) -> Void, onTileDuplicate: @escaping (Tile, Monitor) -> Void) -> some View {
+    static func tilesForMonitor(_ monitor: Monitor, currentMonitor: Monitor?, profile: Profile, menuBarHeight: CGFloat, isOverlayMode: Bool = false, highlightedTileId: UUID? = nil, onTileUpdate: @escaping (Tile, CGPoint, CGPoint, Set<UUID>?, Bool) -> Void, onTileDelete: @escaping (Tile, Monitor) -> Void, onTileDuplicate: @escaping (Tile, Monitor) -> Void) -> some View {
         Group {
             if let currentMonitor = currentMonitor,
                currentMonitor.device == monitor.device {
@@ -339,8 +343,8 @@ class TileUtils {
                         isOverlayMode: isOverlayMode,
                         tileOverlayOpacity: effectiveTileOpacity,
                         highlightedTileId: highlightedTileId,
-                        onPositionChanged: { newStart, newEnd, linkedIDs in
-                            onTileUpdate(tile, newStart, newEnd, linkedIDs)
+                        onPositionChanged: { newStart, newEnd, linkedIDs, disableSnapping in
+                            onTileUpdate(tile, newStart, newEnd, linkedIDs, disableSnapping)
                         },
                         onDelete: { onTileDelete(tile, monitor) },
                         onDuplicate: { if !isOverlayMode { onTileDuplicate(tile, monitor) } }
@@ -561,7 +565,8 @@ class TileUtils {
                                                  newEnd: CGPoint,
                                                  windowController: ProfileEditorViewController,
                                                  currentMonitor: Monitor?,
-                                                 linkedNeighborIDs: Set<UUID>? = nil) {
+                                                 linkedNeighborIDs: Set<UUID>? = nil,
+                                                 disableSnapping: Bool = false) {
         guard let profile = windowController.updatedProfile,
               let currentMonitor = currentMonitor else { return }
 
@@ -580,7 +585,8 @@ class TileUtils {
             currentTile: tile,
             profile: profile,
             monitor: currentMonitor,
-            menuBarHeight: menuBarHeight
+            menuBarHeight: menuBarHeight,
+            shouldSnap: !disableSnapping
         )
 
         let snappedRect = CGRect(
@@ -646,14 +652,15 @@ class TileUtils {
                 menuBarHeight: windowController.getMenuBarHeight(for: monitor),
                 isOverlayMode: ProfileEditorViewController.isOverlayWindowOpen,  // Pass the overlay mode
                 highlightedTileId: highlightedTileId,
-                onTileUpdate: { tile, newStart, newEnd, linkedIDs in
+                onTileUpdate: { tile, newStart, newEnd, linkedIDs, disableSnapping in
                     updateTilePositionWithController(
                         tile: tile,
                         newStart: newStart,
                         newEnd: newEnd,
                         windowController: windowController,
                         currentMonitor: currentMonitor,
-                        linkedNeighborIDs: linkedIDs
+                        linkedNeighborIDs: linkedIDs,
+                        disableSnapping: disableSnapping
                     )
                 },
                 onTileDelete: { tile, monitor in

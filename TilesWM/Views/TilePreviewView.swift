@@ -13,7 +13,7 @@ struct TilePreviewView: View {
     var monitor: Monitor?
     var menuBarHeight: CGFloat = 0
     var allTiles: [Tile] = []
-    var onPositionChanged: ((CGPoint, CGPoint, Set<UUID>?) -> Void)?
+    var onPositionChanged: ((CGPoint, CGPoint, Set<UUID>?, Bool) -> Void)?
     var onDelete: (() -> Void)?
     var onDuplicate: (() -> Void)?
 
@@ -58,7 +58,7 @@ struct TilePreviewView: View {
         monitor: Monitor? = nil,
         menuBarHeight: CGFloat = 0,
         allTiles: [Tile] = [],
-    onPositionChanged: ((CGPoint, CGPoint, Set<UUID>?) -> Void)? = nil,
+    onPositionChanged: ((CGPoint, CGPoint, Set<UUID>?, Bool) -> Void)? = nil,
         onDelete: (() -> Void)? = nil,
         onDuplicate: (() -> Void)? = nil,
         tileFillOpacity: Double? = nil
@@ -142,7 +142,7 @@ struct TilePreviewView: View {
 
         applyLiveResizeSnapping(newStart: &newStart, newEnd: &newEnd)
 
-        onPositionChanged?(newStart, newEnd, nil)
+    onPositionChanged?(newStart, newEnd, nil, isCommandKeyPressed)
     }
 
     private func handleResizeEdge(edge: EdgeResizeHandle.Edge, location: CGPoint, windowFrame: CGRect) {
@@ -183,6 +183,9 @@ struct TilePreviewView: View {
         let pointerInView = convertToViewSpace(location, windowFrame: windowFrame)
 
         let isCommandHeld = NSEvent.modifierFlags.contains(.command)
+        if isCommandKeyPressed != isCommandHeld {
+            isCommandKeyPressed = isCommandHeld
+        }
 
         if activeEdge == nil {
             // Only link neighbors when the drag originates on a shared edge span.
@@ -196,7 +199,7 @@ struct TilePreviewView: View {
 
         applyLiveResizeSnapping(newStart: &newStart, newEnd: &newEnd)
 
-        onPositionChanged?(newStart, newEnd, linkedNeighborIDs.isEmpty ? nil : linkedNeighborIDs)
+    onPositionChanged?(newStart, newEnd, linkedNeighborIDs.isEmpty ? nil : linkedNeighborIDs, isCommandKeyPressed)
     }
 
     private func convertToViewSpace(_ globalPoint: CGPoint, windowFrame: CGRect) -> CGPoint {
@@ -469,24 +472,36 @@ struct TilePreviewView: View {
                                                     width: value.location.x - value.startLocation.x,
                                                     height: value.location.y - value.startLocation.y
                                                 )
+                                                let commandActive = NSEvent.modifierFlags.contains(.command)
+                                                if isCommandKeyPressed != commandActive {
+                                                    isCommandKeyPressed = commandActive
+                                                }
                                                 var clamped = clampDragOffset(delta, windowFrame: geometry.frame(in: .global))
 
                                                 // Live snapping (move only). Convert to proposed rect in view coords.
                                                 if let monitor = monitor {
-                                                    let originalRect = rect
-                                                    let proposed = originalRect.offsetBy(dx: clamped.width, dy: clamped.height)
-                                                    let otherRects = allTiles.filter { $0.id != tileId }.map { TileUtils.viewRect(for: $0, monitor: monitor, menuBarHeight: menuBarHeight) }
-                                                    let snapped = TileUtils.snapMovedRect(original: originalRect, proposed: proposed, otherRects: otherRects, monitor: monitor)
-                                                    // Replace offset with snapped delta
-                                                    clamped.width = snapped.minX - originalRect.minX
-                                                    clamped.height = snapped.minY - originalRect.minY
-                                                    // Store guideline info
-                                                    updateGuidelines(snapped: snapped, original: proposed, otherRects: otherRects, monitor: monitor)
+                                                    if commandActive {
+                                                        activeGuidelines.removeAll()
+                                                    } else {
+                                                        let originalRect = rect
+                                                        let proposed = originalRect.offsetBy(dx: clamped.width, dy: clamped.height)
+                                                        let otherRects = allTiles.filter { $0.id != tileId }.map { TileUtils.viewRect(for: $0, monitor: monitor, menuBarHeight: menuBarHeight) }
+                                                        let snapped = TileUtils.snapMovedRect(original: originalRect, proposed: proposed, otherRects: otherRects, monitor: monitor)
+                                                        // Replace offset with snapped delta
+                                                        clamped.width = snapped.minX - originalRect.minX
+                                                        clamped.height = snapped.minY - originalRect.minY
+                                                        // Store guideline info
+                                                        updateGuidelines(snapped: snapped, original: proposed, otherRects: otherRects, monitor: monitor)
+                                                    }
                                                 }
                                                 dragOffset = clamped
                                             }
-                                            .onEnded { value in
+                                            .onEnded { _ in
                                                 NSCursor.openHand.set()
+                                                let commandActive = NSEvent.modifierFlags.contains(.command)
+                                                if isCommandKeyPressed != commandActive {
+                                                    isCommandKeyPressed = commandActive
+                                                }
                                                 if dragOffset != .zero {
                                                     let newStart = CGPoint(
                                                         x: startPoint.x + dragOffset.width,
@@ -496,7 +511,7 @@ struct TilePreviewView: View {
                                                         x: currentPoint.x + dragOffset.width,
                                                         y: currentPoint.y + dragOffset.height
                                                     )
-                                                    onPositionChanged?(newStart, newEnd, nil)
+                                                    onPositionChanged?(newStart, newEnd, nil, commandActive)
                                                 }
                                                 dragOffset = .zero
                                                 activeGuidelines.removeAll()
@@ -527,21 +542,29 @@ struct TilePreviewView: View {
                             )
                             .shadow(color: .black.opacity(0.25), radius: 1, y: 1)
                             if shouldShowSoloResizeIndicator {
-                                HStack(spacing: 6) {
-                                    Image(systemName: "command")
+                                VStack(spacing: 4) {
+                                    HStack(spacing: 6) {
+                                        Image(systemName: "command")
+                                            .font(.system(size: 11, weight: .medium))
+                                            .foregroundColor(Theme.dangerColor)
+                                        Text("Single-tile resize")
+                                            .font(.system(size: 11, weight: .semibold))
+                                            .foregroundColor(Theme.dangerColor)
+                                    }
+                                    Text("Tile Guidance inactive")
                                         .font(.system(size: 11, weight: .medium))
                                         .foregroundColor(Theme.dangerColor)
-                                    Text("Single-tile resize")
-                                        .font(.system(size: 11, weight: .semibold))
-                                        .foregroundColor(Theme.dangerColor)
+                                        .frame(maxWidth: .infinity)
                                 }
-                                .padding(.vertical, 4)
+                                .padding(.vertical, 6)
                                 .padding(.horizontal, 10)
                                 .background(
-                                    Capsule().fill(Color.black.opacity(0.22))
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .fill(Color.black.opacity(0.22))
                                 )
                                 .overlay(
-                                    Capsule().stroke(Theme.dangerColor.opacity(0.35), lineWidth: 0.5)
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .stroke(Theme.dangerColor.opacity(0.35), lineWidth: 0.5)
                                 )
                                 .shadow(color: .black.opacity(0.25), radius: 1, y: 1)
                                 .transition(.opacity.combined(with: .scale))
@@ -703,6 +726,11 @@ struct TilePreviewView: View {
                     }
                 }
             }
+            .onChange(of: isCommandKeyPressed) { isPressed in
+                if isPressed {
+                    activeGuidelines.removeAll()
+                }
+            }
         }
     }
 
@@ -806,17 +834,11 @@ struct TilePreviewView: View {
         guard let monitor = monitor else { return }
         let proposed = TileUtils.calculateTileRect(start: newStart, end: newEnd)
         let original = rect // current stored rect before applying
-        let otherRects = allTiles.filter { $0.id != tileId }.map { TileUtils.viewRect(for: $0, monitor: monitor, menuBarHeight: menuBarHeight) }
-
-        // Collect candidate edges
-        let hTargets = ([CGFloat(0), CGFloat(monitor.totalWidth)] + otherRects.flatMap { [$0.minX, $0.maxX] }).sorted()
-        let vTargets = ([CGFloat(0), CGFloat(monitor.totalHeight)] + otherRects.flatMap { [$0.minY, $0.maxY] }).sorted()
-
-        func nearest(to value: CGFloat, in targets: [CGFloat]) -> CGFloat? {
-            guard let n = targets.min(by: { abs($0 - value) < abs($1 - value) }), abs(n - value) <= TileUtils.snapThresholdValue else { return nil }
-            return n
+        let commandActive = NSEvent.modifierFlags.contains(.command)
+        if isCommandKeyPressed != commandActive {
+            isCommandKeyPressed = commandActive
         }
-
+        let shouldSnap = !commandActive
         var snapped = proposed
 
         // Decide which edges user is manipulating by comparing to original
@@ -825,12 +847,48 @@ struct TilePreviewView: View {
         let resizingTop = abs(proposed.minY - original.minY) > 0.1
         let resizingBottom = abs(proposed.maxY - original.maxY) > 0.1
 
-        if resizingLeft, let snap = nearest(to: proposed.minX, in: hTargets) { let delta = snap - proposed.minX; snapped.origin.x += delta; snapped.size.width -= delta }
-        if resizingRight, let snap = nearest(to: proposed.maxX, in: hTargets) { snapped.size.width += (snap - proposed.maxX) }
-        if resizingTop, let snap = nearest(to: proposed.minY, in: vTargets) { let delta = snap - proposed.minY; snapped.origin.y += delta; snapped.size.height -= delta }
-        if resizingBottom, let snap = nearest(to: proposed.maxY, in: vTargets) { snapped.size.height += (snap - proposed.maxY) }
+        if shouldSnap {
+            let otherRects = allTiles.filter { $0.id != tileId }.map { TileUtils.viewRect(for: $0, monitor: monitor, menuBarHeight: menuBarHeight) }
 
-        // Enforce minimum size
+            // Collect candidate edges
+            let hTargets = ([CGFloat(0), CGFloat(monitor.totalWidth)] + otherRects.flatMap { [$0.minX, $0.maxX] }).sorted()
+            let vTargets = ([CGFloat(0), CGFloat(monitor.totalHeight)] + otherRects.flatMap { [$0.minY, $0.maxY] }).sorted()
+
+            func nearest(to value: CGFloat, in targets: [CGFloat]) -> CGFloat? {
+                guard let n = targets.min(by: { abs($0 - value) < abs($1 - value) }), abs(n - value) <= TileUtils.snapThresholdValue else { return nil }
+                return n
+            }
+
+            if resizingLeft, let snap = nearest(to: proposed.minX, in: hTargets) {
+                let delta = snap - proposed.minX
+                snapped.origin.x += delta
+                snapped.size.width -= delta
+            }
+            if resizingRight, let snap = nearest(to: proposed.maxX, in: hTargets) {
+                snapped.size.width += (snap - proposed.maxX)
+            }
+            if resizingTop, let snap = nearest(to: proposed.minY, in: vTargets) {
+                let delta = snap - proposed.minY
+                snapped.origin.y += delta
+                snapped.size.height -= delta
+            }
+            if resizingBottom, let snap = nearest(to: proposed.maxY, in: vTargets) {
+                snapped.size.height += (snap - proposed.maxY)
+            }
+
+            var guides: [SnapGuide] = []
+            let accent = colorStore.accentColor
+            let epsilon: CGFloat = 0.5
+            if resizingLeft && abs(snapped.minX - proposed.minX) > epsilon { guides.append(SnapGuide(position: snapped.minX, isVertical: true, color: accent)) }
+            if resizingRight && abs(snapped.maxX - proposed.maxX) > epsilon { guides.append(SnapGuide(position: snapped.maxX, isVertical: true, color: accent)) }
+            if resizingTop && abs(snapped.minY - proposed.minY) > epsilon { guides.append(SnapGuide(position: snapped.minY, isVertical: false, color: accent)) }
+            if resizingBottom && abs(snapped.maxY - proposed.maxY) > epsilon { guides.append(SnapGuide(position: snapped.maxY, isVertical: false, color: accent)) }
+            activeGuidelines = guides
+        } else {
+            activeGuidelines.removeAll()
+        }
+
+        // Enforce minimum size regardless of snapping state
         if snapped.width < 150 { snapped.size.width = max(150, proposed.width) }
         if snapped.height < 150 { snapped.size.height = max(150, proposed.height) }
         if snapped.minX < 0 { snapped.origin.x = 0 }
@@ -838,19 +896,9 @@ struct TilePreviewView: View {
         if snapped.maxX > CGFloat(monitor.totalWidth) { snapped.origin.x = CGFloat(monitor.totalWidth) - snapped.width }
         if snapped.maxY > CGFloat(monitor.totalHeight) { snapped.origin.y = CGFloat(monitor.totalHeight) - snapped.height }
 
-        // Update start/end points from snapped rect
+        // Update start/end points from snapped (or unsnapped) rect
         newStart = CGPoint(x: snapped.minX, y: snapped.minY)
         newEnd = CGPoint(x: snapped.maxX, y: snapped.maxY)
-
-        // Build guidelines for any snapped edges
-        var guides: [SnapGuide] = []
-    let accent = colorStore.accentColor
-        let epsilon: CGFloat = 0.5
-        if resizingLeft && abs(snapped.minX - proposed.minX) > epsilon { guides.append(SnapGuide(position: snapped.minX, isVertical: true, color: accent)) }
-        if resizingRight && abs(snapped.maxX - proposed.maxX) > epsilon { guides.append(SnapGuide(position: snapped.maxX, isVertical: true, color: accent)) }
-        if resizingTop && abs(snapped.minY - proposed.minY) > epsilon { guides.append(SnapGuide(position: snapped.minY, isVertical: false, color: accent)) }
-        if resizingBottom && abs(snapped.maxY - proposed.maxY) > epsilon { guides.append(SnapGuide(position: snapped.maxY, isVertical: false, color: accent)) }
-        activeGuidelines = guides
     }
 
     // Add a coordinator to capture gestures and prevent window closing
@@ -885,9 +933,13 @@ private struct SnapGuide: Identifiable {
 
 private extension TilePreviewView {
     func updateGuidelines(snapped: CGRect, original: CGRect, otherRects: [CGRect], monitor: Monitor) {
+        guard !isCommandKeyPressed else {
+            activeGuidelines.removeAll()
+            return
+        }
         // Build guidelines only for edges that actually snapped (difference beyond epsilon)
         var newGuides: [SnapGuide] = []
-    let accent = colorStore.accentColor
+        let accent = colorStore.accentColor
         let epsilon: CGFloat = 0.5
         if abs(snapped.minX - original.minX) > epsilon { newGuides.append(SnapGuide(position: snapped.minX, isVertical: true, color: accent)) }
         if abs(snapped.maxX - original.maxX) > epsilon { newGuides.append(SnapGuide(position: snapped.maxX, isVertical: true, color: accent)) }
