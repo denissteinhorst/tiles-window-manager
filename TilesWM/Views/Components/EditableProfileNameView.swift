@@ -94,7 +94,12 @@ struct CustomTextField: NSViewRepresentable {
 
         func controlTextDidChange(_ obj: Notification) {
             guard let textField = obj.object as? NSTextField else { return }
-            text.wrappedValue = textField.stringValue
+            var current = textField.stringValue
+            if current.count > Profile.maxNameLength {
+                current = String(current.prefix(Profile.maxNameLength))
+                textField.stringValue = current
+            }
+            text.wrappedValue = current
         }
 
         func controlTextDidEndEditing(_ obj: Notification) {

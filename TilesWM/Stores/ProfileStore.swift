@@ -53,6 +53,7 @@ final class ProfileStore: ObservableObject {
     @discardableResult
     func createProfile(_ profile: Profile) -> Bool {
         var newProfile = profile
+        newProfile.name = Profile.clampedName(newProfile.name)
         newProfile.order = (profiles.map { $0.order }.max() ?? -1) + 1
         newProfile.overlayOpacity = globalStore.settings.overlayOpacity
         newProfile.tileOverlayOpacity = globalStore.settings.tileOverlayOpacity
@@ -76,8 +77,10 @@ final class ProfileStore: ObservableObject {
         // This prevents mini previews from shifting to match the current physical screen orientation automatically.
         workerQueue.async { [weak self] in
             guard let self else { return }
+            var sanitized = profile
+            sanitized.name = Profile.clampedName(profile.name)
             do {
-                try self.database.updateProfile(profile)
+                try self.database.updateProfile(sanitized)
             } catch {
                 DispatchQueue.main.async { self.showError = true }
                 self.debugStore.addMessage(

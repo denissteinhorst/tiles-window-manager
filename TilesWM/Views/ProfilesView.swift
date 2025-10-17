@@ -598,7 +598,9 @@ private struct ProfileManagerRow: View {
     private func beginEditing() { if !isEditing { isEditing = true } }
     private func submitProfileName() {
         var updated = profile
-        updated.name = editingName
+        let sanitized = Profile.clampedName(editingName)
+        editingName = sanitized
+        updated.name = sanitized
         controller.updateProfile(updated)
         isEditing = false
 

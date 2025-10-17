@@ -126,16 +126,16 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             // 2. Divider after profiles list
             menu.addItem(.separator())
             // 3. Edit current profile (disabled if no active profile)
-            if let activeProfile = profileStore.profiles.first(where: { $0.isActive }) {
+            if profileStore.profiles.contains(where: { $0.isActive }) {
                 addActionWithRightLabel(
-                    title: "🟢Quick-Edit: \"\(activeProfile.name)\"",
+                    title: "🟢Edit current Profile",
                     rightLabel: nil,
                     iconSystemName: "square.and.pencil",
                     selector: #selector(editCurrentProfile),
                     to: menu
                 )
             } else {
-                let item = NSMenuItem(title: "🟢Quick-Edit Current Profile", action: nil, keyEquivalent: "")
+                let item = NSMenuItem(title: "🟢Edit current Profile", action: nil, keyEquivalent: "")
                 item.isEnabled = false
                 item.image = symbol("square.and.pencil")
                 menu.addItem(item)

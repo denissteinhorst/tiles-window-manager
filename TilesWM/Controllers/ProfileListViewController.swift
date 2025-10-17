@@ -483,14 +483,25 @@ final class ProfileListViewController: ObservableObject {
         let normalizedBase = trimmed.isEmpty ? "Profile" : trimmed
         let existingNames = Set(profiles.map { $0.name })
 
-    let candidate = "\(normalizedBase) Copy"
-        if !existingNames.contains(candidate) { return candidate }
+        let primarySuffix = " Copy"
+        let firstCandidate = buildDuplicateName(base: normalizedBase, suffix: primarySuffix)
+        if !existingNames.contains(firstCandidate) { return firstCandidate }
 
         var index = 2
-        while existingNames.contains("\(normalizedBase) Copy \(index)") {
+        while true {
+            let suffix = " Copy \(index)"
+            let candidate = buildDuplicateName(base: normalizedBase, suffix: suffix)
+            if !existingNames.contains(candidate) { return candidate }
             index += 1
         }
-        return "\(normalizedBase) Copy \(index)"
+    }
+
+    private func buildDuplicateName(base: String, suffix: String) -> String {
+        let limit = Profile.maxNameLength
+        let maxBaseLength = max(0, limit - suffix.count)
+        let truncatedBase = String(base.prefix(maxBaseLength))
+        guard !truncatedBase.isEmpty else { return String(suffix.prefix(limit)) }
+        return truncatedBase + suffix
     }
 
     deinit {

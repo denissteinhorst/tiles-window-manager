@@ -1,6 +1,8 @@
 import Foundation
 
 struct Profile: Identifiable, Codable, Equatable {
+    static let maxNameLength = 25
+
     let id: UUID
     var name: String
     var monitors: [Monitor]
@@ -20,7 +22,7 @@ struct Profile: Identifiable, Codable, Equatable {
          overlayOpacity: Double = 0.25,
          tileOverlayOpacity: Double = 0.18) {
         self.id = id
-        self.name = name
+        self.name = Self.clampedName(name)
         self.monitors = monitors
         self.isActive = isActive
         self.order = order
@@ -35,8 +37,9 @@ struct Profile: Identifiable, Codable, Equatable {
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.id = try container.decode(UUID.self, forKey: .id)
-        self.name = try container.decode(String.self, forKey: .name)
+    self.id = try container.decode(UUID.self, forKey: .id)
+    let rawName = try container.decode(String.self, forKey: .name)
+    self.name = Self.clampedName(rawName)
         self.monitors = try container.decodeIfPresent([Monitor].self, forKey: .monitors) ?? []
         self.isActive = try container.decodeIfPresent(Bool.self, forKey: .isActive) ?? false
         self.order = try container.decodeIfPresent(Int.self, forKey: .order) ?? 0 // will be normalized after load
@@ -53,5 +56,10 @@ struct Profile: Identifiable, Codable, Equatable {
         try container.encode(order, forKey: .order)
         try container.encode(overlayOpacity, forKey: .overlayOpacity)
         try container.encode(tileOverlayOpacity, forKey: .tileOverlayOpacity)
+    }
+
+    static func clampedName(_ name: String) -> String {
+        guard name.count > maxNameLength else { return name }
+        return String(name.prefix(maxNameLength))
     }
 }

@@ -122,7 +122,7 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
     func validateAndUpdateProfileName(_ newValue: String, for profile: Profile) {
         let filtered = newValue.filter { isValidProfileName($0) }
         var updatedProfile = profile
-        updatedProfile.name = filtered
+        updatedProfile.name = Profile.clampedName(filtered)
         updateProfile(updatedProfile)
     }
 
