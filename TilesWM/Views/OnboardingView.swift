@@ -205,43 +205,76 @@ struct OnboardingView: View {
                     .font(.system(size: 34, weight: .bold, design: .rounded))
                     .multilineTextAlignment(.center)
 
-                Text("🟢Thanks for adding TilesWM to your toolkit. With the onboarding behind you, it's time to craft advanced profiles, tweak every setting, and experience the complete feature set to unlock TilesWM's full potential.")
+                Text("Thanks for adding TilesWM to your toolkit. With the onboarding behind you, it's time to craft advanced profiles, tweak every setting, and experience the complete feature set to unlock TilesWM's full potential.")
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
 
-                HStack(spacing: 4) {
-                    Text("🟢If needed, help is just a tap away. Visit: ")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(.secondary)
+                VStack(spacing: 8) {
+                    HStack(spacing: 4) {
+                        Text("Need help? Visit")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(.secondary)
 
-                    Button {
-                        if let url = URL(string: "https://www.tileswm.app") {
-                            NSWorkspace.shared.open(url)
+                        Button {
+                            if let url = URL(string: "https://www.tileswm.app") {
+                                NSWorkspace.shared.open(url)
+                            }
+                        } label: {
+                            Text("www.tileswm.app")
+                                .font(.system(size: 13, weight: .semibold))
+                                .underline()
                         }
-                    } label: {
-                        Text("www.tileswm.app")
-                            .font(.system(size: 13, weight: .semibold))
-                            .underline()
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(accent)
-                    .onHover { hovering in
-                        if hovering {
-                            NSCursor.pointingHand.push()
-                        } else {
-                            NSCursor.pop()
+                        .buttonStyle(.plain)
+                        .foregroundStyle(accent)
+                        .onHover { hovering in
+                            if hovering {
+                                NSCursor.pointingHand.push()
+                            } else {
+                                NSCursor.pop()
+                            }
                         }
-                    }
 
-                    Text("🟢for tutorials, FAQs, and expert support.")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(.secondary)
+                        Text("for tutorials, FAQs, and expert support.")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(.secondary)
+                    }
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                    HStack(spacing: 4) {
+                        Text("Join our")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(.secondary)
+
+                        Button {
+                            if let url = URL(string: "https://github.com/denissteinhorst/tileswm-feedback-hub") {
+                                NSWorkspace.shared.open(url)
+                            }
+                        } label: {
+                            Text("Feedback Hub")
+                                .font(.system(size: 13, weight: .semibold))
+                                .underline()
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(accent)
+                        .onHover { hovering in
+                            if hovering {
+                                NSCursor.pointingHand.push()
+                            } else {
+                                NSCursor.pop()
+                            }
+                        }
+
+                        Text("to share ideas, connect with the community, and hear directly from the developer.")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(.secondary)
+                    }
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
                 }
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(24)
                 .frame(maxWidth: 720)
