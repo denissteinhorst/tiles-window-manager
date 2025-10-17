@@ -21,6 +21,7 @@ struct OnboardingView: View {
     @State private var hudHideWorkItem: DispatchWorkItem?
     @State private var hasInitializedHUDSize: Bool = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
 
     init(focusModel: OnboardingFocusModel, onCloseRequested: @escaping () -> Void) {
         self.focusModel = focusModel
@@ -416,7 +417,9 @@ struct OnboardingView: View {
 
     @ViewBuilder
     private func appHeroIconView() -> some View {
-        let icon: NSImage = NSImage(named: "TilesWmAppIcon")
+        let iconName = colorScheme == .dark ? "TilesWmAppIcon_dark" : "TilesWmAppIcon_light"
+        let icon: NSImage = NSImage(named: iconName)
+            ?? NSImage(named: "TilesWmAppIcon")
             ?? NSApplication.shared.applicationIconImage
             ?? NSImage(size: NSSize(width: 256, height: 256))
 

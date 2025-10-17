@@ -47,8 +47,15 @@ struct AboutView: View {
 }
 
 private struct AppIcon: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var iconAssetName: String {
+        colorScheme == .dark ? "TilesWmAppIcon_dark" : "TilesWmAppIcon_light"
+    }
+
     var body: some View {
-        let icon: NSImage = NSImage(named: "TilesWmAppIcon")
+        let icon: NSImage = NSImage(named: iconAssetName)
+            ?? NSImage(named: "TilesWmAppIcon")
             ?? NSApplication.shared.applicationIconImage
             ?? NSImage(size: NSSize(width: 128, height: 128))
 
