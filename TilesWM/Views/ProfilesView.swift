@@ -6,7 +6,7 @@ struct ProfilesView: View {
     @ObservedObject private var profileStore = ProfileStore.shared
     @ObservedObject private var globalStore = GlobalStore.shared
     @Environment(\.colorScheme) private var colorScheme
-    @State private var keyMonitor: Any?
+    @State private var keyMonitorToken: UUID?
     // Deferred add profile state
     @State private var isAddInProgress = false
     @State private var addFillProgress: CGFloat = 0
@@ -30,8 +30,8 @@ struct ProfilesView: View {
         .transaction { tx in
             if globalStore.animationsDisabled { tx.disablesAnimations = true }
         }
-        .onAppear { installKeyMonitor() }
-        .onDisappear { removeKeyMonitor() }
+    .onAppear { registerTabMonitor() }
+    .onDisappear { unregisterTabMonitor() }
     }
 
     private var header: some View {
@@ -253,26 +253,25 @@ struct ProfilesView: View {
     }
 
     // MARK: - Key Handling
-    private func installKeyMonitor() {
-        // Avoid duplicates
-        if keyMonitor != nil { return }
-        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            // Only react to Tab (keyCode 48) when no modifiers except maybe shift (ignore for forward cycling)
-            if event.keyCode == 48 { // Tab
-                // Ignore if command/option/control pressed (let system shortcuts pass through)
-                let disallowed: NSEvent.ModifierFlags = [.command, .option, .control]
-                if event.modifierFlags.intersection(disallowed).isEmpty {
-                    // Cycle forward regardless of shift; could add reverse on shift if desired
-                    controller.activateNextProfile()
-                    return nil // consume
-                }
+    private func registerTabMonitor() {
+        if keyMonitorToken != nil { return }
+        keyMonitorToken = LocalKeyEventCenter.shared.addHandler { [weak controller] event in
+            guard let controller else { return false }
+            guard event.type == .keyDown, event.keyCode == 48 else { return false }
+            let disallowed: NSEvent.ModifierFlags = [.command, .option, .control]
+            if event.modifierFlags.intersection(disallowed).isEmpty {
+                controller.activateNextProfile()
+                return true
             }
-            return event
+            return false
         }
     }
 
-    private func removeKeyMonitor() {
-        if let monitor = keyMonitor { NSEvent.removeMonitor(monitor); keyMonitor = nil }
+    private func unregisterTabMonitor() {
+        if let token = keyMonitorToken {
+            LocalKeyEventCenter.shared.removeHandler(token)
+            keyMonitorToken = nil
+        }
     }
 }
 
@@ -280,13 +279,14 @@ private struct ProfileManagerRow: View {
     let profile: Profile
     @ObservedObject var controller: ProfileListViewController
     @ObservedObject private var globalStore = GlobalStore.shared
+    @ObservedObject private var commandTracker = CommandKeyTracker.shared
     @Environment(\.colorScheme) private var colorScheme
     @State private var isEditing: Bool
     @State private var editingName: String
     @State private var isDeletionActive = false
     @State private var fillProgress: CGFloat = 0
     @State private var deleteTimer: Timer?
-    @State private var isCommandKeyPressed = false
+    @State private var isCommandKeyPressed = CommandKeyTracker.shared.isCommandPressed
     let autoEdit: Bool
     let canMoveUp: Bool
     let canMoveDown: Bool
@@ -489,11 +489,20 @@ private struct ProfileManagerRow: View {
         .opacity(isUnavailable ? 1 : ((isSelectable && compatibility.compatible) ? 1 : 0.45))
         .onTapGesture { if isSelectable && compatibility.compatible && !isUnavailable { controller.setActiveProfile(profile) } }
         .onAppear {
-            addFlagMonitor()
+            commandTracker.refreshFromCurrentFlags()
+            isCommandKeyPressed = commandTracker.isCommandPressed
             if autoEdit { isEditing = true }
         }
         .onReceive(controller.$shouldFinalizeEdits) { finalize in
             if finalize && isEditing { submitProfileName() }
+        }
+        .onReceive(commandTracker.$isCommandPressed) { newValue in
+            if isCommandKeyPressed != newValue {
+                isCommandKeyPressed = newValue
+            }
+        }
+        .onDisappear {
+            cancelDeletion()
         }
     }
 
@@ -646,13 +655,6 @@ private struct ProfileManagerRow: View {
         case .exact: return .green
         case .resolutionOnly: return .orange
         case .missing: return .red
-        }
-    }
-
-    private func addFlagMonitor() {
-        NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { event in
-            isCommandKeyPressed = event.modifierFlags.contains(.command)
-            return event
         }
     }
 

@@ -449,7 +449,7 @@ class ProfileEditorViewController: NSObject, NSWindowDelegate, ObservableObject 
         window.setFrame(adjusted, display: true)
 
         // For transparent overlays we avoid grabbing key focus; non-activating panel keeps other apps frontmost.
-        window.orderFrontRegardless()
+        window.orderFront(nil)
     }
 
     func windowWillClose(_ notification: Notification) {
