@@ -296,7 +296,7 @@ struct SettingsView: View {
             message: "Settings reset to defaults",
             group: "Informal"
         )
-        presentAlert(title: "Settings Reset", message: "🟢Application settings restored to defaults.")
+        presentAlert(title: "🟢Settings Reset", message: "🟢Application settings restored to defaults.")
     }
 
     private func handleReopenOnboarding() {
@@ -345,7 +345,7 @@ struct SettingsView: View {
                 message: "All profiles deleted",
                 group: "Profiles"
             )
-            presentAlert(title: "Success", message: "🟢All profile data has been wiped.")
+            presentAlert(title: "🟢Success", message: "🟢All profile data has been wiped.")
         } catch {
             presentAlert(title: "🟢Error", message: error.localizedDescription)
         }
