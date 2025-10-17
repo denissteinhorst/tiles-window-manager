@@ -3,8 +3,10 @@ import SwiftUI
 
 final class DebugStore: ObservableObject {
     @Published private(set) var messages: [DebugMessage] = []
+    @Published private(set) var messageSources: [String] = [DebugStore.allMessagesSource]
 
     static let shared = DebugStore()
+    static let allMessagesSource = "All Messages"
 
     var isDebugEnabled: Bool = false
 
@@ -13,6 +15,8 @@ final class DebugStore: ObservableObject {
     private var liveObserver: NSObjectProtocol?
     private let workerQueue = DispatchQueue(label: "dev.steinhorst.tileswm.debugStore", qos: .userInitiated)
     private var isLiveReaderActive = false
+    private let liveMessageLimit = 2000
+    private var uniqueSources = Set<String>()
 
     private init() {}
 
@@ -32,10 +36,10 @@ final class DebugStore: ObservableObject {
 
     func clearAllMessages() {
         if Thread.isMainThread {
-            messages.removeAll()
+            resetMessagesOnMainThread()
         } else {
             DispatchQueue.main.async { [weak self] in
-                self?.messages.removeAll()
+                self?.resetMessagesOnMainThread()
             }
         }
         database.purgeDebugMessages()
@@ -51,7 +55,13 @@ final class DebugStore: ObservableObject {
 
     func startLiveReader() {
         guard isDebugEnabled else {
-            messages = []
+            if Thread.isMainThread {
+                resetMessagesOnMainThread()
+            } else {
+                DispatchQueue.main.async { [weak self] in
+                    self?.resetMessagesOnMainThread()
+                }
+            }
             return
         }
         guard !isLiveReaderActive else { return }
@@ -59,9 +69,9 @@ final class DebugStore: ObservableObject {
 
         workerQueue.async { [weak self] in
             guard let self else { return }
-            let fetched = self.database.fetchDebugMessages()
+            let fetched = self.database.fetchDebugMessages(limit: self.liveMessageLimit, newestFirst: true)
             DispatchQueue.main.async {
-                self.messages = fetched
+                self.replaceMessagesOnMainThread(with: fetched)
             }
         }
 
@@ -73,9 +83,15 @@ final class DebugStore: ObservableObject {
             guard let self else { return }
             guard self.isDebugEnabled else { return }
             if let message = notification.object as? DebugMessage {
-                self.messages.append(message)
+                self.appendMessageOnMainThread(message)
             } else {
-                self.messages = self.database.fetchDebugMessages()
+                self.workerQueue.async { [weak self] in
+                    guard let self else { return }
+                    let fetched = self.database.fetchDebugMessages(limit: self.liveMessageLimit, newestFirst: true)
+                    DispatchQueue.main.async {
+                        self.replaceMessagesOnMainThread(with: fetched)
+                    }
+                }
             }
         }
     }
@@ -86,6 +102,42 @@ final class DebugStore: ObservableObject {
         if let observer = liveObserver {
             NotificationCenter.default.removeObserver(observer)
             liveObserver = nil
+        }
+    }
+}
+
+// MARK: - Private Helpers
+
+private extension DebugStore {
+    func replaceMessagesOnMainThread(with newMessages: [DebugMessage]) {
+        assert(Thread.isMainThread)
+        let trimmed: [DebugMessage]
+        if newMessages.count > liveMessageLimit {
+            trimmed = Array(newMessages.suffix(liveMessageLimit))
+        } else {
+            trimmed = newMessages
+        }
+        messages = trimmed
+        uniqueSources = Set(trimmed.map { $0.source })
+        messageSources = [Self.allMessagesSource] + uniqueSources.sorted()
+    }
+
+    func resetMessagesOnMainThread() {
+        replaceMessagesOnMainThread(with: [])
+    }
+
+    func appendMessageOnMainThread(_ message: DebugMessage) {
+        assert(Thread.isMainThread)
+        messages.append(message)
+        var needsRebuild = uniqueSources.insert(message.source).inserted
+        if messages.count > liveMessageLimit {
+            let overflow = messages.count - liveMessageLimit
+            messages.removeFirst(overflow)
+            needsRebuild = true
+        }
+        if needsRebuild {
+            uniqueSources = Set(messages.map { $0.source })
+            messageSources = [Self.allMessagesSource] + uniqueSources.sorted()
         }
     }
 }

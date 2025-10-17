@@ -415,17 +415,19 @@ final class DatabaseService {
         }
     }
 
-    func fetchDebugMessages(limit: Int? = nil) -> [DebugMessage] {
+    func fetchDebugMessages(limit: Int? = nil, newestFirst: Bool = false) -> [DebugMessage] {
         readerQueue.sync {
             do {
                 return try pool.withReader { db in
-                    var query = debugMessagesTable.order(debugDate.asc)
+                    var query = debugMessagesTable.order(newestFirst ? debugDate.desc : debugDate.asc)
                     if let limit {
                         query = query.limit(limit)
                     }
-                    return try db.prepare(query).compactMap { row in
-                        guard let uuid = UUID(uuidString: row[debugId]) else { return nil }
-                        return DebugMessage(
+                    var results: [DebugMessage] = []
+                    results.reserveCapacity(limit ?? 64)
+                    for row in try db.prepare(query) {
+                        guard let uuid = UUID(uuidString: row[debugId]) else { continue }
+                        let message = DebugMessage(
                             id: uuid,
                             session: row[debugSession],
                             source: row[debugSource],
@@ -433,7 +435,12 @@ final class DatabaseService {
                             group: row[debugGroup],
                             date: Date(timeIntervalSince1970: row[debugDate])
                         )
+                        results.append(message)
                     }
+                    if newestFirst {
+                        results.reverse()
+                    }
+                    return results
                 }
             } catch {
                 return []

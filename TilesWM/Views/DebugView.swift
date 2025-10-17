@@ -6,17 +6,11 @@ struct DebugView: View {
     @StateObject private var debugStore = DebugStore.shared
     @StateObject private var globalStore = GlobalStore.shared
     @State private var autoScroll = true
-    @State private var selectedSource: String = "All Messages"
+    @State private var selectedSource: String = DebugStore.allMessagesSource
     @State private var cursorPosition = CursorPosition(x: 0, y: 0)
     @State private var showCopyConsoleFeedback = false
     @State private var isVisible = false
     private let timer = Timer.publish(every: 0.1, on: .main, in: .common).autoconnect()
-
-    private var availableSources: [String] {
-        var sources = Set(debugStore.messages.map { $0.source })
-        sources.insert("All Messages")
-        return Array(sources).sorted()
-    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -33,7 +27,7 @@ struct DebugView: View {
                     .frame(height: 16)
 
                 Picker("🟢Filter:", selection: $selectedSource) {
-                    ForEach(availableSources, id: \.self) { source in
+                    ForEach(debugStore.messageSources, id: \.self) { source in
                         Text(source).tag(source)
                     }
                 }
@@ -166,6 +160,10 @@ struct DebugView: View {
                 debugStore.stopLiveReader()
             }
         }
+        .onReceive(debugStore.$messageSources) { sources in
+            guard !sources.contains(selectedSource) else { return }
+            selectedSource = sources.first ?? DebugStore.allMessagesSource
+        }
         .onReceive(timer) { _ in
             cursorPosition = EventTapManager.shared.getCurrentCursorPosition()
         }
@@ -195,7 +193,7 @@ struct DebugView: View {
         }
 
         let messagesToCopy: [DebugMessage]
-        if selectedSource == "All Messages" {
+        if selectedSource == DebugStore.allMessagesSource {
             messagesToCopy = debugStore.messages
         } else {
             messagesToCopy = debugStore.messages.filter { $0.source == selectedSource }

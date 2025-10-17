@@ -11,7 +11,7 @@ struct DebugViewConsole: View {
         // Don't show live messages when debugging is disabled
     guard globalStore.global.isAdvancedDebugEnabled else { return [] }
 
-        if selectedSource == "All Messages" {
+        if selectedSource == DebugStore.allMessagesSource {
             return debugStore.messages
         }
         return debugStore.messages.filter { $0.source == selectedSource }
