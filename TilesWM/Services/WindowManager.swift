@@ -1758,12 +1758,15 @@ class WindowManager {
                         sawSelfFocus = true
                         isDraggingOnboardingWindow = {
                             guard let onboardingWindow = OnboardingWindowController.shared.currentWindow else { return false }
-                            if onboardingWindow.isVisible {
-                                let mouse = NSEvent.mouseLocation
-                                let expanded = onboardingWindow.frame.insetBy(dx: -4, dy: -4)
-                                return expanded.contains(mouse) || NSApp.keyWindow === onboardingWindow
+                            // NSWindow properties must be accessed on main thread
+                            return DispatchQueue.main.sync {
+                                if onboardingWindow.isVisible {
+                                    let mouse = NSEvent.mouseLocation
+                                    let expanded = onboardingWindow.frame.insetBy(dx: -4, dy: -4)
+                                    return expanded.contains(mouse) || NSApp.keyWindow === onboardingWindow
+                                }
+                                return false
                             }
-                            return false
                         }()
                         usleep(40_000)
                         continue
