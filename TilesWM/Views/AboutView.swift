@@ -6,11 +6,13 @@ struct AboutView: View {
     @ObservedObject private var profileController: ProfileListViewController
     private let appVersion: String
     private let productUrl: URL
+    private let feedbackUrl: URL
 
     init(profileController: ProfileListViewController) {
         self.profileController = profileController
         self.appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
         self.productUrl = URL(string: "https://www.tileswm.app")!
+        self.feedbackUrl = URL(string: "https://github.com/denissteinhorst/tileswm-feedback-hub")!
     }
 
     var body: some View {
@@ -30,7 +32,7 @@ struct AboutView: View {
                 .padding(.horizontal, 40)
                 .padding(.bottom, 14)
 
-            GitHubLink(url: productUrl)
+            ProductLinks(productUrl: productUrl, feedbackUrl: feedbackUrl)
                 .padding(.bottom, 14)
 
             CopyrightInfo()
@@ -38,7 +40,7 @@ struct AboutView: View {
             Spacer()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .standardWindowStyle(width: 340, height: 340)
+        .standardWindowStyle(width: 340, height: 380)
         .accentColor(ColorStore.shared.accentColor)
         .tint(ColorStore.shared.accentColor)
     }
@@ -79,8 +81,9 @@ private struct VersionInfo: View {
     }
 }
 
-private struct GitHubLink: View {
-    let url: URL
+private struct ProductLinks: View {
+    let productUrl: URL
+    let feedbackUrl: URL
 
     var body: some View {
         VStack(spacing: 8) {
@@ -88,13 +91,23 @@ private struct GitHubLink: View {
                 .font(.system(size: 12, weight: .medium))
                 .foregroundColor(.secondary)
 
-            Link(destination: url) {
-                Text("www.tileswm.app")
-                    .font(.system(size: 13, weight: .regular))
-                    .foregroundColor(.accentColor)
+            VStack(spacing: 6) {
+                Link(destination: productUrl) {
+                    Text("Product Homepage")
+                        .font(.system(size: 13, weight: .regular))
+                        .foregroundColor(.accentColor)
+                }
+                .buttonStyle(.plain)
+                .onHoverShowPointer()
+
+                Link(destination: feedbackUrl) {
+                    Text("Feedback Hub")
+                        .font(.system(size: 13, weight: .regular))
+                        .foregroundColor(.accentColor)
+                }
+                .buttonStyle(.plain)
+                .onHoverShowPointer()
             }
-            .buttonStyle(.plain)
-            .onHoverShowPointer()
         }
     }
 }
