@@ -1,5 +1,6 @@
 import SwiftUI
 import Combine
+import UniformTypeIdentifiers
 
 struct DebugView: View {
     @StateObject private var debugStore = DebugStore.shared
@@ -80,6 +81,12 @@ struct DebugView: View {
                     }
                 }
 
+                Button("🟢Export Log") {
+                    exportLog()
+                }
+                .help("🟢Save the full debug session log to disk")
+                .controlSize(.small)
+
                 Button("🟢Clear Console") {
                     debugStore.clearAllMessages()
                     debugStore.addMessage(
@@ -108,24 +115,24 @@ struct DebugView: View {
                 Spacer()
 
                 Button {
-                    if let url = URL(string: "https://www.tileswm.app/bug-report") {
+                    if let url = URL(string: "https://github.com/denissteinhorst/tileswm-feedback-hub") {
                         NSWorkspace.shared.open(url)
                         debugStore.addMessage(
                             source: "DebugView",
-                            message: "Opened bug report URL: \(url.absoluteString)",
+                            message: "Opened feedback hub URL: \(url.absoluteString)",
                             group: "Informal"
                         )
                     }
                 } label: {
-                    Label("🟢 Report an error with TilesWM to the Developer", systemImage: "exclamationmark.triangle.fill")
+                    Label("🟢 Report an issue via the Feedback Hub", systemImage: "exclamationmark.triangle.fill")
                         .font(.system(size: 12, weight: .semibold))
                         .padding(.horizontal, 16)
                         .padding(.vertical, 6)
                         .frame(maxWidth: 560)
                 }
                 .buttonStyle(.borderedProminent)
-                .help("🟢Open the TilesWM bug report page in your default browser")
-                .accessibilityLabel("Report an error with TilesWM to the Developer")
+                .help("🟢Open the TilesWM Feedback Hub in your default browser")
+                .accessibilityLabel("Report an issue via the Feedback Hub")
 
                 Spacer()
             }
@@ -171,6 +178,12 @@ struct DebugView: View {
         return formatter
     }()
 
+    private static let filenameDateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyyMMdd-HHmmss"
+        return formatter
+    }()
+
     private func formattedDate(_ date: Date) -> String {
         Self.dateFormatter.string(from: date)
     }
@@ -192,5 +205,76 @@ struct DebugView: View {
         return messagesToCopy.map { msg in
             "\(formattedDate(msg.date)) [\(msg.source) : \(msg.group)] \(msg.message)"
         }.joined(separator: "\n")
+    }
+
+    private func exportLog() {
+        guard globalStore.global.isAdvancedDebugEnabled else {
+            debugStore.addMessage(
+                source: "DebugView",
+                message: "Export skipped: advanced debug is disabled",
+                group: "Error"
+            )
+            return
+        }
+
+        let messages = debugStore.exportableMessages()
+        guard !messages.isEmpty else {
+            debugStore.addMessage(
+                source: "DebugView",
+                message: "Export skipped: no debug messages recorded for this run",
+                group: "Informal"
+            )
+            return
+        }
+
+        let logText = makeExportFileText(from: messages)
+        let defaultFilename = "TilesWM-DebugLog-\(Self.filenameDateFormatter.string(from: Date())).log"
+
+        showSaveFileDialog(
+            defaultFilename: defaultFilename,
+            allowedTypes: [.plainText]
+        ) { url in
+            guard let url = url else {
+                debugStore.addMessage(
+                    source: "DebugView",
+                    message: "Export cancelled by user",
+                    group: "Informal"
+                )
+                return
+            }
+
+            do {
+                try logText.write(to: url, atomically: true, encoding: .utf8)
+                try FileManager.default.setAttributes([
+                    .posixPermissions: NSNumber(value: 0o600)
+                ], ofItemAtPath: url.path)
+                debugStore.addMessage(
+                    source: "DebugView",
+                    message: "Exported debug log to \(url.lastPathComponent)",
+                    group: "Informal"
+                )
+            } catch {
+                debugStore.addMessage(
+                    source: "DebugView",
+                    message: "Failed to export debug log: \(error.localizedDescription)",
+                    group: "Error"
+                )
+            }
+        }
+    }
+
+    private func makeExportFileText(from messages: [DebugMessage]) -> String {
+        var lines: [String] = []
+        lines.append("TilesWM Debug Log Export")
+        lines.append("Exported at: \(formattedDate(Date()))")
+        lines.append("Sessions in file: \(Set(messages.map { $0.session }).count)")
+        lines.append("Note: Logs include entries from the beginning of this application run.")
+        lines.append("")
+
+        for message in messages {
+            lines.append("\(formattedDate(message.date)) [\(message.source) : \(message.group)] \(message.message)")
+        }
+
+        return lines.joined(separator: "\n")
     }
 }

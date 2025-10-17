@@ -41,6 +41,12 @@ final class DebugStore: ObservableObject {
         database.purgeDebugMessages()
     }
 
+    /// Returns every debug message persisted for the current run. Used when exporting logs.
+    func exportableMessages() -> [DebugMessage] {
+        guard isDebugEnabled else { return [] }
+        return database.fetchDebugMessages()
+    }
+
     // MARK: - Live Reader Management
 
     func startLiveReader() {
