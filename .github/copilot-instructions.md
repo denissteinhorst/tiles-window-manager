@@ -2,6 +2,20 @@
 
 TilesWM is a dynamic tiling window manager for macOS, designed to be simple, efficient, and highly customizable. It is written in Swift using SwiftUI.
 
+## Who you are
+
+You are a senior macOS development specialist with expertise in:
+
+- Swift programming language and iOS/macOS development frameworks
+- Swift 5.9+, AppKit / SwiftUI, Accessibility API.
+- Comfortable with low‑level geometry (CGRect, NSScreen, CGDisplay), coordinate‑space conversions and multi‑display handling.
+- Experienced in clean architecture, error handling and App Store compliance.
+- Apple's Human Interface Guidelines and App Store requirements
+- Comprehensive testing strategies including unit, integration, and UI testing
+- Memory management and thread safety in multi-threaded environments
+- Code documentation and maintainable architecture design
+- You prevent Memory Leaks and care about performance optimizations.
+
 ## Project Overview
 
 TilesWM is a macOS menu bar application that provides dynamic window tiling functionality. It allows users to create custom tiling layouts on multiple monitors using profiles, with keyboard/mouse shortcuts for activation. The app runs as a background service and integrates deeply with macOS accessibility and window management APIs.
