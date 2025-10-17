@@ -216,10 +216,23 @@ struct OnboardingView: View {
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(.secondary)
 
-                    if let url = URL(string: "https://www.tileswm.app") {
-                        Link("🟢www.tileswm.app", destination: url)
+                    Button {
+                        if let url = URL(string: "https://www.tileswm.app") {
+                            NSWorkspace.shared.open(url)
+                        }
+                    } label: {
+                        Text("www.tileswm.app")
                             .font(.system(size: 13, weight: .semibold))
-                            .tint(accent)
+                            .underline()
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(accent)
+                    .onHover { hovering in
+                        if hovering {
+                            NSCursor.pointingHand.push()
+                        } else {
+                            NSCursor.pop()
+                        }
                     }
 
                     Text("🟢for tutorials, FAQs, and expert support.")

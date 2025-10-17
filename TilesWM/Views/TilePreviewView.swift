@@ -541,11 +541,11 @@ struct TilePreviewView: View {
                                         Image(systemName: "command")
                                             .font(.system(size: 11, weight: .medium))
                                             .foregroundColor(Theme.dangerColor)
-                                        Text("Single-tile resize")
+                                        Text("🟢Single-tile resize active")
                                             .font(.system(size: 11, weight: .semibold))
                                             .foregroundColor(Theme.dangerColor)
                                     }
-                                    Text("Tile Guidance inactive")
+                                    Text("🟢Tile guiding inactive")
                                         .font(.system(size: 11, weight: .medium))
                                         .foregroundColor(Theme.dangerColor)
                                         .frame(maxWidth: .infinity)
