@@ -195,7 +195,20 @@ struct ProfilesView: View {
         guard let currentGlobalIndex = ordered.firstIndex(where: { $0.id == profile.id }) else { return }
         let targetGlobalIndex = sectionIndices[newSectionIndex]
 
-        let toOffset = (targetGlobalIndex > currentGlobalIndex) ? targetGlobalIndex + 1 : targetGlobalIndex
+        // Calculate the correct insertion offset:
+        // When moving DOWN (to a higher index), we insert at targetGlobalIndex + 1
+        // When moving UP (to a lower index), we insert at targetGlobalIndex
+        // BUT: after removal from currentGlobalIndex, if targetGlobalIndex > currentGlobalIndex,
+        // all indices after currentGlobalIndex shift down by 1, so we don't add 1 in that case.
+        let toOffset: Int
+        if direction > 0 {
+            // Moving down: insert after the target position
+            toOffset = targetGlobalIndex + 1
+        } else {
+            // Moving up: insert at the target position
+            toOffset = targetGlobalIndex
+        }
+
         controller.moveProfile(fromOffsets: IndexSet(integer: currentGlobalIndex), toOffset: toOffset)
         performMoveFeedback()
     }
@@ -511,7 +524,8 @@ private struct ProfileManagerRow: View {
         Button(action: action) {
             Image(systemName: systemName)
                 .font(.system(size: 12, weight: .regular))
-                .frame(width: 22, height: 22)
+                .frame(width: 26, height: 26)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(!isEnabled)
