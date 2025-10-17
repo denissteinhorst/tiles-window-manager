@@ -14,7 +14,7 @@ struct SettingsDebugSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("🟢Debugging Mode")
+            Text("🟢Developer Mode")
                 .font(.system(size: 13, weight: .semibold))
 
             GroupBox {
