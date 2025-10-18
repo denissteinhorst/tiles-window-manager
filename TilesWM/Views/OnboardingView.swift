@@ -1,6 +1,7 @@
 import SwiftUI
 import Combine
 import AppKit
+import UserNotifications
 
 struct OnboardingView: View {
     @ObservedObject private var globalStore = GlobalStore.shared
@@ -8,18 +9,21 @@ struct OnboardingView: View {
     @ObservedObject private var profileStore = ProfileStore.shared
     @ObservedObject private var focusModel: OnboardingFocusModel
     private let onCloseRequested: () -> Void
+    private let autostartService = AutostartService.shared
+    private let notificationService = NotificationService.shared
 
     @State private var doNotShowAgain: Bool
     @State private var step3Completed: Bool = false
     @State private var disableAnimations: Bool = GlobalStore.shared.animationsDisabled
     @State private var showCompletionScreen: Bool = false
-    @State private var quickStepHeight: CGFloat?
     @State private var escKeyMonitor: Any?
     // HUD for scaling indicator during resize
     @State private var showScaleHUD: Bool = false
     @State private var displayScale: CGFloat = 1.0
     @State private var hudHideWorkItem: DispatchWorkItem?
     @State private var hasInitializedHUDSize: Bool = false
+    @State private var autostartState: AutostartService.State = AutostartService.shared.state
+    @State private var notificationStatus: UNAuthorizationStatus? = NotificationService.shared.authorizationStatus
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
 
@@ -30,8 +34,8 @@ struct OnboardingView: View {
     }
 
     var body: some View {
-    let isFocused = focusModel.isFocused
-    let accent = isFocused ? colorStore.accentColor : Color.secondary.opacity(0.6)
+        let isFocused = focusModel.isFocused
+        let accent = isFocused ? colorStore.accentColor : Color.secondary.opacity(0.6)
 
         return ZStack {
             backgroundLayer(accent: colorStore.accentColor, isFocused: isFocused)
@@ -129,6 +133,8 @@ struct OnboardingView: View {
             }
 
             // Window sizing handled in controller; no additional forcing here.
+            autostartService.refreshStatus()
+            notificationService.refreshAuthorizationStatus()
         }
         .onDisappear {
             if let monitor = escKeyMonitor {
@@ -140,6 +146,12 @@ struct OnboardingView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .windowTileApplied)) { notification in
             handleTileApplied(notification)
+        }
+        .onReceive(autostartService.statePublisher.receive(on: RunLoop.main)) { newState in
+            autostartState = newState
+        }
+        .onReceive(notificationService.authorizationStatusPublisher.receive(on: RunLoop.main)) { status in
+            notificationStatus = status
         }
         // Do not auto-disable based on Reduce Motion to honor the user's explicit checkbox choice
         .animation(isFocused ? .default : nil, value: isFocused)
@@ -154,13 +166,203 @@ struct OnboardingView: View {
     // Window sizing/scale is managed by the controller; no additional forcing here.
 
     private func onboardingContent(accent: Color) -> some View {
-        VStack(alignment: .leading, spacing: 36) {
+        let heroToQuickStartSpacing: CGFloat = 12
+
+        return VStack(alignment: .leading, spacing: heroToQuickStartSpacing) {
             heroHeader(accent: accent)
             quickStartStrip(accent: accent)
             footer
         }
         // Keep content width fixed to the designed onboarding width inside the scaler
         .frame(width: Theme.Window.onboarding.width, alignment: .topLeading)
+    }
+
+    private var accessibilityGranted: Bool { globalStore.global.hasAccessibilityPerm }
+
+    private var autostartRequirementMet: Bool { autostartState == .enabled }
+
+    private var notificationsReady: Bool {
+        guard let status = notificationStatus else { return false }
+        switch status {
+        case .authorized, .provisional:
+            return true
+        default:
+            return false
+        }
+    }
+
+    private var coreSetupComplete: Bool {
+        accessibilityGranted && autostartRequirementMet && notificationsReady
+    }
+
+    private var autostartPendingText: String {
+        switch autostartState {
+        case .requiresApproval:
+            return "🟢Approve Autostart in Login Items"
+        case .unavailable:
+            return "🟢Autostart unavailable on this macOS version"
+        default:
+            return "🟢Enable Autostart"
+        }
+    }
+
+    private var autostartButtonTitle: String {
+        switch autostartState {
+        case .requiresApproval:
+            return "🟢Open Login Items"
+        case .enabled:
+            return "🟢Autostart Enabled"
+        case .unavailable:
+            return "🟢Autostart Unavailable"
+        default:
+            return "🟢Enable Autostart"
+        }
+    }
+
+    private var autostartButtonDisabled: Bool {
+        autostartState == .enabled || autostartState == .unavailable
+    }
+
+    private var notificationPendingText: String {
+        guard let status = notificationStatus else { return "🟢Enable Notifications" }
+        switch status {
+        case .denied:
+            return "🟢Allow notifications"
+        default:
+            return "🟢Enable Notifications"
+        }
+    }
+
+    private var notificationButtonTitle: String {
+        guard let status = notificationStatus else { return "🟢Enable Notifications" }
+        switch status {
+        case .denied:
+            return "🟢Open Notification Settings"
+        case .authorized, .provisional:
+            return "🟢Notifications Enabled"
+        default:
+            return "🟢Enable Notifications"
+        }
+    }
+
+    private var notificationButtonDisabled: Bool {
+        guard let status = notificationStatus else { return false }
+        switch status {
+        case .authorized, .provisional:
+            return true
+        default:
+            return false
+        }
+    }
+
+    private func permissionsChecklist(accent: Color) -> some View {
+    VStack(alignment: .leading, spacing: 8) {
+            permissionRow(
+                isComplete: accessibilityGranted,
+                pendingText: "🟢Enable Accessibility",
+                completeText: "🟢Accessibility granted",
+                buttonTitle: accessibilityGranted ? "🟢Accessibility Enabled" : "🟢Enable Accessibility",
+                helpText: "TilesWM relies on Accessibility to arrange and manage your windows responsively.",
+                accent: accent,
+                action: requestAccessibilityPermission,
+                buttonDisabled: accessibilityGranted
+            )
+
+            permissionRow(
+                isComplete: autostartRequirementMet,
+                pendingText: autostartPendingText,
+                completeText: "🟢Autostart enabled",
+                buttonTitle: autostartButtonTitle,
+                helpText: "Autostart relaunches TilesWM right after you log in so tiling is ready instantly.",
+                accent: accent,
+                action: requestAutostart,
+                buttonDisabled: autostartButtonDisabled
+            )
+
+            permissionRow(
+                isComplete: notificationsReady,
+                pendingText: notificationPendingText,
+                completeText: "🟢Notifications enabled",
+                buttonTitle: notificationButtonTitle,
+                helpText: "Notifications confirm profile switches so you always know which layout is active.",
+                accent: accent,
+                action: requestNotifications,
+                buttonDisabled: notificationButtonDisabled
+            )
+        }
+        .padding(.top, 12)
+    }
+
+    private func permissionRow(
+        isComplete: Bool,
+        pendingText: String,
+        completeText: String,
+        buttonTitle: String,
+        helpText: String,
+        accent: Color,
+        action: @escaping () -> Void,
+        buttonDisabled: Bool
+    ) -> some View {
+    HStack(alignment: .center, spacing: 0) {
+            Image(systemName: isComplete ? "checkmark.circle.fill" : "xmark.circle.fill")
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(isComplete ? Color.green : Color.red)
+
+            HStack(spacing: 4) {
+                Text(isComplete ? completeText : pendingText)
+                    .font(.system(size: 13, weight: .semibold))
+                Image(systemName: "questionmark.circle")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .help(helpText)
+            }
+
+            Spacer(minLength: 12)
+
+            Button(buttonTitle) {
+                action()
+            }
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
+            .controlSize(.small)
+            .tint(isComplete ? accent.opacity(0.45) : accent)
+            .disabled(buttonDisabled)
+        }
+        .padding(.vertical, 0)
+    }
+
+    private func requestAccessibilityPermission() {
+        AccessibilityHelper.shared.requestAccessibilityPermissionAndOpenSettings()
+    }
+
+    private func requestAutostart() {
+        switch autostartState {
+        case .enabled, .unavailable:
+            return
+        case .requiresApproval:
+            autostartService.openLoginItemsSettings()
+        default:
+            autostartService.enableAutostart { result in
+                if case .success(let state) = result, state == .requiresApproval {
+                    autostartService.openLoginItemsSettings()
+                }
+            }
+        }
+    }
+
+    private func requestNotifications() {
+        switch notificationStatus {
+        case .some(.authorized), .some(.provisional):
+            return
+        case .some(.denied):
+            notificationService.openNotificationSettingsPanel()
+        default:
+            notificationService.requestAuthorization { granted in
+                if !granted {
+                    notificationService.openNotificationSettingsPanel()
+                }
+            }
+        }
     }
 
     // MARK: - Scaling HUD
@@ -311,8 +513,8 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 0) {
             Divider()
                 .opacity(0.35)
-                .padding(.top, -16)
-                .padding(.horizontal, 36)
+                .padding(.top, -12)
+                .padding(.horizontal, 28)
 
             HStack(alignment: .bottom, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
@@ -336,7 +538,7 @@ struct OnboardingView: View {
                             .foregroundColor(.secondary)
                     }
                 }
-                .padding(.horizontal, 40)
+                .padding(.horizontal, 26)
 
                 Spacer()
 
@@ -347,10 +549,10 @@ struct OnboardingView: View {
                 .buttonBorderShape(.capsule)
                 .controlSize(.large)
                 .keyboardShortcut(.defaultAction)
-                .padding(.trailing, 36)
+                .padding(.trailing, 28)
             }
         }
-        .padding(.bottom, 16)
+    .padding(.bottom, 12)
     }
 
     private var suppressOnboardingToggle: some View {
@@ -374,23 +576,23 @@ struct OnboardingView: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text("🟢Welcome to Tiles – Your New Window Manager")
                     .font(.system(size: 24, weight: .bold, design: .rounded))
-                    .padding(.top, 28)
-                    .padding(.leading, 36)
+                    .padding(.top, 22)
+                    .padding(.leading, 28)
 
                 Text("🟢This quick tour walks you through setting up TilesWM and mastering the essential controls.")
                     .font(.system(size: 14, weight: .light))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 12)
-                    .padding(.leading, 36)
+                    .padding(.top, 10)
+                    .padding(.leading, 28)
 
                 languageSelector(accent: accent)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(8)
             appHeroIconView()
-                .frame(width: 196, height: 196)
-                .padding(20)
+                .frame(width: 180, height: 180)
+                .padding(16)
         }
         .background(
             RoundedRectangle(cornerRadius: 22, style: .continuous)
@@ -401,9 +603,9 @@ struct OnboardingView: View {
                 .stroke(accent.opacity(0.12), lineWidth: 1)
         )
         .shadow(color: accent.opacity(0.12), radius: 18, x: 0, y: 12)
-        .padding(.top, 9)
-        .padding(.horizontal, 36)
-        .padding(.bottom, -16)
+        .padding(.top, 6)
+        .padding(.horizontal, 24)
+        .padding(.bottom, 0)
     }
 
     @ViewBuilder
@@ -443,9 +645,9 @@ struct OnboardingView: View {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .stroke(accent.opacity(0.2), lineWidth: 0.5)
         )
-        .padding(.leading, 34)
-        .padding(.trailing, 30)
-        .padding(.top, 26)
+    .padding(.leading, 24)
+    .padding(.trailing, 22)
+    .padding(.top, 18)
     }
 
     @ViewBuilder
@@ -472,93 +674,118 @@ struct OnboardingView: View {
     }
 
     private func quickStartStrip(accent: Color) -> some View {
-        let hasPerm = globalStore.global.hasAccessibilityPerm
         let hasProfile = !profileStore.profiles.isEmpty
         let hasProfileWithTiles = profileStore.profiles.contains { profile in
             profile.monitors.contains { monitor in
                 !monitor.tiles.isEmpty
             }
         }
-        let step1Complete = hasPerm
+        let step1Complete = coreSetupComplete
         let step2Complete = hasProfileWithTiles
         let step3Complete = step3Completed
         let isFocused = focusModel.isFocused
 
-        return VStack(spacing: 0) {
-            HStack(spacing: 0) {
-                // Step 1 — Accessibility permission
-                QuickStepItem(
-                    index: 1,
-                    title: "🟢Grant Accessibility",
-                    detail: "🟢TilesWM requires Accessibility permission to manage window placement.",
-                    accent: accent,
-                    isActive: isFocused && !step1Complete,
-                    isComplete: step1Complete,
-                    isInactive: step1Complete,
-                    animationsDisabled: disableAnimations || !isFocused,
-                    disabled: step1Complete,
-                    primaryButtonTitle: "🟢Open Settings",
-                    primaryAction: {
-                        AccessibilityHelper.shared.requestAccessibilityPermissionAndOpenSettings()
-                    },
-                    fixedHeight: quickStepHeight,
-                    reportsHeight: true
-                )
-
-                // Step 2 — First Profile & Tile
-                QuickStepItem(
-                    index: 2,
-                    title: "🟢First Profile & Tile",
-                    detail: "🟢Tell TilesWM where windows belong. Proceed and let the on-screen guide show you how.",
-                    accent: accent,
-                    isActive: isFocused && step1Complete && !step2Complete,
-                    isComplete: step2Complete,
-                    // Only active once Accessibility permission (step 1) is granted
-                    // Remains inactive after completion as well
-                    isInactive: (!step1Complete) || step2Complete,
-                    animationsDisabled: disableAnimations || !isFocused,
-                    // Disable interactions until AX permission is granted or once completed
-                    disabled: (!step1Complete) || step2Complete,
-                    primaryButtonTitle: "🟢Open Profiles",
-                    primaryAction: {
-                        do {
-                            try SettingsViewController.shared.showWindow(initialTab: .profiles)
-                        } catch {
-                            // Best-effort: ensure Settings window shows Profiles tab if already open
-                            SettingsViewController.shared.ensureTab(.profiles)
-                        }
-                    },
-                    fixedHeight: quickStepHeight,
-                    reportsHeight: true
-                )
-
-                // Step 3 — Completed the basics
-                QuickStepItem(
-                    index: 3,
-                    title: "🟢Try it out",
-                    detail: "🟢Hold the utility key while dragging this onboarding window — release over a highlighted tile to snap it into place instantly.",
-                    accent: accent,
-                    isActive: isFocused && step2Complete && !step3Complete,
-                    isComplete: step3Complete,
-                    isInactive: !hasProfile,
-                    animationsDisabled: disableAnimations || !isFocused,
-                    disabled: false,
-                    accessory: AnyView(
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("🟢Your Utility Key:")
-                                .font(.system(size: 10, weight: .medium))
-                                .foregroundStyle(.secondary)
-
-                            UtilityKeyBadge(key: globalStore.global.utilityKey, forWhiteBackground: false)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    ),
-                    fixedHeight: quickStepHeight,
-                    reportsHeight: true
-                )
-            }
-            .padding(.horizontal, 11)
+        let activeStep: Int
+        if !step1Complete {
+            activeStep = 1
+        } else if !step2Complete {
+            activeStep = 2
+        } else {
+            activeStep = 3
         }
+
+        let heroHorizontalPadding: CGFloat = 24
+    let wrapperPadding: CGFloat = 12
+    let spacing: CGFloat = wrapperPadding
+        let usableWidth = Theme.Window.onboarding.width - (heroHorizontalPadding * 2)
+        let contentWidth = max(usableWidth - (wrapperPadding * 2), 0)
+    let collapsedWidth = min(max(108, contentWidth * 0.18), contentWidth / 2.4)
+        let expandedWidth = max(contentWidth - (collapsedWidth * 2) - (spacing * 2), collapsedWidth)
+    let targetHeight: CGFloat = 200
+
+        let step1Card = QuickStepItem(
+            index: 1,
+            title: "🟢Essential setup",
+            detail: "🟢Give TilesWM the essentials so it can manage windows, start with macOS, and keep you informed.",
+            accent: accent,
+            isActive: isFocused && activeStep == 1,
+            isComplete: step1Complete,
+            isInactive: false,
+            animationsDisabled: disableAnimations || !isFocused,
+            disabled: false,
+            accessory: AnyView(permissionsChecklist(accent: accent)),
+            displayMode: activeStep == 1 ? .expanded : .collapsed,
+            fixedHeight: targetHeight
+        )
+
+        let step2Card = QuickStepItem(
+            index: 2,
+            title: "🟢First Profile & Tile",
+            detail: "🟢Tell TilesWM where windows belong. Proceed and let the on-screen guide show you how.",
+            accent: accent,
+            isActive: isFocused && activeStep == 2,
+            isComplete: step2Complete,
+            isInactive: (!step1Complete) || step2Complete,
+            animationsDisabled: disableAnimations || !isFocused,
+            disabled: (!step1Complete) || step2Complete,
+            primaryButtonTitle: "🟢Open Profiles",
+            primaryAction: {
+                do {
+                    try SettingsViewController.shared.showWindow(initialTab: .profiles)
+                } catch {
+                    SettingsViewController.shared.ensureTab(.profiles)
+                }
+            },
+            displayMode: activeStep == 2 ? .expanded : .collapsed,
+            fixedHeight: targetHeight
+        )
+
+        let step3Card = QuickStepItem(
+            index: 3,
+            title: "🟢Try it out",
+            detail: "🟢Hold the utility key while dragging this onboarding window — release over a highlighted tile to snap it into place instantly.",
+            accent: accent,
+            isActive: isFocused && activeStep == 3,
+            isComplete: step3Complete,
+            isInactive: !hasProfile,
+            animationsDisabled: disableAnimations || !isFocused,
+            disabled: false,
+            accessory: AnyView(
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("🟢Your Utility Key:")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(.secondary)
+
+                    UtilityKeyBadge(key: globalStore.global.utilityKey, forWhiteBackground: false)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            ),
+            displayMode: activeStep == 3 ? .expanded : .collapsed,
+            fixedHeight: targetHeight
+        )
+
+        let widthForStep: (Int) -> CGFloat = { index in
+            index == activeStep ? expandedWidth : collapsedWidth
+        }
+
+        return HStack(alignment: .top, spacing: spacing) {
+            Group {
+                step1Card
+                    .frame(width: widthForStep(1), alignment: .topLeading)
+            }
+
+            Group {
+                step2Card
+                    .frame(width: widthForStep(2), alignment: .topLeading)
+            }
+
+            Group {
+                step3Card
+                    .frame(width: widthForStep(3), alignment: .topLeading)
+            }
+        }
+        .padding(wrapperPadding)
+        .frame(width: usableWidth, alignment: .topLeading)
         .background(
             RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .fill(.regularMaterial)
@@ -569,14 +796,11 @@ struct OnboardingView: View {
         )
         .shadow(color: accent.opacity(0.14), radius: 24, x: 0, y: 14)
         .shadow(color: Color.black.opacity(0.12), radius: 32, x: 0, y: 18)
-        .onPreferenceChange(QuickStepHeightKey.self) { newHeight in
-            guard newHeight > 0 else { return }
-            if newHeight > (quickStepHeight ?? 0) {
-                quickStepHeight = newHeight
-            }
-        }
-        .padding(.horizontal, 36)
-
+        .padding(.horizontal, heroHorizontalPadding)
+        .animation(disableAnimations ? .none : .spring(response: 0.62, dampingFraction: 0.82, blendDuration: 0.18), value: activeStep)
+        .animation(disableAnimations ? .none : .spring(response: 0.62, dampingFraction: 0.82, blendDuration: 0.18), value: step1Complete)
+        .animation(disableAnimations ? .none : .spring(response: 0.62, dampingFraction: 0.82, blendDuration: 0.18), value: step2Complete)
+        .animation(disableAnimations ? .none : .spring(response: 0.62, dampingFraction: 0.82, blendDuration: 0.18), value: step3Complete)
     }
 
     private func handleTileApplied(_ notification: Notification) {
@@ -636,6 +860,11 @@ struct OnboardingView: View {
 }
 
 private struct QuickStepItem: View {
+    enum DisplayMode {
+        case expanded
+        case collapsed
+    }
+
     let index: Int
     let title: String
     let detail: String
@@ -648,34 +877,74 @@ private struct QuickStepItem: View {
     var primaryButtonTitle: String? = nil
     var primaryAction: (() -> Void)? = nil
     var accessory: AnyView? = nil
+    var displayMode: DisplayMode = .expanded
     var fixedHeight: CGFloat? = nil
-    var reportsHeight: Bool = false
 
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        Group {
-            if let fixedHeight {
-                measuredContent
-                    .frame(height: fixedHeight, alignment: .top)
+        let card = cardShell(
+            padding: displayMode == .expanded
+                ? EdgeInsets(top: 18, leading: 18, bottom: 18, trailing: 18)
+                : EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16),
+            alignment: displayMode == .expanded ? .topLeading : .top
+        ) {
+            if displayMode == .expanded {
+                expandedContent
             } else {
-                measuredContent
+                collapsedContent
             }
         }
+        .animation(animationsDisabled ? .none : .spring(response: 0.6, dampingFraction: 0.82, blendDuration: 0.2), value: displayMode)
+        .animation(animationsDisabled ? .none : .spring(response: 0.6, dampingFraction: 0.82, blendDuration: 0.2), value: isActive)
+        .animation(animationsDisabled ? .none : .spring(response: 0.6, dampingFraction: 0.82, blendDuration: 0.2), value: isComplete)
+
+        return card
+            .frame(height: fixedHeight, alignment: .top)
     }
 
-    private var measuredContent: some View {
-        content
-            .background(heightReporter)
+    private func cardShell<Content: View>(
+        padding insets: EdgeInsets,
+        alignment: Alignment,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        let cornerRadius: CGFloat = 22
+
+        return content()
+            .frame(maxWidth: .infinity, alignment: alignment)
+            .frame(maxHeight: .infinity, alignment: alignment)
+            .padding(insets)
+            .background(
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .fill(cardBackgroundColor)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .stroke(borderColor, lineWidth: 1.2)
+            )
+            .overlay(
+                Group {
+                    if isActive && !animationsDisabled {
+                        ZStack {
+                            MagicGlow(cornerRadius: cornerRadius, color: accent)
+                            RunningBorderGlow(cornerRadius: cornerRadius, color: accent)
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+                        .allowsHitTesting(false)
+                    }
+                }
+            )
+            .shadow(color: shadowColor, radius: shadowRadius, x: 0, y: shadowYOffset)
+            .opacity(cardOpacity)
+            .allowsHitTesting(!disabled || primaryAction != nil)
     }
 
-    private var content: some View {
-        HStack(alignment: .top, spacing: 0) {
+    @ViewBuilder
+    private var expandedContent: some View {
+        HStack(alignment: .top, spacing: 12) {
             stepBadge
-            .padding(.leading, 12)
-            .padding(.top, 12)
 
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
                 Text(title)
                     .font(.system(size: 15, weight: .bold))
 
@@ -685,71 +954,46 @@ private struct QuickStepItem: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .lineSpacing(2)
 
-                if hasBottomContent {
-                    Spacer(minLength: 0)
+                if hasExpandedBottomContent {
                     bottomContent
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(12)
         }
-        .background(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(
-                    isInactive
-                        ? (colorScheme == .dark ? Color(white: 0.12) : Color(white: 0.96))
-                        : (colorScheme == .dark ? Color(white: 0.15) : Color.white)
-                )
-        )
-        .overlay(
-            ZStack {
-                // Base subtle border - colorless and semi-transparent when inactive
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .stroke(
-                        isInactive
-                            ? Color.gray.opacity(0.2)
-                            : accent.opacity(colorScheme == .dark ? 0.22 : 0.16),
-                        lineWidth: 1.2
-                    )
-
-                // Apple-like glow when active: only shown when animations are enabled
-                // Clipped to prevent spillage into the inner content
-                if isActive && !animationsDisabled {
-                    ZStack {
-                        MagicGlow(cornerRadius: 22, color: accent)
-                        RunningBorderGlow(cornerRadius: 22, color: accent)
-                    }
-                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                    .allowsHitTesting(false)
-                }
-            }
-        )
-        .shadow(color: isActive ? accent.opacity(0.25) : Color.black.opacity(0.08), radius: isActive ? 20 : 12, x: 0, y: isActive ? 10 : 6)
-        .opacity(isInactive ? 0.4 : (disabled ? 0.5 : 1.0))
-        .allowsHitTesting(!disabled || primaryAction != nil)
-        .padding(.vertical, 22)
-        .padding(.horizontal, 11) // half of inter-item spacing to make gaps uniform
     }
 
     @ViewBuilder
-    private var heightReporter: some View {
-        if reportsHeight {
-            GeometryReader { proxy in
-                Color.clear
-                    .preference(key: QuickStepHeightKey.self, value: proxy.size.height)
+    private var collapsedContent: some View {
+        VStack(alignment: .center, spacing: 10) {
+            stepBadge
+
+            Text(sanitizedTitle)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(isInactive ? Color.secondary.opacity(0.8) : .primary)
+                .multilineTextAlignment(.center)
+                .lineLimit(3)
+
+            if !sanitizedDetail.isEmpty {
+                Text(sanitizedDetail)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-        } else {
-            Color.clear
+
+            Spacer(minLength: 0)
         }
+        .frame(maxWidth: .infinity)
     }
 
     private var hasAccessory: Bool { accessory != nil }
     private var hasPrimaryAction: Bool { primaryButtonTitle != nil && primaryAction != nil }
-    private var hasBottomContent: Bool { hasAccessory || hasPrimaryAction }
+    private var hasExpandedBottomContent: Bool { displayMode == .expanded && (hasAccessory || hasPrimaryAction) }
 
     @ViewBuilder
     private var bottomContent: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 12) {
             if let accessory = accessory {
                 accessory
             }
@@ -802,6 +1046,56 @@ private struct QuickStepItem: View {
                 .accessibilityLabel(Text("🟢Step \(index) active"))
         }
     }
+
+    private var cardBackgroundColor: Color {
+        if isInactive {
+            return colorScheme == .dark ? Color(white: 0.12) : Color(white: 0.96)
+        }
+        return colorScheme == .dark ? Color(white: 0.15) : Color.white
+    }
+
+    private var borderColor: Color {
+        if isInactive {
+            return Color.gray.opacity(0.2)
+        }
+        return accent.opacity(colorScheme == .dark ? 0.22 : 0.16)
+    }
+
+    private var shadowColor: Color {
+        if isActive {
+            return accent.opacity(0.25)
+        }
+        return Color.black.opacity(displayMode == .expanded ? 0.08 : 0.06)
+    }
+
+    private var shadowRadius: CGFloat {
+        if displayMode == .expanded {
+            return isActive ? 20 : 12
+        }
+        return isActive ? 14 : 8
+    }
+
+    private var shadowYOffset: CGFloat {
+        if displayMode == .expanded {
+            return isActive ? 10 : 6
+        }
+        return isActive ? 6 : 3
+    }
+
+    private var cardOpacity: Double {
+        if isInactive {
+            return 0.4
+        }
+        return disabled ? 0.5 : 1.0
+    }
+
+    private var sanitizedTitle: String {
+        title.replacingOccurrences(of: "🟢", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var sanitizedDetail: String {
+        detail.replacingOccurrences(of: "🟢", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 }
 
 private struct UtilityKeyBadge: View {
@@ -832,7 +1126,7 @@ private struct KeyboardKeycap: View {
         Text(label)
             .font(.system(size: 11, weight: .semibold, design: .rounded))
             .padding(.horizontal, 8)
-            .padding(.vertical, 4)
+        .padding(.vertical, 2)
             .background(
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
                     .fill(forWhiteBackground ? AnyShapeStyle(Color.white.opacity(0.25)) : AnyShapeStyle(.thinMaterial))
