@@ -1,4 +1,6 @@
 import Foundation
+import Combine
+import AppKit
 import UserNotifications
 
 /// Centralised helper for delivering user notifications while accommodating the
@@ -8,18 +10,28 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
 
     private let center = UNUserNotificationCenter.current()
     private let debugStore = DebugStore.shared
+    private var statusPollingCancellable: AnyCancellable?
+    private let authorizationStatusSubject = CurrentValueSubject<UNAuthorizationStatus?, Never>(nil)
+
+    var authorizationStatusPublisher: AnyPublisher<UNAuthorizationStatus?, Never> {
+        authorizationStatusSubject.eraseToAnyPublisher()
+    }
+
+    var authorizationStatus: UNAuthorizationStatus? { authorizationStatusSubject.value }
 
     private override init() {
         super.init()
         center.delegate = self
-        primeAuthorizationState()
+        refreshAuthorizationStatus()
     }
 
-    private func primeAuthorizationState() {
+    func refreshAuthorizationStatus(completion: ((UNAuthorizationStatus) -> Void)? = nil) {
         center.getNotificationSettings { [weak self] settings in
             guard let self else { return }
-            if settings.authorizationStatus == .notDetermined {
-                self.requestAuthorization(completion: nil)
+            DispatchQueue.main.async {
+                self.authorizationStatusSubject.send(settings.authorizationStatus)
+                self.evaluatePollingTermination(for: settings.authorizationStatus)
+                completion?(settings.authorizationStatus)
             }
         }
     }
@@ -33,8 +45,35 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
                     group: "Error"
                 )
             }
-            completion?(granted)
+            DispatchQueue.main.async {
+                completion?(granted)
+                self.refreshAuthorizationStatus()
+            }
         }
+    }
+
+    func openNotificationSettingsPanel() {
+        let urls = [
+            URL(string: "x-apple.systempreferences:com.apple.preference.notifications"),
+            URL(fileURLWithPath: "/System/Library/PreferencePanes/Notifications.prefPane")
+        ].compactMap { $0 }
+
+        guard let url = urls.first(where: { NSWorkspace.shared.open($0) }) else {
+            debugStore.addMessage(
+                source: "NotificationService",
+                message: "Unable to open notifications settings pane",
+                group: "Error"
+            )
+            return
+        }
+
+        debugStore.addMessage(
+            source: "NotificationService",
+            message: "Opened notification settings pane via \(url.absoluteString)",
+            group: "Informal"
+        )
+
+        beginAuthorizationStatusPolling()
     }
 
     func notifyProfileActivated(named profileName: String) {
@@ -50,14 +89,44 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
             default:
                 break
             }
+            self.refreshAuthorizationStatus()
+        }
+    }
+
+    private func beginAuthorizationStatusPolling(interval: TimeInterval = 1.0, timeout: TimeInterval = 15.0) {
+        statusPollingCancellable?.cancel()
+        let deadline = Date().addingTimeInterval(timeout)
+        refreshAuthorizationStatus()
+        statusPollingCancellable = Timer.publish(every: interval, on: .main, in: .common)
+            .autoconnect()
+            .sink { [weak self] _ in
+                guard let self else { return }
+                self.refreshAuthorizationStatus()
+                if Date() >= deadline {
+                    self.stopAuthorizationStatusPolling()
+                }
+            }
+    }
+
+    private func stopAuthorizationStatusPolling() {
+        statusPollingCancellable?.cancel()
+        statusPollingCancellable = nil
+    }
+
+    private func evaluatePollingTermination(for status: UNAuthorizationStatus) {
+        switch status {
+        case .authorized, .provisional:
+            stopAuthorizationStatusPolling()
+        default:
+            break
         }
     }
 
     private func deliverProfileActivationNotification(profileName: String) {
         let content = UNMutableNotificationContent()
         content.title = "TilesWM"
-    content.body = "\(profileName) - 🟢is now active."
-    content.sound = nil
+        content.body = "\(profileName) - 🟢is now active."
+        content.sound = nil
 
         let request = UNNotificationRequest(
             identifier: "profile-activated-\(UUID().uuidString)",

@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import UserNotifications
 
 // Unified right-side column alignment used across all menu rows.
 // This matches the visual column where the "Active" indicator ends (just before the divider).
@@ -21,7 +22,9 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private let profileController = ProfileListViewController.shared
     private let profileStore = ProfileStore.shared
     private let globalStore = GlobalStore.shared
+    private let notificationService = NotificationService.shared
     private var cancellables = Set<AnyCancellable>()
+    private var notificationAuthorizationStatus: UNAuthorizationStatus?
     // All right-aligned helpers (shortcuts, header link) should end at MenuRightColumnX.
 
     private override init() {
@@ -30,6 +33,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         menu.delegate = self
         statusItem.menu = menu
         configureStatusItem()
+        observeNotificationAuthorization()
         rebuildMenu()
         observeProfileChanges()
         observeGlobalChanges()
@@ -154,6 +158,9 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             // 7. Divider
             menu.addItem(.separator())
             // 8. Test Alert
+            if shouldShowNotificationPermissionPrompt {
+                addNotificationPermissionItem(to: menu)
+            }
             addAction(title: "🟢Test Alert", iconSystemName: "exclamationmark.triangle", selector: #selector(testAlert), to: menu)
             // 9. Divider
             menu.addItem(.separator())
@@ -169,6 +176,21 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
         // Ensure the status item references the refreshed menu instance (safe no-op after first assignment).
         statusItem.menu = menu
+    }
+
+    private var shouldShowNotificationPermissionPrompt: Bool {
+        guard let status = notificationAuthorizationStatus else { return false }
+        switch status {
+        case .authorized, .provisional:
+            return false
+        default:
+            return true
+        }
+    }
+
+    private func addNotificationPermissionItem(to menu: NSMenu) {
+        // Mirror Test Alert styling so both entries align visually
+        addAction(title: "🟢Enable Notifications", iconSystemName: "exclamationmark.triangle", selector: #selector(handleNotificationPermissionRequest), to: menu)
     }
 
     private func addProfilesSection(to menu: NSMenu) {
@@ -373,6 +395,22 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         AccessibilityHelper.shared.requestAccessibilityPermissionAndOpenSettings()
     }
 
+    @objc private func handleNotificationPermissionRequest() {
+        switch notificationAuthorizationStatus {
+        case .some(.denied):
+            notificationService.openNotificationSettingsPanel()
+        case .some(.notDetermined), .none:
+            notificationService.requestAuthorization { [weak self] granted in
+                guard let self else { return }
+                if !granted {
+                    self.notificationService.openNotificationSettingsPanel()
+                }
+            }
+        default:
+            break
+        }
+    }
+
     @objc private func openWebsite() {
         if let url = URL(string: "https://www.tileswm.app") {
             NSWorkspace.shared.open(url)
@@ -381,6 +419,9 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
     // MARK: - NSMenuDelegate
     func menuWillOpen(_ menu: NSMenu) {
+        notificationService.refreshAuthorizationStatus { [weak self] _ in
+            self?.rebuildMenu()
+        }
         // Ensure menu is always up-to-date just before opening
         rebuildMenu()
     // Only refresh connection status if needed; avoid mutating saved geometry on open
@@ -419,6 +460,19 @@ private extension StatusBarController {
                 self?.rebuildMenu()
             }
             .store(in: &cancellables)
+    }
+
+    func observeNotificationAuthorization() {
+        notificationService.authorizationStatusPublisher
+            .removeDuplicates()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] status in
+                guard let self else { return }
+                self.notificationAuthorizationStatus = status
+                self.rebuildMenu()
+            }
+            .store(in: &cancellables)
+        notificationService.refreshAuthorizationStatus()
     }
 }
 
