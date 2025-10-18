@@ -22,8 +22,10 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private let profileController = ProfileListViewController.shared
     private let profileStore = ProfileStore.shared
     private let globalStore = GlobalStore.shared
+    private let autostartService = AutostartService.shared
     private let notificationService = NotificationService.shared
     private var cancellables = Set<AnyCancellable>()
+    private var autostartState: AutostartService.State = .unknown
     private var notificationAuthorizationStatus: UNAuthorizationStatus?
     // All right-aligned helpers (shortcuts, header link) should end at MenuRightColumnX.
 
@@ -33,6 +35,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         menu.delegate = self
         statusItem.menu = menu
         configureStatusItem()
+        observeAutostartStatus()
         observeNotificationAuthorization()
         rebuildMenu()
         observeProfileChanges()
@@ -158,6 +161,11 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             // 7. Divider
             menu.addItem(.separator())
             // 8. Test Alert
+            if shouldShowAutostartPrompt {
+                addAutostartPromptItem(to: menu)
+            } else if autostartState == .enabled {
+                addAutostartEnabledItem(to: menu)
+            }
             if shouldShowNotificationPermissionPrompt {
                 addNotificationPermissionItem(to: menu)
             }
@@ -178,6 +186,15 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         statusItem.menu = menu
     }
 
+    private var shouldShowAutostartPrompt: Bool {
+        switch autostartState {
+        case .enabled:
+            return false
+        default:
+            return true
+        }
+    }
+
     private var shouldShowNotificationPermissionPrompt: Bool {
         guard let status = notificationAuthorizationStatus else { return false }
         switch status {
@@ -186,6 +203,29 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         default:
             return true
         }
+    }
+
+    private func addAutostartPromptItem(to menu: NSMenu) {
+        let item = NSMenuItem(title: "🟢Enable Autostart", action: #selector(handleAutostartRequest), keyEquivalent: "")
+        item.target = self
+        item.image = symbol("arrow.clockwise.circle")
+        switch autostartState {
+        case .unavailable:
+            item.isEnabled = false
+            item.toolTip = "Autostart is currently unavailable. Check Debug Logs for more details."
+        case .requiresApproval:
+            item.toolTip = "Additional approval might be required in Login Items."
+        default:
+            break
+        }
+        menu.addItem(item)
+    }
+
+    private func addAutostartEnabledItem(to menu: NSMenu) {
+        let item = NSMenuItem(title: "🟢Autostart Enabled", action: nil, keyEquivalent: "")
+        item.isEnabled = false
+        item.image = symbol("checkmark.circle")
+        menu.addItem(item)
     }
 
     private func addNotificationPermissionItem(to menu: NSMenu) {
@@ -395,6 +435,20 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         AccessibilityHelper.shared.requestAccessibilityPermissionAndOpenSettings()
     }
 
+    @objc private func handleAutostartRequest() {
+        guard autostartState != .unavailable else { return }
+        if autostartState == .requiresApproval {
+            autostartService.openLoginItemsSettings()
+            return
+        }
+        autostartService.enableAutostart { [weak self] result in
+            guard let self else { return }
+            if case .success(let state) = result, state == .requiresApproval {
+                self.autostartService.openLoginItemsSettings()
+            }
+        }
+    }
+
     @objc private func handleNotificationPermissionRequest() {
         switch notificationAuthorizationStatus {
         case .some(.denied):
@@ -419,6 +473,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
     // MARK: - NSMenuDelegate
     func menuWillOpen(_ menu: NSMenu) {
+        autostartService.refreshStatus()
         notificationService.refreshAuthorizationStatus { [weak self] _ in
             self?.rebuildMenu()
         }
@@ -460,6 +515,19 @@ private extension StatusBarController {
                 self?.rebuildMenu()
             }
             .store(in: &cancellables)
+    }
+
+    func observeAutostartStatus() {
+        autostartService.statePublisher
+            .removeDuplicates()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] state in
+                guard let self else { return }
+                self.autostartState = state
+                self.rebuildMenu()
+            }
+            .store(in: &cancellables)
+        autostartService.refreshStatus()
     }
 
     func observeNotificationAuthorization() {
