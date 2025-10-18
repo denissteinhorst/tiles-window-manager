@@ -141,19 +141,15 @@ final class AutostartService {
 private extension AutostartService {
     @available(macOS 13.0, *)
     func map(status: SMAppService.Status) -> State {
-        if #available(macOS 13.0, *) {
-            switch status {
-            case .enabled:
-                return .enabled
-            case .requiresApproval:
-                return .requiresApproval
-            case .notRegistered:
-                return .disabled
-            @unknown default:
-                return .unknown
-            }
-        } else {
-            return .unavailable
+        switch status {
+        case .enabled:
+            return .enabled
+        case .requiresApproval:
+            return .requiresApproval
+        case .notRegistered:
+            return .disabled
+        default:
+            return .unknown
         }
     }
 }
