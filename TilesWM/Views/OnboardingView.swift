@@ -721,7 +721,7 @@ struct OnboardingView: View {
                 .stroke(accent.opacity(0.12), lineWidth: 1)
         )
         .shadow(color: accent.opacity(0.12), radius: 18, x: 0, y: 12)
-        .padding(.top, -32)
+        .padding(.top, -16)
         .padding(.horizontal, 36)
         .padding(.bottom, 0)
     }
