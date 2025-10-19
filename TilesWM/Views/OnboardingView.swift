@@ -262,7 +262,7 @@ struct OnboardingView: View {
                 pendingText: "🟢Enable Accessibility",
                 completeText: "🟢Accessibility granted",
                 buttonTitle: accessibilityGranted ? "🟢Accessibility Enabled" : "🟢Enable Accessibility",
-                helpText: "TilesWM relies on Accessibility to arrange and manage your windows responsively.",
+                helpText: "🟢TilesWM relies on Accessibility to arrange and manage your windows responsively.",
                 accent: accent,
                 action: requestAccessibilityPermission,
                 buttonDisabled: accessibilityGranted
@@ -273,7 +273,7 @@ struct OnboardingView: View {
                 pendingText: autostartPendingText,
                 completeText: "🟢Autostart enabled",
                 buttonTitle: autostartButtonTitle,
-                helpText: "Autostart relaunches TilesWM right after you log in so tiling is ready instantly.",
+                helpText: "🟢Autostart relaunches TilesWM right after you log in so tiling is ready instantly.",
                 accent: accent,
                 action: requestAutostart,
                 buttonDisabled: autostartButtonDisabled
@@ -284,7 +284,7 @@ struct OnboardingView: View {
                 pendingText: notificationPendingText,
                 completeText: "🟢Notifications enabled",
                 buttonTitle: notificationButtonTitle,
-                helpText: "Notifications confirm profile switches so you always know which layout is active.",
+                helpText: "🟢Notifications confirm profile switches so you always know which layout is active.",
                 accent: accent,
                 action: requestNotifications,
                 buttonDisabled: notificationButtonDisabled
@@ -513,8 +513,9 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 0) {
             Divider()
                 .opacity(0.35)
-                .padding(.top, -12)
                 .padding(.horizontal, 28)
+                .padding(.top, 10)
+                .padding(.bottom, 16)
 
             HStack(alignment: .bottom, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
@@ -603,8 +604,8 @@ struct OnboardingView: View {
                 .stroke(accent.opacity(0.12), lineWidth: 1)
         )
         .shadow(color: accent.opacity(0.12), radius: 18, x: 0, y: 12)
-        .padding(.top, 6)
-        .padding(.horizontal, 24)
+        .padding(.top, -32)
+        .padding(.horizontal, 36)
         .padding(.bottom, 0)
     }
 
@@ -647,7 +648,7 @@ struct OnboardingView: View {
         )
     .padding(.leading, 24)
     .padding(.trailing, 22)
-    .padding(.top, 18)
+    .padding(.top, 22)
     }
 
     @ViewBuilder
@@ -797,6 +798,7 @@ struct OnboardingView: View {
         .shadow(color: accent.opacity(0.14), radius: 24, x: 0, y: 14)
         .shadow(color: Color.black.opacity(0.12), radius: 32, x: 0, y: 18)
         .padding(.horizontal, heroHorizontalPadding)
+        .padding(.top, 16)
         .animation(disableAnimations ? .none : .spring(response: 0.62, dampingFraction: 0.82, blendDuration: 0.18), value: activeStep)
         .animation(disableAnimations ? .none : .spring(response: 0.62, dampingFraction: 0.82, blendDuration: 0.18), value: step1Complete)
         .animation(disableAnimations ? .none : .spring(response: 0.62, dampingFraction: 0.82, blendDuration: 0.18), value: step2Complete)
