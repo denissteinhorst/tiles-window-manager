@@ -641,6 +641,8 @@ struct OnboardingView: View {
                     .onChange(of: disableAnimations) { _, newValue in
                         GlobalStore.shared.updateAnimationsDisabled(newValue)
                     }
+                .padding(.bottom, 8)
+
 
                     HStack(alignment: .center, spacing: 10) {
                         suppressOnboardingToggle
@@ -682,6 +684,7 @@ struct OnboardingView: View {
                 doNotShowAgain = newValue
             }
         }
+
     }
 
         private func heroHeader(accent: Color) -> some View {
