@@ -570,8 +570,10 @@ struct OnboardingView: View {
         }
     }
 
-    private func heroHeader(accent: Color) -> some View {
-        HStack(alignment: .top, spacing: 0) {
+        private func heroHeader(accent: Color) -> some View {
+        let heroBackgroundColor = colorScheme == .dark ? Color(white: 0.15) : Color.white
+
+        return HStack(alignment: .top, spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
                 Text("🟢Welcome to Tiles – Your New Window Manager")
                     .font(.system(size: 24, weight: .bold, design: .rounded))
@@ -595,7 +597,7 @@ struct OnboardingView: View {
         }
         .background(
             RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(.ultraThinMaterial)
+                .fill(heroBackgroundColor)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 22, style: .continuous)
