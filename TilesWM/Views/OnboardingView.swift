@@ -24,8 +24,16 @@ struct OnboardingView: View {
     @State private var hasInitializedHUDSize: Bool = false
     @State private var autostartState: AutostartService.State = AutostartService.shared.state
     @State private var notificationStatus: UNAuthorizationStatus? = NotificationService.shared.authorizationStatus
+    @State private var autostartSkipped: Bool = false
+    @State private var notificationsSkipped: Bool = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
+
+    private enum PermissionStatus {
+        case pending
+        case complete
+        case skipped
+    }
 
     init(focusModel: OnboardingFocusModel, onCloseRequested: @escaping () -> Void) {
         self.focusModel = focusModel
@@ -149,9 +157,18 @@ struct OnboardingView: View {
         }
         .onReceive(autostartService.statePublisher.receive(on: RunLoop.main)) { newState in
             autostartState = newState
+            if newState == .enabled {
+                autostartSkipped = false
+            }
         }
         .onReceive(notificationService.authorizationStatusPublisher.receive(on: RunLoop.main)) { status in
             notificationStatus = status
+            if case .some(.authorized) = status {
+                notificationsSkipped = false
+            }
+            if case .some(.provisional) = status {
+                notificationsSkipped = false
+            }
         }
         // Do not auto-disable based on Reduce Motion to honor the user's explicit checkbox choice
         .animation(isFocused ? .default : nil, value: isFocused)
@@ -179,9 +196,13 @@ struct OnboardingView: View {
 
     private var accessibilityGranted: Bool { globalStore.global.hasAccessibilityPerm }
 
-    private var autostartRequirementMet: Bool { autostartState == .enabled }
+    private var autostartRequirementMet: Bool {
+        if autostartSkipped { return true }
+        return autostartState == .enabled
+    }
 
     private var notificationsReady: Bool {
+        if notificationsSkipped { return true }
         guard let status = notificationStatus else { return false }
         switch status {
         case .authorized, .provisional:
@@ -219,6 +240,10 @@ struct OnboardingView: View {
         }
     }
 
+    private var autostartSkippedText: String {
+        "🟢Autostart skipped (enable later in Settings)"
+    }
+
     private var autostartButtonDisabled: Bool {
         autostartState == .enabled || autostartState == .unavailable
     }
@@ -237,12 +262,16 @@ struct OnboardingView: View {
         guard let status = notificationStatus else { return "🟢Enable Notifications" }
         switch status {
         case .denied:
-            return "🟢Open Notification Settings"
+            return "🟢Enable Notifications"
         case .authorized, .provisional:
             return "🟢Notifications Enabled"
         default:
             return "🟢Enable Notifications"
         }
+    }
+
+    private var notificationSkippedText: String {
+        "🟢Notifications skipped (enable later in Settings)"
     }
 
     private var notificationButtonDisabled: Bool {
@@ -256,11 +285,26 @@ struct OnboardingView: View {
     }
 
     private func permissionsChecklist(accent: Color) -> some View {
-    VStack(alignment: .leading, spacing: 8) {
+        let autostartStatus: PermissionStatus = {
+            if autostartState == .enabled { return .complete }
+            if autostartSkipped { return .skipped }
+            return .pending
+        }()
+
+        let notificationsStatusValue: PermissionStatus = {
+            if let status = notificationStatus, status == .authorized || status == .provisional {
+                return .complete
+            }
+            if notificationsSkipped { return .skipped }
+            return .pending
+        }()
+
+        return VStack(alignment: .leading, spacing: 8) {
             permissionRow(
-                isComplete: accessibilityGranted,
+                status: accessibilityGranted ? .complete : .pending,
                 pendingText: "🟢Enable Accessibility",
                 completeText: "🟢Accessibility granted",
+                skippedText: "",
                 buttonTitle: accessibilityGranted ? "🟢Accessibility Enabled" : "🟢Enable Accessibility",
                 helpText: "🟢TilesWM relies on Accessibility to arrange and manage your windows responsively.",
                 accent: accent,
@@ -269,64 +313,126 @@ struct OnboardingView: View {
             )
 
             permissionRow(
-                isComplete: autostartRequirementMet,
+                status: autostartStatus,
                 pendingText: autostartPendingText,
                 completeText: "🟢Autostart enabled",
+                skippedText: autostartSkippedText,
                 buttonTitle: autostartButtonTitle,
                 helpText: "🟢Autostart relaunches TilesWM right after you log in so tiling is ready instantly.",
                 accent: accent,
                 action: requestAutostart,
-                buttonDisabled: autostartButtonDisabled
+                buttonDisabled: autostartButtonDisabled,
+                onSkip: {
+                    autostartSkipped = true
+                },
+                skipButtonDisabled: autostartState == .enabled
             )
 
             permissionRow(
-                isComplete: notificationsReady,
+                status: notificationsStatusValue,
                 pendingText: notificationPendingText,
                 completeText: "🟢Notifications enabled",
+                skippedText: notificationSkippedText,
                 buttonTitle: notificationButtonTitle,
                 helpText: "🟢Notifications confirm profile switches so you always know which layout is active.",
                 accent: accent,
                 action: requestNotifications,
-                buttonDisabled: notificationButtonDisabled
+                buttonDisabled: notificationButtonDisabled,
+                onSkip: {
+                    notificationsSkipped = true
+                },
+                skipButtonDisabled: notificationStatus.map { $0 == .authorized || $0 == .provisional } ?? false
             )
         }
         .padding(.top, 12)
     }
 
     private func permissionRow(
-        isComplete: Bool,
+        status: PermissionStatus,
         pendingText: String,
         completeText: String,
+        skippedText: String,
         buttonTitle: String,
         helpText: String,
         accent: Color,
         action: @escaping () -> Void,
-        buttonDisabled: Bool
+        buttonDisabled: Bool,
+        onSkip: (() -> Void)? = nil,
+        skipButtonDisabled: Bool = false
     ) -> some View {
-    HStack(alignment: .center, spacing: 0) {
-            Image(systemName: isComplete ? "checkmark.circle.fill" : "xmark.circle.fill")
+        let (iconName, iconColor): (String, Color) = {
+            switch status {
+            case .complete:
+                return ("checkmark.circle.fill", .green)
+            case .pending:
+                return ("xmark.circle.fill", .red)
+            case .skipped:
+                return ("checkmark.circle.badge.xmark", Color.gray.opacity(0.8))
+            }
+        }()
+
+        let displayText: String = {
+            switch status {
+            case .complete:
+                return completeText
+            case .pending:
+                return pendingText
+            case .skipped:
+                return skippedText.isEmpty ? pendingText : skippedText
+            }
+        }()
+
+        let primaryTint: Color = {
+            switch status {
+            case .complete:
+                return accent.opacity(0.45)
+            case .skipped:
+                return accent.opacity(0.35)
+            case .pending:
+                return accent
+            }
+        }()
+
+        return HStack(alignment: .center, spacing: 0) {
+            Image(systemName: iconName)
                 .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(isComplete ? Color.green : Color.red)
+                .foregroundStyle(iconColor)
+                .accessibilityHidden(true)
 
             HStack(spacing: 4) {
-                Text(isComplete ? completeText : pendingText)
+                Text(displayText)
                     .font(.system(size: 13, weight: .semibold))
                 Image(systemName: "questionmark.circle")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.secondary)
                     .help(helpText)
             }
+            .padding(.leading, 8)
 
             Spacer(minLength: 12)
 
-            Button(buttonTitle) {
-                action()
+            HStack(spacing: 6) {
+                Button(buttonTitle) {
+                    action()
+                }
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.capsule)
+                .controlSize(.small)
+                .tint(primaryTint)
+                .disabled(buttonDisabled)
+
+                if let skipAction = onSkip, status == .pending {
+                    Button("🟢Skip") {
+                        skipAction()
+                    }
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                    .controlSize(.mini)
+                    .tint(accent.opacity(0.55))
+                    .disabled(skipButtonDisabled)
+                    .help("Skip this step for now")
+                }
             }
-            .buttonStyle(.borderedProminent)
-            .buttonBorderShape(.capsule)
-            .controlSize(.small)
-            .tint(isComplete ? accent.opacity(0.45) : accent)
-            .disabled(buttonDisabled)
         }
         .padding(.vertical, 0)
     }
@@ -336,6 +442,7 @@ struct OnboardingView: View {
     }
 
     private func requestAutostart() {
+        autostartSkipped = false
         switch autostartState {
         case .enabled, .unavailable:
             return
@@ -346,11 +453,15 @@ struct OnboardingView: View {
                 if case .success(let state) = result, state == .requiresApproval {
                     autostartService.openLoginItemsSettings()
                 }
+                if case .success(let state) = result, state == .enabled {
+                    autostartSkipped = false
+                }
             }
         }
     }
 
     private func requestNotifications() {
+        notificationsSkipped = false
         switch notificationStatus {
         case .some(.authorized), .some(.provisional):
             return
@@ -360,6 +471,9 @@ struct OnboardingView: View {
             notificationService.requestAuthorization { granted in
                 if !granted {
                     notificationService.openNotificationSettingsPanel()
+                }
+                if granted {
+                    notificationsSkipped = false
                 }
             }
         }
