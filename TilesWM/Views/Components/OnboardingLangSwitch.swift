@@ -1,0 +1,48 @@
+import SwiftUI
+
+/// OnboardingLangSwitch renders the language picker segment within the onboarding hero banner.
+struct OnboardingLangSwitch: View {
+    let accent: Color
+    let selectedLanguage: Language
+    let onSelect: (Language) -> Void
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("🟢Pick a language to get started")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.primary)
+
+                Text("🟢You can change this anytime in Settings")
+                    .font(.system(size: 12, weight: .regular))
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .layoutPriority(1)
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .layoutPriority(1)
+
+            selectBox(
+                title: "🟢Language",
+                items: Language.allCases,
+                selectedItem: selectedLanguage
+            ) { language in
+                onSelect(language)
+            }
+            .padding(.trailing, 18)
+        }
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(accent.opacity(0.08))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .stroke(accent.opacity(0.2), lineWidth: 0.5)
+        )
+        .padding(.leading, 24)
+        .padding(.trailing, 22)
+        .padding(.top, 22)
+    }
+}
