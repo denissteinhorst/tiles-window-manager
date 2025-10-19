@@ -513,9 +513,9 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 0) {
             Divider()
                 .opacity(0.35)
-                .padding(.horizontal, 28)
-                .padding(.top, 10)
-                .padding(.bottom, 16)
+                .padding(.horizontal, 40)
+                .padding(.top, 18)
+                .padding(.bottom, 24)
 
             HStack(alignment: .bottom, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
@@ -539,15 +539,13 @@ struct OnboardingView: View {
                             .foregroundColor(.secondary)
                     }
                 }
-                .padding(.horizontal, 26)
+                .padding(.horizontal, 40)
 
                 Spacer()
 
                 Button("🟢Skip Onboarding") {
                     onCloseRequested()
                 }
-                .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.capsule)
                 .controlSize(.large)
                 .keyboardShortcut(.defaultAction)
                 .padding(.trailing, 28)
@@ -785,19 +783,8 @@ struct OnboardingView: View {
                     .frame(width: widthForStep(3), alignment: .topLeading)
             }
         }
-        .padding(wrapperPadding)
         .frame(width: usableWidth, alignment: .topLeading)
-        .background(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(.regularMaterial)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .stroke(accent.opacity(0.18), lineWidth: 1.5)
-        )
-        .shadow(color: accent.opacity(0.14), radius: 24, x: 0, y: 14)
-        .shadow(color: Color.black.opacity(0.12), radius: 32, x: 0, y: 18)
-        .padding(.horizontal, heroHorizontalPadding)
+        .padding(.horizontal, ( heroHorizontalPadding + wrapperPadding))
         .padding(.top, 16)
         .animation(disableAnimations ? .none : .spring(response: 0.62, dampingFraction: 0.82, blendDuration: 0.18), value: activeStep)
         .animation(disableAnimations ? .none : .spring(response: 0.62, dampingFraction: 0.82, blendDuration: 0.18), value: step1Complete)
