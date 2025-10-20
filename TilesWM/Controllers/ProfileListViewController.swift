@@ -9,6 +9,7 @@ final class ProfileListViewController: ObservableObject {
     private let store = ProfileStore.shared
     private let debugStore = DebugStore.shared
     private let notificationService = NotificationService.shared
+    private let globalStore = GlobalStore.shared
     private let maxProfiles = 99  // maximum number of profiles user can create
     private var monitorCheckTimer: Timer?
     private var lastKnownMonitorState: Set<String> = []
@@ -69,9 +70,7 @@ final class ProfileListViewController: ObservableObject {
             .sink { [weak self] profile in
                 guard let self else { return }
                 self.activeProfileId = profile?.id
-                if let profile {
-                    ColorStore.shared.applyActiveProfile(profile)
-                }
+                self.globalStore.applyActiveProfileOverrides(profile)
             }
             .store(in: &cancellables)
 
@@ -300,7 +299,9 @@ final class ProfileListViewController: ObservableObject {
             isActive: false,
             order: profile.order + 1,
             overlayOpacity: profile.overlayOpacity,
-            tileOverlayOpacity: profile.tileOverlayOpacity
+            tileOverlayOpacity: profile.tileOverlayOpacity,
+            utilityKeyOverride: profile.utilityKeyOverride,
+            accentColorOverride: profile.accentColorOverride
         )
 
         guard store.createProfile(duplicate) else { return }
@@ -381,7 +382,7 @@ final class ProfileListViewController: ObservableObject {
                 self.activeProfileId = profile.id
                 self.store.setActiveProfile(profile)
                 UserDefaults.standard.set(profile.id.uuidString, forKey: "activeProfileId")
-                ColorStore.shared.applyActiveProfile(profile)
+                    self.globalStore.applyActiveProfileOverrides(profile)
                 if !self.suppressActivationNotification {
                     self.notificationService.notifyProfileActivated(named: profile.name)
                 }
@@ -389,6 +390,7 @@ final class ProfileListViewController: ObservableObject {
                 self.activeProfileId = nil
                 self.store.setActiveProfile(nil)
                 UserDefaults.standard.removeObject(forKey: "activeProfileId")
+                    self.globalStore.applyActiveProfileOverrides(nil)
             }
         }
     }

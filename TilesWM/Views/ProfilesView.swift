@@ -308,6 +308,33 @@ private struct ProfileManagerRow: View {
     var isUnavailable: Bool = false
     let onRequestDuplicate: (Profile) -> Void
 
+    private var usesGlobalUtilityKey: Bool { profile.utilityKeyOverride == nil }
+    private var usesGlobalAccentColor: Bool { profile.accentColorOverride == nil }
+    private var effectiveUtilityKey: UtilityKey { profile.utilityKeyOverride ?? globalStore.settings.utilityKey }
+    private var accentPreviewColor: Color {
+        let preference = profile.accentColorOverride ?? globalStore.settings.accentColorPreference
+        if preference == .system {
+            return Color(NSColor.controlAccentColor)
+        }
+        return preference.color
+    }
+    private var utilityMenuHelpText: String {
+        if usesGlobalUtilityKey {
+            return "🟢Use global utility key (\(globalStore.settings.utilityKey.displayName))"
+        }
+        return "🟢Override utility key: \(effectiveUtilityKey.displayName)"
+    }
+    private var accentMenuHelpText: String {
+        if usesGlobalAccentColor {
+            let globalName = globalStore.settings.accentColorPreference.description
+            return "🟢Use global accent color (\(globalName))"
+        }
+        if let override = profile.accentColorOverride {
+            return "🟢Override accent color: \(override.description)"
+        }
+        return "🟢Use global accent color"
+    }
+
     init(profile: Profile,
          controller: ProfileListViewController,
          autoEdit: Bool,
@@ -448,6 +475,8 @@ private struct ProfileManagerRow: View {
                 Spacer(minLength: 8)
 
                 HStack(spacing: 8) {
+                    utilityKeyMenu
+                    accentColorMenu
                     if !isUnavailable {
                         ZStack {
                             Button(action: openProfileEditor) {
@@ -457,11 +486,11 @@ private struct ProfileManagerRow: View {
                                     .foregroundColor(.secondary)
 
                             }
-                                .buttonStyle(.plain)
-                                .help("🟢Open Profile Editor")
-                                .frame(width: 24, height: 24)
-                                .pointerOnHover()
-                                .contentShape(Rectangle())
+                            .buttonStyle(.plain)
+                            .help("🟢Open Profile Editor")
+                            .frame(width: 24, height: 24)
+                            .pointerOnHover()
+                            .contentShape(Rectangle())
                             // Overlay glow when the controller requests a hint for this profile
                             if controller.highlightEditorIconProfileId == profile.id {
                                 if !globalStore.suppressOnboarding {
@@ -538,6 +567,89 @@ private struct ProfileManagerRow: View {
         .disabled(!isEnabled)
         .foregroundColor(isEnabled ? .secondary : Color.secondary.opacity(0.4))
         .help(isEnabled ? accessibilityLabel : "🟢Reorder not available")
+    }
+
+    private var utilityKeyMenu: some View {
+        Menu {
+            Button(action: { updateUtilityKeyOverride(nil) }) {
+                selectionRow("🟢Use Global Setting", isSelected: usesGlobalUtilityKey)
+            }
+            Divider()
+            ForEach(UtilityKey.allCases) { key in
+                Button(action: { updateUtilityKeyOverride(key) }) {
+                    selectionRow(key.displayName, isSelected: profile.utilityKeyOverride == key)
+                }
+            }
+        } label: {
+            Image(systemName: "key.fill")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundColor(usesGlobalUtilityKey ? .secondary : Color(nsColor: .systemTeal))
+                .frame(width: 24, height: 24)
+        }
+        .menuStyle(.borderlessButton)
+        .frame(width: 24, height: 24)
+        .contentShape(Rectangle())
+        .help(utilityMenuHelpText)
+        .opacity(isUnavailable ? 0.85 : 1)
+        .accessibilityLabel("🟢Utility key override menu")
+    }
+
+    private var accentColorMenu: some View {
+        Menu {
+            Button(action: { updateAccentColorOverride(nil) }) {
+                selectionRow("🟢Use Global Setting", isSelected: usesGlobalAccentColor)
+            }
+            Divider()
+            ForEach(AccentColorPreference.allCases) { preference in
+                Button(action: { updateAccentColorOverride(preference) }) {
+                    selectionRow(preference.description, isSelected: profile.accentColorOverride == preference)
+                }
+            }
+        } label: {
+            Image(systemName: "paintpalette.fill")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundColor(accentPreviewColor)
+                .frame(width: 24, height: 24)
+        }
+        .menuStyle(.borderlessButton)
+        .frame(width: 24, height: 24)
+        .contentShape(Rectangle())
+        .help(accentMenuHelpText)
+        .opacity(isUnavailable ? 0.85 : 1)
+        .accessibilityLabel("🟢Accent color override menu")
+    }
+
+    @ViewBuilder
+    private func selectionRow(_ title: String, isSelected: Bool) -> some View {
+        HStack {
+            Text(title)
+                .font(.system(size: 12))
+            Spacer()
+            if isSelected {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 11, weight: .semibold))
+            }
+        }
+    }
+
+    private func updateUtilityKeyOverride(_ override: UtilityKey?) {
+        guard profile.utilityKeyOverride != override else { return }
+        var updated = profile
+        updated.utilityKeyOverride = override
+        controller.updateProfile(updated)
+        if controller.activeProfileId == profile.id {
+            globalStore.applyActiveProfileOverrides(updated)
+        }
+    }
+
+    private func updateAccentColorOverride(_ override: AccentColorPreference?) {
+        guard profile.accentColorOverride != override else { return }
+        var updated = profile
+        updated.accentColorOverride = override
+        controller.updateProfile(updated)
+        if controller.activeProfileId == profile.id {
+            globalStore.applyActiveProfileOverrides(updated)
+        }
     }
 
     private var activeStatusBadge: some View {

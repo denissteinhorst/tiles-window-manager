@@ -21,6 +21,8 @@ class BackupService {
             var order: Int
             var overlayOpacity: Double?
             var tileOverlayOpacity: Double?
+            var utilityKeyOverride: UtilityKey?
+            var accentColorOverride: AccentColorPreference?
         }
         struct Settings: Codable {
             var accentColorPreference: AccentColorPreference?
@@ -167,7 +169,9 @@ class BackupService {
                             isActive: bp.isActive,
                             order: bp.order,
                             overlayOpacity: bp.overlayOpacity ?? appSettings.overlayOpacity,
-                            tileOverlayOpacity: bp.tileOverlayOpacity ?? appSettings.tileOverlayOpacity
+                            tileOverlayOpacity: bp.tileOverlayOpacity ?? appSettings.tileOverlayOpacity,
+                            utilityKeyOverride: bp.utilityKeyOverride,
+                            accentColorOverride: bp.accentColorOverride
                         )
                     }
                     try self.database.replaceDatabase(settings: appSettings, profiles: reconstructed)
@@ -222,7 +226,9 @@ class BackupService {
                 name: p.name,
                 order: p.order,
                 overlayOpacity: p.overlayOpacity,
-                tileOverlayOpacity: p.tileOverlayOpacity
+                tileOverlayOpacity: p.tileOverlayOpacity,
+                utilityKeyOverride: p.utilityKeyOverride,
+                accentColorOverride: p.accentColorOverride
             )
         }
         let payloadSettings = BackupPayload.Settings(

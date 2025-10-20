@@ -16,6 +16,7 @@ final class GlobalStore: ObservableObject {
 	private let debugStore: DebugStore
 	private let colorStore = ColorStore.shared
 	private var cursorMonitoringTimer: Timer?
+	private var activeProfileOverrideContext: Profile?
 
 	private init() {
 		self.debugStore = DebugStore.shared
@@ -61,7 +62,7 @@ final class GlobalStore: ObservableObject {
 			showError = true
 		}
 
-		colorStore.updateAccentColor(for: settings.accentColorPreference)
+		applyActiveProfileOverrides(nil)
 
 		database.registerDebugRecordingPredicate { [weak self] in
 			self?.debugStore.isDebugEnabled ?? false
@@ -324,6 +325,16 @@ final class GlobalStore: ObservableObject {
 		}
 	}
 
+	func applyActiveProfileOverrides(_ profile: Profile?) {
+		activeProfileOverrideContext = profile
+		let effectiveUtilityKey = profile?.utilityKeyOverride ?? settings.utilityKey
+		if global.utilityKey != effectiveUtilityKey {
+			updateGlobal { $0.utilityKey = effectiveUtilityKey }
+		}
+		let accentPreference = profile?.accentColorOverride ?? settings.accentColorPreference
+		colorStore.updateAccentColor(for: accentPreference)
+	}
+
 	// MARK: - Monitoring
 
 	func startMonitoringCursorPosition() {
@@ -364,7 +375,7 @@ final class GlobalStore: ObservableObject {
 		suppressOnboarding = updated.suppressOnboarding
 		applySettingsToGlobal(updated)
 		debugStore.isDebugEnabled = updated.isAdvancedDebugEnabled
-		colorStore.updateAccentColor(for: updated.accentColorPreference)
+		applyActiveProfileOverrides(activeProfileOverrideContext)
 
 		do {
 			try database.persist(settings: updated)
@@ -385,11 +396,16 @@ final class GlobalStore: ObservableObject {
 	}
 
 	private func updateGlobal(_ updater: @escaping (inout Global) -> Void) {
-		DispatchQueue.main.async { [weak self] in
+		let apply = { [weak self] in
 			guard let self else { return }
 			var snapshot = self.global
 			updater(&snapshot)
 			self.global = snapshot
+		}
+		if Thread.isMainThread {
+			apply()
+		} else {
+			DispatchQueue.main.async(execute: apply)
 		}
 	}
 
@@ -423,7 +439,8 @@ final class GlobalStore: ObservableObject {
 			if advancedDisabled {
 				self.debugStore.clearAllMessages()
 			}
-			self.colorStore.updateAccentColor(for: sanitized.accentColorPreference)
+			let activeProfile = ProfileStore.shared.getActiveProfile()
+			self.applyActiveProfileOverrides(activeProfile)
 		}
 	}
 

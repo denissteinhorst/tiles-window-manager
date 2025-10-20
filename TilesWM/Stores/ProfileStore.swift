@@ -117,6 +117,7 @@ final class ProfileStore: ObservableObject {
         do {
             try database.setActiveProfile(profile?.id)
             globalStore.updateActiveProfile(profile?.id.uuidString)
+            globalStore.applyActiveProfileOverrides(profile)
         } catch {
             showError = true
             debugStore.addMessage(
@@ -126,8 +127,6 @@ final class ProfileStore: ObservableObject {
             )
         }
     }
-
-    // Removed: accent color preference is global-only from schema v5; profiles no longer carry this field.
 
     func moveProfile(fromOffsets: IndexSet, toOffset: Int) {
         var ordered = profiles.sorted { $0.order < $1.order }
@@ -170,13 +169,14 @@ final class ProfileStore: ObservableObject {
                     if let active = adjustedProfiles.first(where: { $0.isActive }) {
                         self.activeProfile = active
                         self.currentProfile = active
-                        ColorStore.shared.applyActiveProfile(active)
+                        self.globalStore.applyActiveProfileOverrides(active)
                         // Keep global in sync so DebugView shows the current active profile
                         self.globalStore.updateActiveProfile(active.id.uuidString)
                     } else {
                         self.activeProfile = nil
                         self.currentProfile = nil
                         // Clear global active profile reference
+                        self.globalStore.applyActiveProfileOverrides(nil)
                         self.globalStore.updateActiveProfile(nil)
                     }
                 }

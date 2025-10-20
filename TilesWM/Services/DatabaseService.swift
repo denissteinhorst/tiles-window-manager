@@ -23,7 +23,9 @@ enum DatabaseServiceError: Error {
 final class DatabaseService {
     static let shared = DatabaseService()
 
-    private enum SchemaVersion: Int64 { case v1 = 1, v2 = 2, v3 = 3, v4 = 4, v5 = 5, v6 = 6, v7 = 7, v8 = 8, v9 = 9, v10 = 10 }
+    private enum SchemaVersion: Int64 {
+        case v1 = 1, v2 = 2, v3 = 3, v4 = 4, v5 = 5, v6 = 6, v7 = 7, v8 = 8, v9 = 9, v10 = 10, v11 = 11
+    }
 
     private let fileManager = FileManager.default
     private let writerQueue = DispatchQueue(label: "dev.steinhorst.tileswm.db.writer", qos: .userInitiated)
@@ -68,6 +70,8 @@ final class DatabaseService {
     private let profileIsActive = Expression<Bool>("is_active")
     private let profileOverlay = Expression<Double>("overlay_opacity")
     private let profileTileOverlay = Expression<Double>("tile_overlay_opacity")
+    private let profileUtilityKeyOverride = Expression<String?>("utility_key_override")
+    private let profileAccentOverride = Expression<String?>("accent_color_override")
 
     // Monitors columns
     private let monitorId = Expression<String>("id")
@@ -217,6 +221,8 @@ final class DatabaseService {
                 var profilesById: [UUID: Profile] = [:]
                 for row in try db.prepare(profilesTable.order(profileOrder.asc)) {
                     guard let uuid = UUID(uuidString: row[profileId]) else { continue }
+                    let utilityOverride = row[profileUtilityKeyOverride].flatMap(UtilityKey.init(rawValue:))
+                    let accentOverride = row[profileAccentOverride].flatMap(AccentColorPreference.init(rawValue:))
                     let profile = Profile(
                         id: uuid,
                         name: row[profileName],
@@ -224,7 +230,9 @@ final class DatabaseService {
                         isActive: row[profileIsActive],
                         order: row[profileOrder],
                         overlayOpacity: row[profileOverlay],
-                        tileOverlayOpacity: row[profileTileOverlay]
+                        tileOverlayOpacity: row[profileTileOverlay],
+                        utilityKeyOverride: utilityOverride,
+                        accentColorOverride: accentOverride
                     )
                     profilesById[uuid] = profile
                 }
@@ -297,7 +305,9 @@ final class DatabaseService {
                         profileOrder <- profile.order,
                         profileIsActive <- profile.isActive,
                         profileOverlay <- profile.overlayOpacity,
-                        profileTileOverlay <- profile.tileOverlayOpacity
+                        profileTileOverlay <- profile.tileOverlayOpacity,
+                        profileUtilityKeyOverride <- profile.utilityKeyOverride?.rawValue,
+                        profileAccentOverride <- profile.accentColorOverride?.rawValue
                     ))
                     try persistMonitors(profile.monitors, forProfile: profile.id, using: db)
                 }
@@ -316,7 +326,9 @@ final class DatabaseService {
                         profileName <- profile.name,
                         profileOrder <- profile.order,
                         profileOverlay <- profile.overlayOpacity,
-                        profileTileOverlay <- profile.tileOverlayOpacity
+                        profileTileOverlay <- profile.tileOverlayOpacity,
+                        profileUtilityKeyOverride <- profile.utilityKeyOverride?.rawValue,
+                        profileAccentOverride <- profile.accentColorOverride?.rawValue
                     )) > 0 else {
                         throw DatabaseServiceError.recordNotFound
                     }
@@ -360,7 +372,7 @@ final class DatabaseService {
         NotificationCenter.default.post(name: .databaseProfilesDidChange, object: nil)
     }
 
-    // Removed: per-profile accent preference is global-only from schema v5.
+    // Profile-specific accent and utility overrides are persisted directly on the profiles table (schema v11).
 
     func setActiveProfile(_ id: UUID?) throws {
         try writerQueue.sync {
@@ -502,7 +514,9 @@ final class DatabaseService {
                             profileOrder <- profile.order,
                             profileIsActive <- profile.isActive,
                             profileOverlay <- profile.overlayOpacity,
-                            profileTileOverlay <- profile.tileOverlayOpacity
+                            profileTileOverlay <- profile.tileOverlayOpacity,
+                            profileUtilityKeyOverride <- profile.utilityKeyOverride?.rawValue,
+                            profileAccentOverride <- profile.accentColorOverride?.rawValue
                         ))
                         try persistMonitors(profile.monitors, forProfile: profile.id, using: db)
                     }
@@ -570,7 +584,7 @@ final class DatabaseService {
                     currentVersion = SchemaVersion.v4.rawValue
                     try db.run("PRAGMA user_version = \(SchemaVersion.v4.rawValue)")
                 }
-                // v5: Remove per-profile accent_color_preference; it is a global-only setting now.
+                // v5: Remove legacy per-profile accent column; v11 reintroduces scoped overrides with new columns.
                 if currentVersion < SchemaVersion.v5.rawValue {
                     try migrateSchemaToV5_RemoveProfileAccent(using: db)
                     currentVersion = SchemaVersion.v5.rawValue
@@ -600,6 +614,11 @@ final class DatabaseService {
                     try migrateSchemaToV10_ReplaceProfileShortcuts(using: db)
                     currentVersion = SchemaVersion.v10.rawValue
                     try db.run("PRAGMA user_version = \(SchemaVersion.v10.rawValue)")
+                }
+                if currentVersion < SchemaVersion.v11.rawValue {
+                    try migrateSchemaToV11_AddProfilePreferenceOverrides(using: db)
+                    currentVersion = SchemaVersion.v11.rawValue
+                    try db.run("PRAGMA user_version = \(SchemaVersion.v11.rawValue)")
                 }
             }
         }
@@ -635,6 +654,8 @@ final class DatabaseService {
             table.column(profileIsActive)
             table.column(profileOverlay)
             table.column(profileTileOverlay)
+            table.column(profileUtilityKeyOverride)
+            table.column(profileAccentOverride)
         })
 
         try db.run(monitorsTable.create(ifNotExists: true) { table in
@@ -938,6 +959,21 @@ final class DatabaseService {
 
         try db.run("DROP TABLE settings")
         try db.run("ALTER TABLE settings_temp_v10 RENAME TO settings")
+    }
+
+    private func migrateSchemaToV11_AddProfilePreferenceOverrides(using db: Connection) throws {
+        var existingColumns: Set<String> = []
+        for row in try db.prepare("PRAGMA table_info(profiles)") {
+            if let name = row[1] as? String {
+                existingColumns.insert(name)
+            }
+        }
+        if !existingColumns.contains("utility_key_override") {
+            try db.run("ALTER TABLE profiles ADD COLUMN utility_key_override TEXT")
+        }
+        if !existingColumns.contains("accent_color_override") {
+            try db.run("ALTER TABLE profiles ADD COLUMN accent_color_override TEXT")
+        }
     }
 
     /// Remove all existing profiles as they may contain global coordinates. This is a one-time cleanup.

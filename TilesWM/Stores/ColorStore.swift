@@ -90,11 +90,6 @@ class ColorStore: ObservableObject {
         }
         if Thread.isMainThread { apply() } else { DispatchQueue.main.async(execute: apply) }
     }
-
-    func applyActiveProfile(_ profile: Profile?) {
-        // Kept for call sites; now uses global setting only
-        updateAccentColor(for: GlobalStore.shared.settings.accentColorPreference)
-    }
 }
 
 private extension NSColor {
