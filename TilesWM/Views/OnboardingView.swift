@@ -39,7 +39,6 @@ struct OnboardingView: View {
             globalStore.updateSuppressOnboarding(true)
             onCloseRequested()
         }
-
         return ZStack {
             OnboardingBackground(
                 accent: primaryAccent,
@@ -106,14 +105,7 @@ struct OnboardingView: View {
         let language = globalStore.global.language ?? .english
         let permissionModels = permissionRows
 
-        let openProfiles: () -> Void = {
-            do {
-                try SettingsViewController.shared.showWindow(initialTab: .profiles)
-            } catch {
-                SettingsViewController.shared.ensureTab(.profiles)
-            }
-            SettingsViewController.shared.ensureTab(.profiles)
-        }
+    let openProfiles: () -> Void = { openSettings(tab: .profiles) }
 
         return VStack(alignment: .leading, spacing: heroToQuickStartSpacing) {
             OnboardingHeroBanner(
@@ -271,6 +263,15 @@ struct OnboardingView: View {
             NSEvent.removeMonitor(monitor)
             escKeyMonitor = nil
         }
+    }
+
+    private func openSettings(tab: SettingsTab) {
+        do {
+            try SettingsViewController.shared.showWindow(initialTab: tab)
+        } catch {
+            SettingsViewController.shared.ensureTab(tab)
+        }
+        SettingsViewController.shared.ensureTab(tab)
     }
 }
 
