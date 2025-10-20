@@ -80,7 +80,7 @@ struct OnboardingQuickStepper: View {
             OnboardingQuickStepBox(
                 index: 2,
                 title: "🟢First Profile & Tile",
-                detail: "🟢Tell TilesWM where windows belong. Proceed and let the on-screen guide show you how.",
+                detail: "🟢Get started with the fundamentals.",
                 accent: accent,
                 isActive: isFocused && activeStep == 2,
                 isComplete: step2Complete,
@@ -90,6 +90,23 @@ struct OnboardingQuickStepper: View {
                 disabled: !step2Unlocked,
                 primaryButtonTitle: "🟢Open Profiles",
                 primaryAction: onOpenProfiles,
+                accessory: AnyView(
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("What you’ll learn")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .padding(.top, 8)
+
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("• Create a base profile")
+                            Text("• Edit the profile you just made")
+                            Text("• Draw and customize tiles to fit your workflow")
+                        }
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                ),
                 displayMode: activeStep == 2 ? .expanded : .collapsed,
                 fixedHeight: targetHeight,
                 onBadgeTapped: step2Unlocked ? {

@@ -172,6 +172,7 @@ struct OnboardingQuickStepBox: View {
                     .controlSize(.small)
                     .tint(isActive ? accent : accent.opacity(0.45))
                     .disabled(disabled)
+                    .frame(maxWidth: .infinity)
             }
         }
     }
