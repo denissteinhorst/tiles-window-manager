@@ -14,6 +14,7 @@ struct OnboardingQuickStepper: View {
     let utilityKey: UtilityKey
 
     @State private var selectedStep: Int? = nil
+    @State private var hasManualSelection: Bool = false
 
     private var step1Complete: Bool { coreSetupComplete }
     private var step2Complete: Bool { hasProfileWithTiles }
@@ -64,7 +65,15 @@ struct OnboardingQuickStepper: View {
                 permissionRows: permissionRows,
                 displayMode: activeStep == 1 ? .expanded : .collapsed,
                 fixedHeight: targetHeight,
-                onBadgeTapped: { selectedStep = 1 }
+                onBadgeTapped: {
+                    if progressStep == 1 {
+                        selectedStep = nil
+                        hasManualSelection = false
+                    } else {
+                        selectedStep = 1
+                        hasManualSelection = true
+                    }
+                }
             )
             .frame(width: widthForStep(1), alignment: .topLeading)
 
@@ -83,7 +92,15 @@ struct OnboardingQuickStepper: View {
                 primaryAction: onOpenProfiles,
                 displayMode: activeStep == 2 ? .expanded : .collapsed,
                 fixedHeight: targetHeight,
-                onBadgeTapped: step2Unlocked ? { selectedStep = 2 } : nil
+                onBadgeTapped: step2Unlocked ? {
+                    if progressStep == 2 {
+                        selectedStep = nil
+                        hasManualSelection = false
+                    } else {
+                        selectedStep = 2
+                        hasManualSelection = true
+                    }
+                } : nil
             )
             .frame(width: widthForStep(2), alignment: .topLeading)
 
@@ -109,7 +126,15 @@ struct OnboardingQuickStepper: View {
                 ),
                 displayMode: activeStep == 3 ? .expanded : .collapsed,
                 fixedHeight: targetHeight,
-                onBadgeTapped: step3Unlocked ? { selectedStep = 3 } : nil
+                onBadgeTapped: step3Unlocked ? {
+                    if progressStep == 3 {
+                        selectedStep = nil
+                        hasManualSelection = false
+                    } else {
+                        selectedStep = 3
+                        hasManualSelection = true
+                    }
+                } : nil
             )
             .frame(width: widthForStep(3), alignment: .topLeading)
         }
@@ -120,9 +145,20 @@ struct OnboardingQuickStepper: View {
         .animation(animationStyle, value: step1Complete)
         .animation(animationStyle, value: step2Complete)
         .animation(animationStyle, value: step3Completed)
-        .onChange(of: progressStep) { oldProgress, newProgress in
-            // Auto-advance to new progress step when progress changes
-            if selectedStep == nil || (selectedStep ?? 0) < newProgress {
+        .onChange(of: progressStep) { _, _ in
+            // Only auto-advance if user hasn't manually selected a step
+            if !hasManualSelection {
+                selectedStep = nil // Let it follow progress
+            }
+        }
+        .onChange(of: step1Complete) { _, isComplete in
+            // Only clear manual selection if the user is following progress naturally
+            if isComplete && activeStep == 1 && !hasManualSelection {
+                selectedStep = nil
+            }
+        }
+        .onChange(of: step2Complete) { _, isComplete in
+            if isComplete && activeStep == 2 && !hasManualSelection {
                 selectedStep = nil
             }
         }

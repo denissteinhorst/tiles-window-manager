@@ -43,6 +43,12 @@ struct OnboardingQuickStepBox: View {
         .animation(animationStyle, value: displayMode)
         .animation(animationStyle, value: isActive)
         .animation(animationStyle, value: isComplete)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            if displayMode == .collapsed, let onBadgeTapped = onBadgeTapped {
+                onBadgeTapped()
+            }
+        }
 
         return card
             .frame(height: fixedHeight, alignment: .top)
