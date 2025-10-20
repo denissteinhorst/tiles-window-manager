@@ -10,6 +10,7 @@ struct OnboardingQuickStepBox: View {
     let index: Int
     let title: String
     let detail: String
+    var detailRichContent: AnyView? = nil
     let accent: Color
     var isActive: Bool = false
     var isComplete: Bool = false
@@ -103,11 +104,19 @@ struct OnboardingQuickStepBox: View {
                 Text(title)
                     .font(.system(size: 15, weight: .bold))
 
-                Text(detail)
-                    .font(.system(size: 13))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .lineSpacing(2)
+                if let detailRichContent {
+                    detailRichContent
+                        .font(.system(size: 13))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .lineSpacing(2)
+                } else {
+                    Text(detail)
+                        .font(.system(size: 13))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .lineSpacing(2)
+                }
 
                 if hasExpandedBottomContent {
                     bottomContent

@@ -1,7 +1,12 @@
 import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
 
 /// OnboardingQuickStepper coordinates the three onboarding step cards, sizing and animating them together.
 struct OnboardingQuickStepper: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     let accent: Color
     let disableAnimations: Bool
     let isFocused: Bool
@@ -38,15 +43,29 @@ struct OnboardingQuickStepper: View {
 
     private var effectiveAnimationsDisabled: Bool { disableAnimations || !isFocused }
 
+    private var utilityKeyName: String {
+        utilityKey.displayName
+            .replacingOccurrences(of: "🟢", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var utilityKeyInstructionLabel: String {
+        if utilityKeyName.lowercased().contains("button") {
+            return utilityKeyName
+        }
+        return "\(utilityKeyName) key"
+    }
+
     var body: some View {
-        let heroHorizontalPadding: CGFloat = 24
+    let heroHorizontalPadding: CGFloat = 24
         let wrapperPadding: CGFloat = 12
         let spacing: CGFloat = wrapperPadding
         let usableWidth = Theme.Window.onboarding.width - (heroHorizontalPadding * 2)
         let contentWidth = max(usableWidth - (wrapperPadding * 2), 0)
         let collapsedWidth = min(max(108, contentWidth * 0.18), contentWidth / 2.4)
         let expandedWidth = max(contentWidth - (collapsedWidth * 2) - (spacing * 2), collapsedWidth)
-        let targetHeight: CGFloat = 200
+    let targetHeight: CGFloat = 224
+    let step3Detail = step3InstructionString
 
         let widthForStep: (Int) -> CGFloat = { index in
             index == activeStep ? expandedWidth : collapsedWidth
@@ -124,7 +143,15 @@ struct OnboardingQuickStepper: View {
             OnboardingQuickStepBox(
                 index: 3,
                 title: "🟢Try it out",
-                detail: "🟢Hold the utility key while dragging this onboarding window — release over a highlighted tile to snap it into place instantly.",
+                detail: step3Detail,
+                detailRichContent: AnyView(
+                    step3InstructionText
+                        .font(.system(size: 13))
+                        .foregroundStyle(.secondary)
+                        .lineSpacing(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                ),
                 accent: accent,
                 isActive: isFocused && activeStep == 3,
                 isComplete: step3Completed,
@@ -132,14 +159,17 @@ struct OnboardingQuickStepper: View {
                 isInactive: !step3Unlocked,
                 animationsDisabled: effectiveAnimationsDisabled,
                 accessory: AnyView(
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("🟢Your Utility Key:")
-                            .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(.secondary)
-
-                        OnboardingUtilityKeyBadge(key: utilityKey, forWhiteBackground: false)
+                    HStack {
+                        Spacer(minLength: 0)
+                        Image(decorative: "OnboardingPictogram")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(height: 82)
+                            .layoutPriority(1)
+                            .accessibilityHidden(true)
+                        Spacer(minLength: 0)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 18)
                 ),
                 displayMode: activeStep == 3 ? .expanded : .collapsed,
                 fixedHeight: targetHeight,
@@ -183,5 +213,40 @@ struct OnboardingQuickStepper: View {
 
     private var animationStyle: Animation? {
         disableAnimations ? .none : .spring(response: 0.62, dampingFraction: 0.82, blendDuration: 0.18)
+    }
+}
+
+// MARK: - Step 3 Helpers
+
+private extension OnboardingQuickStepper {
+    var step3InstructionText: Text {
+        let prefix = Text("🟢Hold the ")
+        let suffix = Text(" while dragging this onboarding window — release over a highlighted tile to snap it into place instantly.")
+
+        if let inlineBadgeText = inlineUtilityKeyText {
+            return prefix + inlineBadgeText + suffix
+        }
+
+        return Text(step3InstructionString)
+    }
+
+    var inlineUtilityKeyText: Text? {
+#if os(macOS)
+        let badge = OnboardingUtilityKeyBadge(key: utilityKey, forWhiteBackground: false)
+            .fixedSize()
+            .environment(\.colorScheme, colorScheme)
+
+        let renderer = ImageRenderer(content: badge)
+        renderer.scale = NSScreen.main?.backingScaleFactor ?? 2
+
+        if let image = renderer.nsImage {
+            return Text(Image(nsImage: image)).baselineOffset(-1)
+        }
+#endif
+        return nil
+    }
+
+    var step3InstructionString: String {
+        "🟢Hold the \(utilityKeyInstructionLabel) while dragging this onboarding window — release over a highlighted tile to snap it into place instantly."
     }
 }
