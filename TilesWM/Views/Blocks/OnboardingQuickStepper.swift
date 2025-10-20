@@ -106,22 +106,20 @@ struct OnboardingQuickStepper: View {
                 disabled: !step2Unlocked,
                 primaryButtonTitle: "🟢Open Profiles",
                 primaryAction: onOpenProfiles,
-                accessory: AnyView(
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("What you’ll learn")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(.secondary)
-                            .padding(.top, 8)
-
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("• Create a base profile")
-                            Text("• Edit the profile you just made")
-                            Text("• Draw and customize tiles to fit your workflow")
-                        }
-                        .font(.system(size: 12))
+                accessoryHeader: AnyView(
+                    Text("What you’ll learn")
+                        .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.secondary)
+                        .padding(.top, 8)
+                ),
+                accessoryBody: AnyView(
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("• Create a base profile")
+                        Text("• Edit the profile you just made")
+                        Text("• Draw and customize tiles to fit your workflow")
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
                 ),
                 displayMode: activeStep == 2 ? .expanded : .collapsed,
                 fixedHeight: targetHeight,

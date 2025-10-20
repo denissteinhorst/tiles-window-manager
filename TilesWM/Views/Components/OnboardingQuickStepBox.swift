@@ -21,12 +21,16 @@ struct OnboardingQuickStepBox: View {
     var primaryButtonTitle: String? = nil
     var primaryAction: (() -> Void)? = nil
     var accessory: AnyView? = nil
+    // Optional split accessory content to allow measuring only the body (e.g., bullet list)
+    var accessoryHeader: AnyView? = nil
+    var accessoryBody: AnyView? = nil
     var permissionRows: [OnboardingPermissionRow.Model] = []
     var displayMode: DisplayMode = .expanded
     var fixedHeight: CGFloat? = nil
     var onBadgeTapped: (() -> Void)? = nil
 
     @Environment(\.colorScheme) private var colorScheme
+    @State private var accessoryBodyHeight: CGFloat = 0
 
     var body: some View {
         let card = cardShell(
@@ -151,7 +155,7 @@ struct OnboardingQuickStepBox: View {
         .frame(maxWidth: .infinity)
     }
 
-    private var hasAccessory: Bool { accessory != nil }
+    private var hasAccessory: Bool { accessory != nil || accessoryHeader != nil || accessoryBody != nil }
     private var hasPrimaryAction: Bool { primaryButtonTitle != nil && primaryAction != nil }
     private var hasPermissionRows: Bool { !permissionRows.isEmpty }
     private var hasExpandedBottomContent: Bool {
@@ -170,11 +174,57 @@ struct OnboardingQuickStepBox: View {
                 .padding(.top, 12)
             }
 
-            if let accessory = accessory {
-                accessory
-            }
+            // New API path: use header/body split so we can size the square button
+            if accessory != nil || accessoryHeader != nil || accessoryBody != nil {
+                // If only legacy accessory provided, fall back to original layout
+                if let legacyAccessory = accessory, accessoryHeader == nil && accessoryBody == nil {
+                    HStack(alignment: .bottom, spacing: 12) {
+                        if let label = primaryButtonTitle, let action = primaryAction {
+                            Button(action: action) {
+                                Image(systemName: "folder.badge.gearshape")
+                                    .font(.system(size: 22, weight: .medium))
+                                    .foregroundStyle(.white)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .buttonBorderShape(.roundedRectangle(radius: 12))
+                            .tint(isActive ? accent : accent.opacity(0.45))
+                            .disabled(disabled)
+                            .help(label)
+                            .frame(width: 60, height: 60)
+                        }
 
-            if let label = primaryButtonTitle, let action = primaryAction {
+                        legacyAccessory
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                } else {
+                    // Header/body provided: measure only the body (list) to size the button
+                    HStack(alignment: .bottom, spacing: 12) {
+                        if let label = primaryButtonTitle, let action = primaryAction {
+                            squareActionButton(size: accessoryBodyHeight, label: label, action: action)
+                                .layoutPriority(2)
+                                .animation(animationStyle, value: accessoryBodyHeight)
+                        }
+
+                        VStack(alignment: .leading, spacing: 8) {
+                            if let header = accessoryHeader {
+                                header
+                            }
+                            if let body = accessoryBody {
+                                body
+                                    .background(GeometryReader { geo in
+                                        Color.clear
+                                            .preference(key: AccessoryBodyHeightPreferenceKey.self, value: geo.size.height)
+                                    })
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .onPreferenceChange(AccessoryBodyHeightPreferenceKey.self) { value in
+                        // Adopt exact height of the list (body). Keep a minimum for usability if desired.
+                        accessoryBodyHeight = max(1, value) // exact as requested
+                    }
+                }
+            } else if let label = primaryButtonTitle, let action = primaryAction {
                 Button(label) { action() }
                     .buttonStyle(.borderedProminent)
                     .buttonBorderShape(.capsule)
@@ -285,5 +335,40 @@ struct OnboardingQuickStepBox: View {
 
     private var sanitizedDetail: String {
         detail.replacingOccurrences(of: "🟢", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
+
+// MARK: - Preference Keys
+
+private struct AccessoryBodyHeightPreferenceKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+
+// MARK: - Helpers
+
+private extension OnboardingQuickStepBox {
+    @ViewBuilder
+    func squareActionButton(size: CGFloat, label: String, action: @escaping () -> Void) -> some View {
+        // Guard against zero before the preference resolves; hide until we have a size
+        if size <= 1 {
+            Color.clear.frame(width: 1, height: 1)
+        } else {
+            Button(action: action) {
+                Image(systemName: "folder.badge.gearshape")
+                    .font(.system(size: max(16, size * 0.35), weight: .medium))
+                    .foregroundStyle(Color.white)
+                    .frame(width: size, height: size)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill((isActive ? accent : accent.opacity(0.45)))
+                    )
+            }
+            .buttonStyle(.plain) // avoid intrinsic paddings from bordered styles
+            .disabled(disabled)
+            .help(label)
+        }
     }
 }
