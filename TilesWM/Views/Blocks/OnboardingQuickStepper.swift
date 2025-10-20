@@ -131,7 +131,8 @@ struct OnboardingQuickStepper: View {
                         selectedStep = 2
                         hasManualSelection = true
                     }
-                } : nil
+                } : nil,
+                footnote: "🟢A step-by-step guide walks you through - just follow the highlights."
             )
             .frame(width: widthForStep(2), alignment: .topLeading)
 

@@ -28,6 +28,7 @@ struct OnboardingQuickStepBox: View {
     var displayMode: DisplayMode = .expanded
     var fixedHeight: CGFloat? = nil
     var onBadgeTapped: (() -> Void)? = nil
+    var footnote: String? = nil
 
     @Environment(\.colorScheme) private var colorScheme
     @State private var accessoryBodyHeight: CGFloat = 0
@@ -159,7 +160,7 @@ struct OnboardingQuickStepBox: View {
     private var hasPrimaryAction: Bool { primaryButtonTitle != nil && primaryAction != nil }
     private var hasPermissionRows: Bool { !permissionRows.isEmpty }
     private var hasExpandedBottomContent: Bool {
-        displayMode == .expanded && (hasAccessory || hasPrimaryAction || hasPermissionRows)
+        displayMode == .expanded && (hasAccessory || hasPrimaryAction || hasPermissionRows || (footnote != nil && !(footnote?.isEmpty ?? true)))
     }
 
     @ViewBuilder
@@ -234,6 +235,14 @@ struct OnboardingQuickStepBox: View {
                     .tint(isActive ? accent : accent.opacity(0.45))
                     .disabled(disabled)
                     .frame(maxWidth: .infinity)
+            }
+
+            if let footnote = footnote, !footnote.isEmpty {
+                Text(footnote)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 6)
             }
         }
     }
