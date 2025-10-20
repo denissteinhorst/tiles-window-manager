@@ -6,7 +6,7 @@ struct OnboardingCompletionScreen: View {
     let accent: Color
     let onPrimaryAction: () -> Void
 
-    @State private var animateBadge: Bool = false
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         VStack(spacing: 0) {
@@ -17,41 +17,33 @@ struct OnboardingCompletionScreen: View {
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(.horizontal, 36)
-        .padding(.vertical, 24)
+        .padding(.horizontal, 28)
+        .padding(.vertical, 18)
         .transition(.opacity.combined(with: .scale))
-        .onAppear {
-            withAnimation(.easeInOut(duration: 3.2).repeatForever(autoreverses: true)) {
-                animateBadge = true
-            }
-        }
     }
 
     private var completionCard: some View {
-        VStack(spacing: 24) {
+        VStack(spacing: 18) {
             celebrationBadge
-                .rotationEffect(.degrees(animateBadge ? 4 : -4))
-                .scaleEffect(animateBadge ? 1.03 : 0.97)
-                .animation(.easeInOut(duration: 5.6).repeatForever(autoreverses: true), value: animateBadge)
 
-            VStack(spacing: 10) {
+            VStack(spacing: 8) {
                 Text("🟢You're all set. Time to make it yours.")
-                    .font(.system(size: 30, weight: .bold, design: .rounded))
+                    .font(.system(size: 27, weight: .bold, design: .rounded))
                     .multilineTextAlignment(.center)
 
                 Text("🟢Thanks for adding TilesWM to your toolkit. With the onboarding behind you, it's time to craft advanced profiles, tweak the settings to your liking, and experience the complete feature set to unlock TilesWM's full potential.")
-                    .font(.system(size: 14, weight: .medium))
+                    .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 12)
 
             Divider()
-                .padding(.top, 4)
+                .padding(.top, 2)
 
-            VStack(spacing: 10) {
+            VStack(spacing: 8) {
                 supportCallout(
                     icon: "sparkles",
                     prefix: "🟢Need help? Visit",
@@ -71,7 +63,7 @@ struct OnboardingCompletionScreen: View {
 
             footnote
 
-            Button("🟢Let's go!") {
+            Button("🟢Start Exploring") {
                 onPrimaryAction()
             }
             .buttonStyle(.borderedProminent)
@@ -79,10 +71,10 @@ struct OnboardingCompletionScreen: View {
             .controlSize(.large)
             .tint(accent)
             .keyboardShortcut(.defaultAction)
-            .padding(.top, 8)
+            .padding(.top, 6)
         }
-        .padding(.vertical, 28)
-        .padding(.horizontal, 32)
+        .padding(.vertical, 22)
+        .padding(.horizontal, 26)
         .background(
             RoundedRectangle(cornerRadius: 30, style: .continuous)
                 .fill(.ultraThinMaterial)
@@ -93,32 +85,20 @@ struct OnboardingCompletionScreen: View {
         )
         .overlay(celebrationHalo, alignment: .top)
         .shadow(color: accent.opacity(0.18), radius: 32, x: 0, y: 24)
-        .frame(maxWidth: min(720, Theme.Window.onboarding.width - 80))
+        .frame(maxWidth: min(680, Theme.Window.onboarding.width - 90))
     }
 
     private var celebrationBadge: some View {
         ZStack {
-            Circle()
-                .fill(accent.opacity(0.22))
-                .blur(radius: 22)
-
             RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [accent.opacity(0.82), accent.opacity(0.6)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-                .frame(width: 110, height: 110)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 24, style: .continuous)
-                        .stroke(Color.white.opacity(0.22), lineWidth: 1.4)
-                )
-                .shadow(color: accent.opacity(0.38), radius: 20, x: 0, y: 18)
+                .stroke(accent.opacity(0.28), lineWidth: 1)
+                .frame(width: 118, height: 118)
+                .blur(radius: 10)
+                .opacity(0.8)
 
-            TileCelebrationGlyph(accent: accent)
-                .frame(width: 98, height: 98)
+            appIconImage
+                .frame(width: 108, height: 108)
+                .shadow(color: accent.opacity(0.25), radius: 18, x: 0, y: 12)
         }
         .frame(width: 150, height: 150)
     }
@@ -126,9 +106,9 @@ struct OnboardingCompletionScreen: View {
     private var celebrationHalo: some View {
         Circle()
             .fill(accent.opacity(0.12))
-            .frame(width: 220, height: 220)
-            .blur(radius: 80)
-            .offset(y: -110)
+            .frame(width: 200, height: 200)
+            .blur(radius: 70)
+            .offset(y: -96)
             .allowsHitTesting(false)
     }
 
@@ -175,8 +155,8 @@ struct OnboardingCompletionScreen: View {
 
             Spacer(minLength: 0)
         }
-        .padding(.vertical, 12)
-        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .padding(.horizontal, 12)
         .background(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .fill(Color.primary.opacity(0.04))
@@ -206,68 +186,23 @@ struct OnboardingCompletionScreen: View {
             .foregroundStyle(.secondary)
             .multilineTextAlignment(.center)
             .lineSpacing(1.5)
-            .padding(.top, 2)
-            .padding(.horizontal, 24)
+            .padding(.top, 6)
+            .padding(.horizontal, 20)
     }
-}
 
-private struct TileCelebrationGlyph: View {
-    let accent: Color
-    @State private var shimmer: Bool = false
+    private var appIconImage: some View {
+        let iconName = colorScheme == .dark ? "TilesWmAppIcon_dark" : "TilesWmAppIcon_light"
+        let icon = NSImage(named: iconName)
+            ?? NSImage(named: "TilesWmAppIcon")
+            ?? NSApplication.shared.applicationIconImage
+            ?? NSImage(size: NSSize(width: 512, height: 512))
 
-    var body: some View {
-        GeometryReader { proxy in
-            let size = min(proxy.size.width, proxy.size.height)
-            let outerCorner = size * 0.24
-            let innerCorner = size * 0.20
-            let tileCorner = size * 0.18
-
-            ZStack {
-                RoundedRectangle(cornerRadius: outerCorner, style: .continuous)
-                    .fill(accent.opacity(0.18))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: outerCorner, style: .continuous)
-                            .stroke(accent.opacity(0.32), lineWidth: size * 0.015)
-                    )
-
-                VStack(spacing: size * 0.08) {
-                    RoundedRectangle(cornerRadius: tileCorner, style: .continuous)
-                        .fill(accent.opacity(0.65))
-                        .frame(height: size * 0.32)
-
-                    HStack(spacing: size * 0.08) {
-                        RoundedRectangle(cornerRadius: tileCorner, style: .continuous)
-                            .fill(accent.opacity(0.5))
-
-                        RoundedRectangle(cornerRadius: tileCorner, style: .continuous)
-                            .fill(accent.opacity(0.3))
-                    }
-                    .frame(height: size * 0.30)
-                }
-                .padding(size * 0.14)
-                .overlay(
-                    RoundedRectangle(cornerRadius: innerCorner, style: .continuous)
-                        .stroke(Color.white.opacity(0.2), lineWidth: size * 0.015)
-                )
-
-                RoundedRectangle(cornerRadius: outerCorner + size * 0.02, style: .continuous)
-                    .stroke(
-                        LinearGradient(
-                            colors: [
-                                Color.white.opacity(0.05),
-                                Color.white.opacity(0.4),
-                                Color.white.opacity(0.05)
-                            ],
-                            startPoint: shimmer ? .leading : .trailing,
-                            endPoint: shimmer ? .trailing : .leading
-                        ),
-                        lineWidth: size * 0.02
-                    )
-                    .animation(.easeInOut(duration: 3.0).repeatForever(autoreverses: true), value: shimmer)
-            }
-            .frame(width: size, height: size)
-        }
-        .aspectRatio(1, contentMode: .fit)
-        .onAppear { shimmer = true }
+        return Image(nsImage: icon)
+            .resizable()
+            .interpolation(.high)
+            .antialiased(true)
+            .aspectRatio(1, contentMode: .fit)
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .shadow(color: .black.opacity(0.15), radius: 10, x: 0, y: 6)
     }
 }
