@@ -130,12 +130,26 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         } else {
             // 1. Profiles section (header + list)
             addProfilesSection(to: menu)
+
             // 2. Divider after profiles list
             menu.addItem(.separator())
-            // 3. Edit current profile (disabled if no active profile)
+
+            // 3. Conditional prompts (autostart and notifications)
+            let hasPrompts = shouldShowAutostartPrompt || shouldShowNotificationPermissionPrompt
+            if hasPrompts {
+                if shouldShowAutostartPrompt {
+                    addAutostartPromptItem(to: menu)
+                }
+                if shouldShowNotificationPermissionPrompt {
+                    addNotificationPermissionItem(to: menu)
+                }
+                menu.addItem(.separator())
+            }
+
+            // 4. Edit current profile (disabled if no active profile)
             if profileStore.profiles.contains(where: { $0.isActive }) {
                 addActionWithRightLabel(
-                    title: "🟢Edit current Profile",
+                    title: "🟢Quick-Edit active Profile",
                     rightLabel: nil,
                     iconSystemName: "square.and.pencil",
                     selector: #selector(editCurrentProfile),
@@ -147,8 +161,8 @@ final class StatusBarController: NSObject, NSMenuDelegate {
                 item.image = symbol("square.and.pencil")
                 menu.addItem(item)
             }
-            menu.addItem(.separator())
-            // 4. Settings
+
+            // 5. Settings
             addActionWithRightLabel(
                 title: "🟢Settings",
                 rightLabel: nil,
@@ -156,23 +170,14 @@ final class StatusBarController: NSObject, NSMenuDelegate {
                 selector: #selector(openSettings),
                 to: menu
             )
+
             // 6. About
             addAction(title: "🟢About", iconSystemName: "info.circle", selector: #selector(openAbout), to: menu)
-            // 7. Divider
+
+            // 7. Divider before Quit
             menu.addItem(.separator())
-            // 8. Test Alert
-            if shouldShowAutostartPrompt {
-                addAutostartPromptItem(to: menu)
-            } else if autostartState == .enabled {
-                addAutostartEnabledItem(to: menu)
-            }
-            if shouldShowNotificationPermissionPrompt {
-                addNotificationPermissionItem(to: menu)
-            }
-            addAction(title: "🟢Test Alert", iconSystemName: "exclamationmark.triangle", selector: #selector(testAlert), to: menu)
-            // 9. Divider
-            menu.addItem(.separator())
-            // 10. Quit (show informational shortcut hint)
+
+            // 8. Quit (show informational shortcut hint)
             addActionWithRightLabel(
                 title: "🟢Quit TilesWM",
                 rightLabel: "⌘ Q",
@@ -221,16 +226,8 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         menu.addItem(item)
     }
 
-    private func addAutostartEnabledItem(to menu: NSMenu) {
-        let item = NSMenuItem(title: "🟢Autostart Enabled", action: nil, keyEquivalent: "")
-        item.isEnabled = false
-        item.image = symbol("checkmark.circle")
-        menu.addItem(item)
-    }
-
     private func addNotificationPermissionItem(to menu: NSMenu) {
-        // Mirror Test Alert styling so both entries align visually
-        addAction(title: "🟢Enable Notifications", iconSystemName: "exclamationmark.triangle", selector: #selector(handleNotificationPermissionRequest), to: menu)
+        addAction(title: "🟢Enable Notifications", iconSystemName: "bell.badge", selector: #selector(handleNotificationPermissionRequest), to: menu)
     }
 
     private func addProfilesSection(to menu: NSMenu) {
@@ -419,14 +416,6 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         do {
             try SettingsViewController.shared.showWindow(initialTab: .general)
         } catch { print("Settings error: \(error)") }
-    }
-
-    @objc private func testAlert() {
-        ErrorAlertViewController.shared.showError(
-            error: NSError(domain: "TestError", code: 42, userInfo: [NSLocalizedDescriptionKey: "This is a test error"]),
-            title: "Test Error Alert",
-            additionalInfo: "This is additional information about the test error"
-        )
     }
 
     @objc private func quitApp() { closeApplication() }
