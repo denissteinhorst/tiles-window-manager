@@ -441,6 +441,8 @@ private struct ProfileManagerRow: View {
                 }
                 .frame(maxHeight: .infinity, alignment: .center)
 
+                Spacer().frame(width: 6)
+
                 VStack(alignment: .leading, spacing: 4) {
                     if !profile.monitors.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
@@ -582,8 +584,8 @@ private struct ProfileManagerRow: View {
             }
         } label: {
             Image(systemName: "key.fill")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundColor(usesGlobalUtilityKey ? .secondary : Color(nsColor: .systemTeal))
+                .font(.system(size: 14, weight: .medium))
+                .foregroundColor(.secondary)
                 .frame(width: 24, height: 24)
         }
         .menuStyle(.borderlessButton)
@@ -607,8 +609,8 @@ private struct ProfileManagerRow: View {
             }
         } label: {
             Image(systemName: "paintpalette.fill")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundColor(accentPreviewColor)
+                .font(.system(size: 14, weight: .medium))
+                .foregroundColor(.secondary)
                 .frame(width: 24, height: 24)
         }
         .menuStyle(.borderlessButton)
