@@ -170,6 +170,7 @@ struct OnboardingQuickStepper: View {
                         Spacer(minLength: 0)
                     }
                     .padding(.top, 18)
+                    .padding(.leading, -32)
                 ),
                 displayMode: activeStep == 3 ? .expanded : .collapsed,
                 fixedHeight: targetHeight,
@@ -220,7 +221,7 @@ struct OnboardingQuickStepper: View {
 
 private extension OnboardingQuickStepper {
     var step3InstructionText: Text {
-        let prefix = Text("🟢Hold the ")
+        let prefix = Text("🟢Hold ")
         let suffix = Text(" while dragging this onboarding window — release over a highlighted tile to snap it into place instantly.")
 
         if let inlineBadgeText = inlineUtilityKeyText {
@@ -240,13 +241,13 @@ private extension OnboardingQuickStepper {
         renderer.scale = NSScreen.main?.backingScaleFactor ?? 2
 
         if let image = renderer.nsImage {
-            return Text(Image(nsImage: image)).baselineOffset(-0.5)
+            return Text(Image(nsImage: image)).baselineOffset(-1)
         }
 #endif
         return nil
     }
 
     var step3InstructionString: String {
-        "🟢Hold the \(utilityKeyInstructionLabel) while dragging this onboarding window — release over a highlighted tile to snap it into place instantly."
+        "🟢Hold \(utilityKeyInstructionLabel) while dragging this onboarding window — release over a highlighted tile to snap it into place instantly."
     }
 }

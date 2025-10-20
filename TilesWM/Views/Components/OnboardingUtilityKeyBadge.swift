@@ -10,7 +10,7 @@ struct OnboardingUtilityKeyBadge: View {
     }
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 12) {
             ForEach(keyTokens, id: \.self) { token in
                 OnboardingKeyboardKeycap(label: token, forWhiteBackground: forWhiteBackground)
             }
@@ -29,9 +29,9 @@ struct OnboardingKeyboardKeycap: View {
 
     var body: some View {
         Text(label)
-            .font(.system(size: 10, weight: .semibold, design: .rounded))
-            .padding(.horizontal, 6)
-            .padding(.vertical, 1.5)
+            .font(.system(size: 11, weight: .semibold, design: .rounded))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 2)
             .background(
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
                     .fill(forWhiteBackground ? AnyShapeStyle(Color.white.opacity(0.25)) : AnyShapeStyle(.thinMaterial))
