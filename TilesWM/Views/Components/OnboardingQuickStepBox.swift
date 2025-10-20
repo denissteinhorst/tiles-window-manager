@@ -179,6 +179,9 @@ struct OnboardingQuickStepBox: View {
                 // If only legacy accessory provided, fall back to original layout
                 if let legacyAccessory = accessory, accessoryHeader == nil && accessoryBody == nil {
                     HStack(alignment: .bottom, spacing: 12) {
+                        legacyAccessory
+                            .frame(maxWidth: .infinity, alignment: .leading)
+
                         if let label = primaryButtonTitle, let action = primaryAction {
                             Button(action: action) {
                                 Image(systemName: "folder.badge.gearshape")
@@ -191,20 +194,12 @@ struct OnboardingQuickStepBox: View {
                             .disabled(disabled)
                             .help(label)
                             .frame(width: 60, height: 60)
+                            .padding(.trailing, 8)
                         }
-
-                        legacyAccessory
-                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 } else {
                     // Header/body provided: measure only the body (list) to size the button
                     HStack(alignment: .bottom, spacing: 12) {
-                        if let label = primaryButtonTitle, let action = primaryAction {
-                            squareActionButton(size: accessoryBodyHeight, label: label, action: action)
-                                .layoutPriority(2)
-                                .animation(animationStyle, value: accessoryBodyHeight)
-                        }
-
                         VStack(alignment: .leading, spacing: 8) {
                             if let header = accessoryHeader {
                                 header
@@ -218,6 +213,13 @@ struct OnboardingQuickStepBox: View {
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
+
+                        if let label = primaryButtonTitle, let action = primaryAction {
+                            squareActionButton(size: accessoryBodyHeight, label: label, action: action)
+                                .layoutPriority(2)
+                                .animation(animationStyle, value: accessoryBodyHeight)
+                                .padding(.trailing, 8)
+                        }
                     }
                     .onPreferenceChange(AccessoryBodyHeightPreferenceKey.self) { value in
                         // Adopt exact height of the list (body). Keep a minimum for usability if desired.
