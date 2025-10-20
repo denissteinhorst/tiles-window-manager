@@ -96,7 +96,7 @@ struct OnboardingQuickStepper: View {
             OnboardingQuickStepBox(
                 index: 2,
                 title: "🟢First Profile & Tile",
-                detail: "🟢Get started with the fundamentals. A step‑by‑step guide walks you through every part—just follow the highlights.",
+                detail: "🟢Get started with the fundamentals. A step-by-step guide walks you through every part—just follow the highlights.",
                 accent: accent,
                 isActive: isFocused && activeStep == 2,
                 isComplete: step2Complete,

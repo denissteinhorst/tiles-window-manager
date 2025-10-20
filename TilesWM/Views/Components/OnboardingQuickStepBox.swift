@@ -136,22 +136,30 @@ struct OnboardingQuickStepBox: View {
         VStack(alignment: .center, spacing: 10) {
             stepBadge
 
-            Text(sanitizedTitle)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(isInactive ? Color.secondary.opacity(0.8) : .primary)
-                .multilineTextAlignment(.center)
-                .lineLimit(3)
+            // Center the title + description together in the remaining space
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                VStack(spacing: 6) {
+                    Text(sanitizedTitle)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(isInactive ? Color.secondary.opacity(0.8) : .primary)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(3)
+                        .padding(.bottom, 12)
+                        .padding(.top, -6)
 
-            if !sanitizedDetail.isEmpty {
-                Text(sanitizedDetail)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(3)
-                    .fixedSize(horizontal: false, vertical: true)
+                    if !sanitizedDetail.isEmpty {
+                        Text(sanitizedDetail)
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                            .lineLimit(3)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                Spacer(minLength: 0)
             }
-
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(maxWidth: .infinity)
     }
