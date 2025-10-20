@@ -98,7 +98,14 @@ struct OnboardingPermissionRow: View {
                 Image(systemName: "questionmark.circle")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.secondary)
-                    .help(model.helpText)
+                    .instantTooltip(model.helpText)
+                    .onHover { isHovered in
+                        if isHovered {
+                            NSCursor.pointingHand.push()
+                        } else {
+                            NSCursor.pop()
+                        }
+                    }
             }
             .padding(.leading, 8)
 
