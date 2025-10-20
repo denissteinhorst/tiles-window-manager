@@ -164,7 +164,7 @@ struct OnboardingQuickStepper: View {
                             .accessibilityHidden(true)
                         Spacer(minLength: 0)
                     }
-                    .padding(.top, 18)
+                    .padding(.top, 4)
                     .padding(.leading, -32)
                 ),
                 displayMode: activeStep == 3 ? .expanded : .collapsed,
