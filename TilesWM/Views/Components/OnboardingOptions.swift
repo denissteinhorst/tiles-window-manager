@@ -38,6 +38,7 @@ struct OnboardingOptions: View {
                             .foregroundColor(.secondary)
                     }
                 }
+                .tint(Color.secondary.opacity(0.6))
                 .padding(.horizontal, 40)
 
                 Spacer()

@@ -63,8 +63,6 @@ struct OnboardingView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-        .accentColor(isFocused ? primaryAccent : .secondary)
-        .tint(isFocused ? primaryAccent : .secondary)
         .onAppear {
             installEscMonitorIfNeeded()
             autostartService.refreshStatus()
