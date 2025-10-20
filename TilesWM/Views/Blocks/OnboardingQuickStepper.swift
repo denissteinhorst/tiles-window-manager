@@ -1,7 +1,4 @@
 import SwiftUI
-#if os(macOS)
-import AppKit
-#endif
 
 /// OnboardingQuickStepper coordinates the three onboarding step cards, sizing and animating them together.
 struct OnboardingQuickStepper: View {
@@ -53,7 +50,7 @@ struct OnboardingQuickStepper: View {
         if utilityKeyName.lowercased().contains("button") {
             return utilityKeyName
         }
-        return "\(utilityKeyName) key"
+        return "\"\(utilityKeyName)\"-Key"
     }
 
     var body: some View {
@@ -146,8 +143,6 @@ struct OnboardingQuickStepper: View {
                 detail: step3Detail,
                 detailRichContent: AnyView(
                     step3InstructionText
-                        .font(.system(size: 13))
-                        .foregroundStyle(.secondary)
                         .lineSpacing(4)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -221,33 +216,24 @@ struct OnboardingQuickStepper: View {
 
 private extension OnboardingQuickStepper {
     var step3InstructionText: Text {
-        let prefix = Text("🟢Hold ")
+        let baseFont = Font.system(size: 13)
+
+        let prefix = Text("🟢Hold the ")
+            .font(baseFont)
+            .foregroundColor(Color.secondary)
+
+        let keyHighlight = Text(utilityKeyInstructionLabel)
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundColor(accent)
+
         let suffix = Text(" while dragging this onboarding window — release over a highlighted tile to snap it into place instantly.")
+            .font(baseFont)
+            .foregroundColor(Color.secondary)
 
-        if let inlineBadgeText = inlineUtilityKeyText {
-            return prefix + inlineBadgeText + suffix
-        }
-
-        return Text(step3InstructionString)
-    }
-
-    var inlineUtilityKeyText: Text? {
-#if os(macOS)
-        let badge = OnboardingUtilityKeyBadge(key: utilityKey, forWhiteBackground: false)
-            .fixedSize()
-            .environment(\.colorScheme, colorScheme)
-
-        let renderer = ImageRenderer(content: badge)
-        renderer.scale = NSScreen.main?.backingScaleFactor ?? 2
-
-        if let image = renderer.nsImage {
-            return Text(Image(nsImage: image)).baselineOffset(-1)
-        }
-#endif
-        return nil
+        return prefix + keyHighlight + suffix
     }
 
     var step3InstructionString: String {
-        "🟢Hold \(utilityKeyInstructionLabel) while dragging this onboarding window — release over a highlighted tile to snap it into place instantly."
+        "🟢Hold the \(utilityKeyInstructionLabel) while dragging this onboarding window — release over a highlighted tile to snap it into place instantly."
     }
 }
