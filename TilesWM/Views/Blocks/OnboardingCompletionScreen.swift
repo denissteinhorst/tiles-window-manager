@@ -17,8 +17,8 @@ struct OnboardingCompletionScreen: View {
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(.horizontal, 28)
-        .padding(.vertical, 20)
+        .padding(.horizontal, 36)
+        .padding(.vertical, 24)
         .transition(.opacity.combined(with: .scale))
         .onAppear {
             withAnimation(.easeInOut(duration: 3.2).repeatForever(autoreverses: true)) {
@@ -39,7 +39,7 @@ struct OnboardingCompletionScreen: View {
                     .font(.system(size: 30, weight: .bold, design: .rounded))
                     .multilineTextAlignment(.center)
 
-                Text("🟢Thanks for adding TilesWM to your toolkit. With the onboarding behind you, it's time to craft advanced profiles, tweak every setting, and experience the complete feature set to unlock TilesWM's full potential.")
+                Text("🟢Thanks for adding TilesWM to your toolkit. With the onboarding behind you, it's time to craft advanced profiles, tweak the settings to your liking, and experience the complete feature set to unlock TilesWM's full potential.")
                     .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -69,6 +69,8 @@ struct OnboardingCompletionScreen: View {
                 )
             }
 
+            footnote
+
             Button("🟢Let's go!") {
                 onPrimaryAction()
             }
@@ -91,7 +93,7 @@ struct OnboardingCompletionScreen: View {
         )
         .overlay(celebrationHalo, alignment: .top)
         .shadow(color: accent.opacity(0.18), radius: 32, x: 0, y: 24)
-        .frame(maxWidth: min(600, Theme.Window.onboarding.width - 120))
+        .frame(maxWidth: min(720, Theme.Window.onboarding.width - 80))
     }
 
     private var celebrationBadge: some View {
@@ -196,6 +198,16 @@ struct OnboardingCompletionScreen: View {
         } else {
             NSCursor.pop()
         }
+    }
+
+    private var footnote: some View {
+        Text("🟢Access these resources at any time from the Tiles menu → About.")
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
+            .lineSpacing(1.5)
+            .padding(.top, 2)
+            .padding(.horizontal, 24)
     }
 }
 
