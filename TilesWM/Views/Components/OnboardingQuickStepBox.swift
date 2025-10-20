@@ -13,6 +13,7 @@ struct OnboardingQuickStepBox: View {
     let accent: Color
     var isActive: Bool = false
     var isComplete: Bool = false
+    var isUnlocked: Bool = true
     var isInactive: Bool = false
     var animationsDisabled: Bool = false
     var disabled: Bool = false
@@ -22,6 +23,7 @@ struct OnboardingQuickStepBox: View {
     var permissionRows: [OnboardingPermissionRow.Model] = []
     var displayMode: DisplayMode = .expanded
     var fixedHeight: CGFloat? = nil
+    var onBadgeTapped: (() -> Void)? = nil
 
     @Environment(\.colorScheme) private var colorScheme
 
@@ -169,10 +171,11 @@ struct OnboardingQuickStepBox: View {
     }
 
     private var stepGradient: LinearGradient {
-        LinearGradient(
+        let baseColor = isUnlocked ? accent : Color.gray
+        return LinearGradient(
             colors: [
-                accent,
-                accent.opacity(0.6)
+                baseColor,
+                baseColor.opacity(0.6)
             ],
             startPoint: .top,
             endPoint: .bottom
@@ -181,28 +184,40 @@ struct OnboardingQuickStepBox: View {
 
     @ViewBuilder
     private var stepBadge: some View {
-        if isComplete {
-            Image(systemName: "checkmark")
-                .font(.system(size: 16, weight: .bold, design: .rounded))
-                .foregroundStyle(Color.white)
-                .frame(width: 34, height: 34)
-                .background(
-                    Circle()
-                        .fill(Color.green)
-                )
-                .shadow(color: Color.green.opacity(0.5), radius: 10, x: 0, y: 8)
-                .accessibilityLabel(Text("🟢Step \(index) completed"))
+        let badge = Group {
+            if isComplete {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 16, weight: .bold, design: .rounded))
+                    .foregroundStyle(Color.white)
+                    .frame(width: 34, height: 34)
+                    .background(
+                        Circle()
+                            .fill(Color.green)
+                    )
+                    .shadow(color: Color.green.opacity(0.5), radius: 10, x: 0, y: 8)
+                    .accessibilityLabel(Text("🟢Step \(index) completed"))
+            } else {
+                Text("\(index)")
+                    .font(.system(size: 16, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .frame(width: 34, height: 34)
+                    .background(
+                        Circle()
+                            .fill(stepGradient)
+                    )
+                    .shadow(color: (isUnlocked ? accent : Color.gray).opacity(0.5), radius: 10, x: 0, y: 8)
+                    .accessibilityLabel(Text(isUnlocked ? "🟢Step \(index) active" : "🟢Step \(index) locked"))
+            }
+        }
+
+        if let onBadgeTapped = onBadgeTapped {
+            Button(action: onBadgeTapped) {
+                badge
+            }
+            .buttonStyle(.plain)
+            .help("Click to view this step")
         } else {
-            Text("\(index)")
-                .font(.system(size: 16, weight: .bold, design: .rounded))
-                .foregroundStyle(.white)
-                .frame(width: 34, height: 34)
-                .background(
-                    Circle()
-                        .fill(stepGradient)
-                )
-                .shadow(color: accent.opacity(0.5), radius: 10, x: 0, y: 8)
-                .accessibilityLabel(Text("🟢Step \(index) active"))
+            badge
         }
     }
 

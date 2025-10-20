@@ -13,13 +13,26 @@ struct OnboardingQuickStepper: View {
     let onOpenProfiles: () -> Void
     let utilityKey: UtilityKey
 
+    @State private var selectedStep: Int? = nil
+
     private var step1Complete: Bool { coreSetupComplete }
     private var step2Complete: Bool { hasProfileWithTiles }
 
-    private var activeStep: Int {
+    // Track which steps have been unlocked (become available at least once)
+    private var step1Unlocked: Bool { true } // Always unlocked
+    private var step2Unlocked: Bool { step1Complete }
+    private var step3Unlocked: Bool { step2Complete }
+
+    // Active step based on progress
+    private var progressStep: Int {
         if !step1Complete { return 1 }
         if !step2Complete { return 2 }
         return 3
+    }
+
+    // Currently displayed step (can be manually selected or follows progress)
+    private var activeStep: Int {
+        selectedStep ?? progressStep
     }
 
     private var effectiveAnimationsDisabled: Bool { disableAnimations || !isFocused }
@@ -46,10 +59,12 @@ struct OnboardingQuickStepper: View {
                 accent: accent,
                 isActive: isFocused && activeStep == 1,
                 isComplete: step1Complete,
+                isUnlocked: step1Unlocked,
                 animationsDisabled: effectiveAnimationsDisabled,
                 permissionRows: permissionRows,
                 displayMode: activeStep == 1 ? .expanded : .collapsed,
-                fixedHeight: targetHeight
+                fixedHeight: targetHeight,
+                onBadgeTapped: { selectedStep = 1 }
             )
             .frame(width: widthForStep(1), alignment: .topLeading)
 
@@ -60,13 +75,15 @@ struct OnboardingQuickStepper: View {
                 accent: accent,
                 isActive: isFocused && activeStep == 2,
                 isComplete: step2Complete,
-                isInactive: (!step1Complete) || step2Complete,
+                isUnlocked: step2Unlocked,
+                isInactive: !step2Unlocked,
                 animationsDisabled: effectiveAnimationsDisabled,
-                disabled: (!step1Complete) || step2Complete,
+                disabled: !step2Unlocked,
                 primaryButtonTitle: "🟢Open Profiles",
                 primaryAction: onOpenProfiles,
                 displayMode: activeStep == 2 ? .expanded : .collapsed,
-                fixedHeight: targetHeight
+                fixedHeight: targetHeight,
+                onBadgeTapped: step2Unlocked ? { selectedStep = 2 } : nil
             )
             .frame(width: widthForStep(2), alignment: .topLeading)
 
@@ -77,7 +94,8 @@ struct OnboardingQuickStepper: View {
                 accent: accent,
                 isActive: isFocused && activeStep == 3,
                 isComplete: step3Completed,
-                isInactive: !hasProfile,
+                isUnlocked: step3Unlocked,
+                isInactive: !step3Unlocked,
                 animationsDisabled: effectiveAnimationsDisabled,
                 accessory: AnyView(
                     VStack(alignment: .leading, spacing: 2) {
@@ -90,7 +108,8 @@ struct OnboardingQuickStepper: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 ),
                 displayMode: activeStep == 3 ? .expanded : .collapsed,
-                fixedHeight: targetHeight
+                fixedHeight: targetHeight,
+                onBadgeTapped: step3Unlocked ? { selectedStep = 3 } : nil
             )
             .frame(width: widthForStep(3), alignment: .topLeading)
         }
@@ -101,6 +120,12 @@ struct OnboardingQuickStepper: View {
         .animation(animationStyle, value: step1Complete)
         .animation(animationStyle, value: step2Complete)
         .animation(animationStyle, value: step3Completed)
+        .onChange(of: progressStep) { oldProgress, newProgress in
+            // Auto-advance to new progress step when progress changes
+            if selectedStep == nil || (selectedStep ?? 0) < newProgress {
+                selectedStep = nil
+            }
+        }
     }
 
     private var animationStyle: Animation? {
