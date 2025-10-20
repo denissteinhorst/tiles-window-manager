@@ -148,7 +148,7 @@ struct OnboardingQuickStepper: View {
                     step3InstructionText
                         .font(.system(size: 13))
                         .foregroundStyle(.secondary)
-                        .lineSpacing(2)
+                        .lineSpacing(4)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 ),
@@ -240,7 +240,7 @@ private extension OnboardingQuickStepper {
         renderer.scale = NSScreen.main?.backingScaleFactor ?? 2
 
         if let image = renderer.nsImage {
-            return Text(Image(nsImage: image)).baselineOffset(-1)
+            return Text(Image(nsImage: image)).baselineOffset(-0.5)
         }
 #endif
         return nil
