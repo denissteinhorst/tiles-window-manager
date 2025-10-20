@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import UserNotifications
+import ServiceManagement
 
 // Unified right-side column alignment used across all menu rows.
 // This matches the visual column where the "Active" indicator ends (just before the divider).
@@ -189,6 +190,33 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
         // Ensure the status item references the refreshed menu instance (safe no-op after first assignment).
         statusItem.menu = menu
+        menu.update()
+    }
+
+    private func refreshAutostartSnapshot() {
+        guard #available(macOS 13.0, *) else {
+            if autostartState != .unavailable {
+                autostartState = .unavailable
+            }
+            return
+        }
+
+        let current = SMAppService.mainApp.status
+        let mapped: AutostartService.State
+        switch current {
+        case .enabled:
+            mapped = .enabled
+        case .requiresApproval:
+            mapped = .requiresApproval
+        case .notRegistered:
+            mapped = .disabled
+        default:
+            mapped = .unknown
+        }
+
+        if autostartState != mapped {
+            autostartState = mapped
+        }
     }
 
     private var shouldShowAutostartPrompt: Bool {
@@ -462,14 +490,27 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
     // MARK: - NSMenuDelegate
     func menuWillOpen(_ menu: NSMenu) {
-        autostartService.refreshStatus()
-        notificationService.refreshAuthorizationStatus { [weak self] _ in
-            self?.rebuildMenu()
+        refreshAutostartSnapshot()
+
+        if notificationAuthorizationStatus != notificationService.authorizationStatus {
+            notificationAuthorizationStatus = notificationService.authorizationStatus
         }
-        // Ensure menu is always up-to-date just before opening
+
+        notificationService.refreshAuthorizationStatus { [weak self] status in
+            guard let self else { return }
+            if self.notificationAuthorizationStatus != status {
+                self.notificationAuthorizationStatus = status
+                self.rebuildMenu()
+            }
+        }
+
+        autostartService.refreshStatus()
+
+        // Ensure the initial presentation reflects the latest known states immediately.
         rebuildMenu()
-    // Only refresh connection status if needed; avoid mutating saved geometry on open
-    // profileController.updateMonitorStatus()
+
+        // Only refresh connection status if needed; avoid mutating saved geometry on open
+        // profileController.updateMonitorStatus()
     }
     func menuDidClose(_ menu: NSMenu) {
         profileController.finalizeEdits()
