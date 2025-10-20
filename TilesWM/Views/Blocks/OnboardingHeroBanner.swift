@@ -70,9 +70,10 @@ struct OnboardingHeroBanner: View {
             .aspectRatio(1, contentMode: .fit)
             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
             .shadow(color: .black.opacity(0.1), radius: 8, x: 0, y: 4)
-            .onTapGesture {
-                onHeroIconTapped()
-            }
-            .onHoverShowPointer()
+            // - skips the whole onboarding flow to reveal the final state
+            // .onTapGesture {
+            //     onHeroIconTapped()
+            // }
+            // .onHoverShowPointer()
     }
 }
