@@ -584,11 +584,13 @@ private struct ProfileManagerRow: View {
             }
         } label: {
             Image(systemName: "key.fill")
-                .font(.system(size: 14, weight: .medium))
+                .renderingMode(.template)
+                .font(.system(size: 14))
+                .fontWeight(.medium)
                 .foregroundColor(.secondary)
-                .frame(width: 24, height: 24)
         }
         .menuStyle(.borderlessButton)
+        .tint(.secondary)
         .frame(width: 24, height: 24)
         .contentShape(Rectangle())
         .help(utilityMenuHelpText)
@@ -609,11 +611,13 @@ private struct ProfileManagerRow: View {
             }
         } label: {
             Image(systemName: "paintpalette.fill")
-                .font(.system(size: 14, weight: .medium))
+                .renderingMode(.template)
+                .font(.system(size: 14))
+                .fontWeight(.medium)
                 .foregroundColor(.secondary)
-                .frame(width: 24, height: 24)
         }
         .menuStyle(.borderlessButton)
+        .tint(.secondary)
         .frame(width: 24, height: 24)
         .contentShape(Rectangle())
         .help(accentMenuHelpText)
