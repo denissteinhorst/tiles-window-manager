@@ -184,18 +184,8 @@ struct OnboardingQuickStepBox: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
 
                         if let label = primaryButtonTitle, let action = primaryAction {
-                            Button(action: action) {
-                                Image(systemName: "folder.badge.gearshape")
-                                    .font(.system(size: 22, weight: .medium))
-                                    .foregroundStyle(.white)
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .buttonBorderShape(.roundedRectangle(radius: 12))
-                            .tint(isActive ? accent : accent.opacity(0.45))
-                            .disabled(disabled)
-                            .help(label)
-                            .frame(width: 60, height: 60)
-                            .padding(.trailing, 8)
+                            squareActionButton(size: 60, label: label, action: action)
+                                .padding(.trailing, 8)
                         }
                     }
                 } else {
@@ -237,13 +227,7 @@ struct OnboardingQuickStepBox: View {
                     .frame(maxWidth: .infinity)
             }
 
-            if let footnote = footnote, !footnote.isEmpty {
-                Text(footnote)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 6)
-            }
+            // Footnote intentionally removed from rendering per product decision
         }
     }
 
@@ -367,15 +351,28 @@ private extension OnboardingQuickStepBox {
         if size <= 1 {
             Color.clear.frame(width: 1, height: 1)
         } else {
+            // Make the button wider so the text fits better while keeping height exact
+            let widthFactor: CGFloat = 1.6
+            let buttonWidth: CGFloat = max(size, size * widthFactor)
             Button(action: action) {
-                Image(systemName: "folder.badge.gearshape")
-                    .font(.system(size: max(16, size * 0.35), weight: .medium))
-                    .foregroundStyle(Color.white)
-                    .frame(width: size, height: size)
-                    .background(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill((isActive ? accent : accent.opacity(0.45)))
-                    )
+                VStack(spacing: 6) {
+                    Image(systemName: "folder.badge.gearshape")
+                        .font(.system(size: max(14, size * 0.32), weight: .semibold))
+                        .foregroundStyle(Color.white)
+                        .accessibilityHidden(true)
+
+                    // Fit the title in 1 line if possible, scale down as needed
+                    Text(label.replacingOccurrences(of: "🟢", with: "").trimmingCharacters(in: .whitespacesAndNewlines))
+                        .font(.system(size: max(9, size * 0.18), weight: .semibold))
+                        .foregroundStyle(Color.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                }
+                .frame(width: buttonWidth, height: size)
+                .background(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill((isActive ? accent : accent.opacity(0.45)))
+                )
             }
             .buttonStyle(.plain) // avoid intrinsic paddings from bordered styles
             .disabled(disabled)
