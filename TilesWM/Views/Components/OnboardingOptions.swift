@@ -11,8 +11,8 @@ struct OnboardingOptions: View {
             Divider()
                 .opacity(0.35)
                 .padding(.horizontal, 40)
-                .padding(.top, 8)
-                .padding(.bottom, 22)
+                .padding(.top, 6)
+                .padding(.bottom, 24)
 
             HStack(alignment: .bottom, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
@@ -45,8 +45,11 @@ struct OnboardingOptions: View {
                 Button("🟢Skip Onboarding") {
                     onSkip()
                 }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .tint(Color.secondary.opacity(0.55))
+                .help("Skip the onboarding for now")
                 .controlSize(.large)
-                .keyboardShortcut(.defaultAction)
                 .padding(.trailing, 40)
             }
         }
