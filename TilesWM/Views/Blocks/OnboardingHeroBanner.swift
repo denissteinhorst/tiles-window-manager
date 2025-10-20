@@ -39,8 +39,8 @@ struct OnboardingHeroBanner: View {
             .padding(8)
 
             heroIcon
-                .frame(width: 180, height: 180)
-                .padding(16)
+                .frame(width: 154, height: 154)
+                .padding(32)
         }
         .background(
             RoundedRectangle(cornerRadius: 22, style: .continuous)
@@ -51,7 +51,7 @@ struct OnboardingHeroBanner: View {
                 .stroke(accent.opacity(0.12), lineWidth: 1)
         )
         .shadow(color: accent.opacity(0.12), radius: 18, x: 0, y: 12)
-        .padding(.top, -16)
+        .padding(.top, 12)
         .padding(.horizontal, 36)
         .padding(.bottom, 0)
     }

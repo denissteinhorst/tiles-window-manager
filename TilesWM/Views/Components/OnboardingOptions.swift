@@ -11,8 +11,8 @@ struct OnboardingOptions: View {
             Divider()
                 .opacity(0.35)
                 .padding(.horizontal, 40)
-                .padding(.top, 18)
-                .padding(.bottom, 24)
+                .padding(.top, 8)
+                .padding(.bottom, 22)
 
             HStack(alignment: .bottom, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
@@ -21,7 +21,7 @@ struct OnboardingOptions: View {
                     }
                     .toggleStyle(.checkbox)
                     .font(.system(size: 13))
-                    .padding(.bottom, 8)
+                    .padding(.bottom, 4)
 
                     HStack(alignment: .center, spacing: 10) {
                         Toggle(isOn: $doNotShowAgain) {
@@ -47,9 +47,9 @@ struct OnboardingOptions: View {
                 }
                 .controlSize(.large)
                 .keyboardShortcut(.defaultAction)
-                .padding(.trailing, 28)
+                .padding(.trailing, 40)
             }
         }
-        .padding(.bottom, 12)
+        .padding(.bottom, 30)
     }
 }
