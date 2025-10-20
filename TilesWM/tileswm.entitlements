@@ -2,13 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- RESIZING OF WINDOWS / RECOGNIZING WINDOWS AND HOTKEYS -->
 	<key>com.apple.security.accessibility</key>
 	<true/>
-	<!-- OPEN AX PERMISSION REQUEST SYSTEM PROMPT -->
-	<key>com.apple.security.temporary-exception.mach-lookup.global-name</key>
-	<array>
-		<string>com.apple.universalaccessAuthWarn</string>
-	</array>
 </dict>
 </plist>
