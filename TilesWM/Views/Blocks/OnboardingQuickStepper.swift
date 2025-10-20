@@ -61,7 +61,7 @@ struct OnboardingQuickStepper: View {
         let contentWidth = max(usableWidth - (wrapperPadding * 2), 0)
         let collapsedWidth = min(max(108, contentWidth * 0.18), contentWidth / 2.4)
         let expandedWidth = max(contentWidth - (collapsedWidth * 2) - (spacing * 2), collapsedWidth)
-    let targetHeight: CGFloat = 224
+    let targetHeight: CGFloat = 200
     let step3Detail = step3InstructionString
 
         let widthForStep: (Int) -> CGFloat = { index in
@@ -164,7 +164,8 @@ struct OnboardingQuickStepper: View {
                             .accessibilityHidden(true)
                         Spacer(minLength: 0)
                     }
-                    .padding(.top, 4)
+                    .padding(.top, 8)
+                    .clipped()
                     .padding(.leading, -32)
                 ),
                 displayMode: activeStep == 3 ? .expanded : .collapsed,
