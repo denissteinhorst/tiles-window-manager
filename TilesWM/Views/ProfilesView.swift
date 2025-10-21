@@ -27,11 +27,12 @@ struct ProfilesView: View {
                 .padding(.top, 4)
         }
         .padding(16)
+        .instantTooltipHost()
         .transaction { tx in
             if globalStore.animationsDisabled { tx.disablesAnimations = true }
         }
-    .onAppear { registerTabMonitor() }
-    .onDisappear { unregisterTabMonitor() }
+        .onAppear { registerTabMonitor() }
+        .onDisappear { unregisterTabMonitor() }
     }
 
     private var header: some View {
@@ -334,6 +335,9 @@ private struct ProfileManagerRow: View {
         }
         return "🟢Use global accent color"
     }
+    private var deleteTooltipText: String {
+        isCommandKeyPressed ? "🟢Delete instantly" : "🟢Hold mouse button to delete (or hold ⌘ and click)"
+    }
 
     init(profile: Profile,
          controller: ProfileListViewController,
@@ -487,10 +491,11 @@ private struct ProfileManagerRow: View {
 
                             }
                             .buttonStyle(.plain)
-                            .help("🟢Open Profile Editor")
+                            .instantTooltip("🟢Open Profile Editor")
                             .frame(width: 24, height: 24)
                             .pointerOnHover()
                             .contentShape(Rectangle())
+                            .accessibilityLabel(Text("Open Profile Editor"))
                             // Overlay glow when the controller requests a hint for this profile
                             if controller.highlightEditorIconProfileId == profile.id {
                                 if !globalStore.suppressOnboarding {
@@ -521,10 +526,10 @@ private struct ProfileManagerRow: View {
                             .foregroundColor(.secondary)
                     }
                     .buttonStyle(.plain)
-                    .help("🟢Duplicate this profile")
+                    .instantTooltip("🟢Duplicate this profile")
                     .frame(width: 24, height: 24)
                     .opacity(isUnavailable ? 0.85 : 1)
-                    .accessibilityLabel("🟢Duplicate Profile")
+                    .accessibilityLabel(Text("Duplicate Profile"))
                     .pointerOnHover()
                     deleteButton
                         .pointerOnHover()
@@ -558,6 +563,8 @@ private struct ProfileManagerRow: View {
 
     @ViewBuilder
     private func moveButton(systemName: String, isEnabled: Bool, action: @escaping () -> Void, accessibilityLabel: String) -> some View {
+        let tooltip = isEnabled ? accessibilityLabel : "🟢Reorder not available"
+        let accessibilityText = tooltip.replacingOccurrences(of: "🟢", with: "")
         Button(action: action) {
             Image(systemName: systemName)
                 .font(.system(size: 12, weight: .regular))
@@ -567,7 +574,8 @@ private struct ProfileManagerRow: View {
         .buttonStyle(.plain)
         .disabled(!isEnabled)
         .foregroundColor(isEnabled ? .secondary : Color.secondary.opacity(0.4))
-        .help(isEnabled ? accessibilityLabel : "🟢Reorder not available")
+        .instantTooltip(tooltip)
+        .accessibilityLabel(Text(accessibilityText))
     }
 
     private var utilityKeyMenu: some View {
@@ -593,9 +601,10 @@ private struct ProfileManagerRow: View {
         .tint(.secondary)
         .frame(width: 24, height: 24)
         .contentShape(Rectangle())
-        .help(utilityMenuHelpText)
+        .instantTooltip(utilityMenuHelpText)
         .opacity(isUnavailable ? 0.85 : 1)
-        .accessibilityLabel("🟢Utility key override menu")
+        .accessibilityLabel(Text("Utility key override menu"))
+        .accessibilityHint(Text(utilityMenuHelpText.replacingOccurrences(of: "🟢", with: "")))
     }
 
     private var accentColorMenu: some View {
@@ -617,8 +626,9 @@ private struct ProfileManagerRow: View {
         .menuIndicator(.hidden)
         .tint(.secondary)
         .frame(width: 24, height: 24)
-        .help(accentMenuHelpText)
-        .accessibilityLabel("🟢Accent color override menu")
+        .instantTooltip(accentMenuHelpText)
+        .accessibilityLabel(Text("Accent color override menu"))
+        .accessibilityHint(Text(accentMenuHelpText.replacingOccurrences(of: "🟢", with: "")))
     }
 
     @ViewBuilder
@@ -700,7 +710,9 @@ private struct ProfileManagerRow: View {
                 if isDeletionActive { cancelDeletion() }
             }
         }, perform: {})
-        .help(isCommandKeyPressed ? "🟢Delete instantly" : "🟢Hold mouse button to delete (or hold ⌘ and click)")
+        .instantTooltip(deleteTooltipText)
+        .accessibilityLabel(Text("Delete profile"))
+        .accessibilityHint(Text(deleteTooltipText.replacingOccurrences(of: "🟢", with: "")))
     }
 
     // MARK: - Actions

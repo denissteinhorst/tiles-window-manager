@@ -19,7 +19,8 @@ struct HoverableIcon: View {
             .onHover { hovering in
                 isHovered = hovering
             }
-            .help(tooltip)
+            .instantTooltip(tooltip)
             .contentShape(Rectangle())
+            .accessibilityLabel(Text(tooltip.replacingOccurrences(of: "🟢", with: "")))
     }
 }

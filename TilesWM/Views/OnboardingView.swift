@@ -61,6 +61,7 @@ struct OnboardingView: View {
                 }
             }
         }
+        .instantTooltipHost()
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
         .onAppear {
             installEscMonitorIfNeeded()
