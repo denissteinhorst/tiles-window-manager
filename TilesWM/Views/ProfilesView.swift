@@ -583,7 +583,7 @@ private struct ProfileManagerRow: View {
                 }
             }
         } label: {
-            Image(systemName: "key.fill")
+            Image(systemName: "key")
                 .renderingMode(.template)
                 .font(.system(size: 14))
                 .fontWeight(.medium)
@@ -610,7 +610,7 @@ private struct ProfileManagerRow: View {
                 }
             }
         } label: {
-            Image(systemName: "paintpalette.fill")
+            Image(systemName: "paintpalette")
                 .renderingMode(.template)
                 .font(.system(size: 14))
                 .fontWeight(.medium)
