@@ -590,6 +590,7 @@ private struct ProfileManagerRow: View {
                 .foregroundColor(.secondary)
         }
         .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
         .tint(.secondary)
         .frame(width: 24, height: 24)
         .contentShape(Rectangle())
@@ -617,6 +618,7 @@ private struct ProfileManagerRow: View {
                 .foregroundColor(.secondary)
         }
         .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
         .tint(.secondary)
         .frame(width: 24, height: 24)
         .contentShape(Rectangle())
