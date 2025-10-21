@@ -24,7 +24,7 @@ final class DatabaseService {
     static let shared = DatabaseService()
 
     private enum SchemaVersion: Int64 {
-        case v1 = 1, v2 = 2, v3 = 3, v4 = 4, v5 = 5, v6 = 6, v7 = 7, v8 = 8, v9 = 9, v10 = 10, v11 = 11, v12 = 12
+        case current = 1
     }
 
     private let fileManager = FileManager.default
@@ -559,79 +559,27 @@ final class DatabaseService {
     private func applyMigrationsIfNeeded() throws {
         try writerQueue.sync {
             try pool.withWriter { db in
+                let currentVersion = SchemaVersion.current.rawValue
                 let userVersion = try (db.scalar("PRAGMA user_version") as? Int64) ?? 0
-                var currentVersion = userVersion
 
-                if currentVersion < SchemaVersion.v1.rawValue {
-                    try createSchemaV1(using: db)
+                if userVersion != currentVersion {
+                    if userVersion != 0 {
+                        try dropExistingSchema(using: db)
+                    }
+                    try createCurrentSchema(using: db)
                     try insertSettings(AppSettings.defaults(), using: db)
-                    currentVersion = SchemaVersion.v1.rawValue
-                    try db.run("PRAGMA user_version = \(SchemaVersion.v1.rawValue)")
+                    try db.run("PRAGMA user_version = \(currentVersion)")
+                    return
                 }
 
-                if currentVersion < SchemaVersion.v2.rawValue {
-                    try migrateSchemaToV2(using: db)
-                    currentVersion = SchemaVersion.v2.rawValue
-                    try db.run("PRAGMA user_version = \(SchemaVersion.v2.rawValue)")
-                }
-
-                if currentVersion < SchemaVersion.v3.rawValue {
-                    try migrateSchemaToV3(using: db)
-                    currentVersion = SchemaVersion.v3.rawValue
-                    try db.run("PRAGMA user_version = \(SchemaVersion.v3.rawValue)")
-                }
-                // v4: Invalidate legacy profiles that stored global coordinates. We simply wipe profiles once.
-                if currentVersion < SchemaVersion.v4.rawValue {
-                    try invalidateLegacyProfiles(using: db)
-                    currentVersion = SchemaVersion.v4.rawValue
-                    try db.run("PRAGMA user_version = \(SchemaVersion.v4.rawValue)")
-                }
-                // v5: Remove legacy per-profile accent column; v11 reintroduces scoped overrides with new columns.
-                if currentVersion < SchemaVersion.v5.rawValue {
-                    try migrateSchemaToV5_RemoveProfileAccent(using: db)
-                    currentVersion = SchemaVersion.v5.rawValue
-                    try db.run("PRAGMA user_version = \(SchemaVersion.v5.rawValue)")
-                }
-                if currentVersion < SchemaVersion.v6.rawValue {
-                    try migrateSchemaToV6_AddAdvancedDebugActivation(using: db)
-                    currentVersion = SchemaVersion.v6.rawValue
-                    try db.run("PRAGMA user_version = \(SchemaVersion.v6.rawValue)")
-                }
-                if currentVersion < SchemaVersion.v7.rawValue {
-                    try migrateSchemaToV7_AddGeneralShortcut(using: db)
-                    currentVersion = SchemaVersion.v7.rawValue
-                    try db.run("PRAGMA user_version = \(SchemaVersion.v7.rawValue)")
-                }
-                if currentVersion < SchemaVersion.v8.rawValue {
-                    try migrateSchemaToV8_AddOnboardingFlag(using: db)
-                    currentVersion = SchemaVersion.v8.rawValue
-                    try db.run("PRAGMA user_version = \(SchemaVersion.v8.rawValue)")
-                }
-                if currentVersion < SchemaVersion.v9.rawValue {
-                    try migrateSchemaToV9_AddAnimationsDisabled(using: db)
-                    currentVersion = SchemaVersion.v9.rawValue
-                    try db.run("PRAGMA user_version = \(SchemaVersion.v9.rawValue)")
-                }
-                if currentVersion < SchemaVersion.v10.rawValue {
-                    try migrateSchemaToV10_ReplaceProfileShortcuts(using: db)
-                    currentVersion = SchemaVersion.v10.rawValue
-                    try db.run("PRAGMA user_version = \(SchemaVersion.v10.rawValue)")
-                }
-                if currentVersion < SchemaVersion.v11.rawValue {
-                    try migrateSchemaToV11_AddProfilePreferenceOverrides(using: db)
-                    currentVersion = SchemaVersion.v11.rawValue
-                    try db.run("PRAGMA user_version = \(SchemaVersion.v11.rawValue)")
-                }
-                if currentVersion < SchemaVersion.v12.rawValue {
-                    try migrateSchemaToV12_AddDeactivationKey(using: db)
-                    currentVersion = SchemaVersion.v12.rawValue
-                    try db.run("PRAGMA user_version = \(SchemaVersion.v12.rawValue)")
-                }
+                // Ensure schema objects exist when user_version is correct but tables were removed manually.
+                try createCurrentSchema(using: db)
+                try seedSettingsIfNeeded(using: db)
             }
         }
     }
 
-    private func createSchemaV1(using db: Connection) throws {
+    private func createCurrentSchema(using db: Connection) throws {
         try db.execute("PRAGMA foreign_keys = ON")
 
         try db.run(settingsTable.create(ifNotExists: true) { table in
@@ -705,306 +653,19 @@ final class DatabaseService {
         try db.run(debugMessagesTable.createIndex(debugDate, ifNotExists: true))
     }
 
-    private func migrateSchemaToV2(using db: Connection) throws {
-        var existingColumns: Set<String> = []
-        for row in try db.prepare("PRAGMA table_info(settings)") {
-            if let name = row[1] as? String {
-                existingColumns.insert(name)
-            }
-        }
-
-        if !existingColumns.contains("settings_view_height") {
-            try db.run("ALTER TABLE settings ADD COLUMN settings_view_height REAL")
-        }
-        if !existingColumns.contains("settings_view_position") {
-            try db.run("ALTER TABLE settings ADD COLUMN settings_view_position TEXT")
-        }
+    private func dropExistingSchema(using db: Connection) throws {
+        try db.run(tilesTable.drop(ifExists: true))
+        try db.run(monitorsTable.drop(ifExists: true))
+        try db.run(profilesTable.drop(ifExists: true))
+        try db.run(settingsTable.drop(ifExists: true))
+        try db.run(debugMessagesTable.drop(ifExists: true))
     }
 
-    private func migrateSchemaToV3(using db: Connection) throws {
-        var hasSettingsViewTab = false
-        for row in try db.prepare("PRAGMA table_info(settings)") {
-            if let name = row[1] as? String, name == "settings_view_tab" {
-                hasSettingsViewTab = true
-                break
-            }
+    private func seedSettingsIfNeeded(using db: Connection) throws {
+        let count = try db.scalar(settingsTable.count)
+        if count == 0 {
+            try insertSettings(AppSettings.defaults(), using: db)
         }
-
-        guard hasSettingsViewTab else { return }
-
-        let tempSettingsTable = Table("settings_temp_v3")
-        try db.run(tempSettingsTable.create { table in
-            table.column(settingsId, primaryKey: true)
-            table.column(settingsAccent)
-            table.column(settingsDebounce)
-            table.column(settingsAdvancedDebug)
-            table.column(settingsBasicDebug)
-            table.column(settingsLanguage)
-            table.column(settingsOverlayOpacity)
-            table.column(settingsPreviousProfileShortcut)
-            table.column(settingsNextProfileShortcut)
-            table.column(settingsTileOverlay)
-            table.column(settingsUtilityKey)
-            table.column(settingsViewHeight)
-            table.column(settingsViewPosition)
-            table.column(settingsUpdatedAt)
-        })
-
-        try db.run(
-            """
-            INSERT INTO settings_temp_v3 (
-                id,
-                accent_color_preference,
-                debounce_delay,
-                is_advanced_debug_enabled,
-                is_basic_debug_enabled,
-                display_language,
-                overlay_opacity,
-                profile_manager_shortcut,
-                tile_overlay_opacity,
-                utility_key,
-                settings_view_height,
-                settings_view_position,
-                updated_at
-            )
-            SELECT
-                id,
-                accent_color_preference,
-                debounce_delay,
-                is_advanced_debug_enabled,
-                is_basic_debug_enabled,
-                display_language,
-                overlay_opacity,
-                profile_manager_shortcut,
-                tile_overlay_opacity,
-                utility_key,
-                settings_view_height,
-                settings_view_position,
-                updated_at
-            FROM settings
-            """
-        )
-
-    try db.run("DROP TABLE settings")
-    try db.run("ALTER TABLE settings_temp_v3 RENAME TO settings")
-    }
-
-    // v5 migration: rebuild profiles table without accent_color_preference column
-    private func migrateSchemaToV5_RemoveProfileAccent(using db: Connection) throws {
-        var hasProfileAccent = false
-        for row in try db.prepare("PRAGMA table_info(profiles)") {
-            if let name = row[1] as? String, name == "accent_color_preference" {
-                hasProfileAccent = true
-                break
-            }
-        }
-        guard hasProfileAccent else { return }
-
-        let tempProfiles = Table("profiles_temp_v5")
-        try db.run(tempProfiles.create { table in
-            table.column(profileId, primaryKey: true)
-            table.column(profileName)
-            table.column(profileOrder)
-            table.column(profileIsActive)
-            table.column(profileOverlay)
-            table.column(profileTileOverlay)
-        })
-
-        try db.run(
-            """
-            INSERT INTO profiles_temp_v5 (
-                id,
-                name,
-                display_order,
-                is_active,
-                overlay_opacity,
-                tile_overlay_opacity
-            )
-            SELECT
-                id,
-                name,
-                display_order,
-                is_active,
-                overlay_opacity,
-                tile_overlay_opacity
-            FROM profiles
-            """
-        )
-
-        try db.run("DROP TABLE profiles")
-        try db.run("ALTER TABLE profiles_temp_v5 RENAME TO profiles")
-        try db.run(profilesTable.createIndex(profileIsActive, ifNotExists: true))
-    }
-
-    private func migrateSchemaToV6_AddAdvancedDebugActivation(using db: Connection) throws {
-        var existingColumns: Set<String> = []
-        for row in try db.prepare("PRAGMA table_info(settings)") {
-            if let name = row[1] as? String {
-                existingColumns.insert(name)
-            }
-        }
-        if !existingColumns.contains("advanced_debug_activated_at") {
-            try db.run("ALTER TABLE settings ADD COLUMN advanced_debug_activated_at REAL")
-        }
-    }
-
-    private func migrateSchemaToV7_AddGeneralShortcut(using db: Connection) throws {
-        var existingColumns: Set<String> = []
-        for row in try db.prepare("PRAGMA table_info(settings)") {
-            if let name = row[1] as? String {
-                existingColumns.insert(name)
-            }
-        }
-        if !existingColumns.contains("general_settings_shortcut") {
-            try db.run("ALTER TABLE settings ADD COLUMN general_settings_shortcut TEXT")
-        }
-    }
-
-    private func migrateSchemaToV8_AddOnboardingFlag(using db: Connection) throws {
-        var existingColumns: Set<String> = []
-        for row in try db.prepare("PRAGMA table_info(settings)") {
-            if let name = row[1] as? String {
-                existingColumns.insert(name)
-            }
-        }
-        if !existingColumns.contains("suppress_onboarding") {
-            try db.run("ALTER TABLE settings ADD COLUMN suppress_onboarding INTEGER NOT NULL DEFAULT 0")
-            let defaultValue = DefaultConfiguration.suppressOnboarding ? 1 : 0
-            try db.run(settingsTable.update(settingsSuppressOnboarding <- (defaultValue != 0)))
-        }
-    }
-
-    private func migrateSchemaToV9_AddAnimationsDisabled(using db: Connection) throws {
-        var existingColumns: Set<String> = []
-        for row in try db.prepare("PRAGMA table_info(settings)") {
-            if let name = row[1] as? String {
-                existingColumns.insert(name)
-            }
-        }
-        if !existingColumns.contains("animations_disabled") {
-            try db.run("ALTER TABLE settings ADD COLUMN animations_disabled INTEGER NOT NULL DEFAULT 0")
-            let defaultValue = DefaultConfiguration.animationsDisabled ? 1 : 0
-            try db.run(settingsTable.update(settingsAnimationsDisabled <- (defaultValue != 0)))
-        }
-    }
-
-    private func migrateSchemaToV10_ReplaceProfileShortcuts(using db: Connection) throws {
-        var existingColumns: Set<String> = []
-        for row in try db.prepare("PRAGMA table_info(settings)") {
-            if let name = row[1] as? String {
-                existingColumns.insert(name)
-            }
-        }
-
-        let hasPrevious = existingColumns.contains("previous_profile_shortcut")
-        let hasNext = existingColumns.contains("next_profile_shortcut")
-
-        guard !hasPrevious || !hasNext else { return }
-
-        let tempSettings = Table("settings_temp_v10")
-        try db.run(tempSettings.create { table in
-            table.column(settingsId, primaryKey: true)
-            table.column(settingsAccent)
-            table.column(settingsDebounce)
-            table.column(settingsAdvancedDebug)
-            table.column(settingsAdvancedDebugActivatedAt)
-            table.column(settingsBasicDebug)
-            table.column(settingsLanguage)
-            table.column(settingsOverlayOpacity)
-            table.column(settingsPreviousProfileShortcut)
-            table.column(settingsNextProfileShortcut)
-            table.column(settingsTileOverlay)
-            table.column(settingsUtilityKey)
-            table.column(settingsViewHeight)
-            table.column(settingsViewPosition)
-            table.column(settingsSuppressOnboarding, defaultValue: DefaultConfiguration.suppressOnboarding)
-            table.column(settingsAnimationsDisabled, defaultValue: DefaultConfiguration.animationsDisabled)
-            table.column(settingsUpdatedAt)
-        })
-
-        try db.run(
-            """
-            INSERT INTO settings_temp_v10 (
-                id,
-                accent_color_preference,
-                debounce_delay,
-                is_advanced_debug_enabled,
-                advanced_debug_activated_at,
-                is_basic_debug_enabled,
-                display_language,
-                overlay_opacity,
-                previous_profile_shortcut,
-                next_profile_shortcut,
-                tile_overlay_opacity,
-                utility_key,
-                settings_view_height,
-                settings_view_position,
-                suppress_onboarding,
-                animations_disabled,
-                updated_at
-            )
-            SELECT
-                id,
-                accent_color_preference,
-                debounce_delay,
-                is_advanced_debug_enabled,
-                advanced_debug_activated_at,
-                is_basic_debug_enabled,
-                display_language,
-                overlay_opacity,
-                general_settings_shortcut,
-                profile_manager_shortcut,
-                tile_overlay_opacity,
-                utility_key,
-                settings_view_height,
-                settings_view_position,
-                suppress_onboarding,
-                animations_disabled,
-                updated_at
-            FROM settings
-            """
-        )
-
-        try db.run("DROP TABLE settings")
-        try db.run("ALTER TABLE settings_temp_v10 RENAME TO settings")
-    }
-
-    private func migrateSchemaToV11_AddProfilePreferenceOverrides(using db: Connection) throws {
-        var existingColumns: Set<String> = []
-        for row in try db.prepare("PRAGMA table_info(profiles)") {
-            if let name = row[1] as? String {
-                existingColumns.insert(name)
-            }
-        }
-        if !existingColumns.contains("utility_key_override") {
-            try db.run("ALTER TABLE profiles ADD COLUMN utility_key_override TEXT")
-        }
-        if !existingColumns.contains("accent_color_override") {
-            try db.run("ALTER TABLE profiles ADD COLUMN accent_color_override TEXT")
-        }
-    }
-
-    private func migrateSchemaToV12_AddDeactivationKey(using db: Connection) throws {
-        var existingColumns: Set<String> = []
-        for row in try db.prepare("PRAGMA table_info(settings)") {
-            if let name = row[1] as? String {
-                existingColumns.insert(name)
-            }
-        }
-        if !existingColumns.contains("deactivation_key") {
-            try db.run("ALTER TABLE settings ADD COLUMN deactivation_key TEXT")
-        }
-    }
-
-    /// Remove all existing profiles as they may contain global coordinates. This is a one-time cleanup.
-    private func invalidateLegacyProfiles(using db: Connection) throws {
-        try db.transaction {
-            try db.run(tilesTable.delete())
-            try db.run(monitorsTable.delete())
-            try db.run(profilesTable.delete())
-        }
-        recordDebugEvent(source: "DatabaseService", message: "Legacy profiles invalidated (coordinate system change)", group: "Migration")
-        NotificationCenter.default.post(name: .databaseProfilesDidChange, object: nil)
     }
 
     private func insertSettings(_ settings: AppSettings, using db: Connection) throws {
