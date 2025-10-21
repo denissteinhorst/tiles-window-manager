@@ -477,8 +477,6 @@ private struct ProfileManagerRow: View {
                 Spacer(minLength: 8)
 
                 HStack(spacing: 8) {
-                    utilityKeyMenu
-                    accentColorMenu
                     if !isUnavailable {
                         ZStack {
                             Button(action: openProfileEditor) {
@@ -515,6 +513,8 @@ private struct ProfileManagerRow: View {
                             }
                         }
                     }
+                    utilityKeyMenu
+                    accentColorMenu
                     Button(action: { onRequestDuplicate(profile) }) {
                         Image(systemName: "doc.on.doc")
                             .fontWeight(.medium)
@@ -522,12 +522,11 @@ private struct ProfileManagerRow: View {
                     }
                     .buttonStyle(.plain)
                     .help("🟢Duplicate this profile")
-                    .frame(height: 24)
+                    .frame(width: 24, height: 24)
                     .opacity(isUnavailable ? 0.85 : 1)
                     .accessibilityLabel("🟢Duplicate Profile")
                     .pointerOnHover()
                     deleteButton
-                        .frame(height: 24)
                         .pointerOnHover()
                 }
                 .frame(maxHeight: .infinity, alignment: .center)
@@ -585,7 +584,7 @@ private struct ProfileManagerRow: View {
         } label: {
             Image(systemName: "key")
                 .renderingMode(.template)
-                .font(.system(size: 14))
+                .font(.system(size: 16))
                 .fontWeight(.medium)
                 .foregroundColor(.secondary)
         }
@@ -612,18 +611,13 @@ private struct ProfileManagerRow: View {
             }
         } label: {
             Image(systemName: "paintpalette")
-                .renderingMode(.template)
-                .font(.system(size: 14))
-                .fontWeight(.medium)
-                .foregroundColor(.secondary)
         }
         .menuStyle(.borderlessButton)
+        .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .tint(.secondary)
         .frame(width: 24, height: 24)
-        .contentShape(Rectangle())
         .help(accentMenuHelpText)
-        .opacity(isUnavailable ? 0.85 : 1)
         .accessibilityLabel("🟢Accent color override menu")
     }
 
@@ -690,7 +684,7 @@ private struct ProfileManagerRow: View {
                     .foregroundColor(isCommandKeyPressed ? .red : .secondary)
             }
         }
-        .frame(width: 18, height: 18)
+        .frame(width: 24, height: 24)
         .contentShape(Rectangle())
         // Instant delete with Command key
         .onTapGesture { if isCommandKeyPressed { commitDeletion() } }
@@ -879,4 +873,9 @@ private struct UnavailableSectionHeader: View {
         }
         .padding(.horizontal, 4)
     }
+}
+
+#Preview("Onboarding") {
+    ProfilesView(controller: ProfileListViewController.shared)
+        .frame(width: 800, height: 600)
 }
