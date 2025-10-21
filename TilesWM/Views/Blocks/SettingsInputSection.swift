@@ -88,69 +88,68 @@ struct SettingsInputSection: View {
                                 .frame(maxWidth: 500, alignment: .leading)
                                 .padding(.top, -2)
                         }
+                    }
+
+                    if !selectedUtilityKey.isAlwaysActive {
+                        // Release Delay
+                        HStack(alignment: .top, spacing: 16) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("🟢Release Delay")
+                                    .font(Theme.Typography.sectionTitle)
+                                Text("🟢The release delay is designed to assist in achieving precise tile placement. If you consistently miss aligning the window with the tiles, consider increasing the delay so that the tiles remain visible longer, even if the utility key is released early.")
+                                    .font(Theme.Typography.sectionBody)
+                                    .foregroundColor(.gray)
+                                    .frame(maxWidth: 500, alignment: .leading)
+                                    .padding(.top, -2)
+                            }
+                            .frame(maxWidth: 500, alignment: .leading)
+
+                            VStack(spacing: 4) {
+                                rangeSlider(
+                                    debugStore: debugStore,
+                                    value: Binding(
+                                        get: { globalStore.debounceDelay },
+                                        set: { newValue in
+                                            debounceTimer?.invalidate()
+                                            globalStore.debounceDelay = newValue
+                                            debounceTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: false) { _ in
+                                                debugStore.addMessage(
+                                                    source: "SettingsInputSection",
+                                                    message: "Debounce delay updated to: \(String(format: "%.2f", newValue))",
+                                                    group: "Settings"
+                                                )
+                                            }
+                                        }
+                                    ),
+                                    range: 0...1.0,
+                                    step: 0.01,
+                                    leadingIcon: "hare.fill",
+                                    trailingIcon: "tortoise.fill",
+                                    format: "%.2f",
+                                    unit: "🟢seconds"
+                                )
+                                .frame(width: 250)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                        }
 
                         Divider()
                             .padding(.vertical, 4)
-                    }
 
-                    // Release Delay
-                    HStack(alignment: .top, spacing: 16) {
+                        // Test Configuration
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("🟢Release Delay")
-                                .font(Theme.Typography.sectionTitle)
-                            Text("🟢The release delay is designed to assist in achieving precise tile placement. If you consistently miss aligning the window with the tiles, consider increasing the delay so that the tiles remain visible longer, even if the utility key is released early.")
+                            HStack {
+                                Text("🟢Test your Configuration")
+                                    .font(Theme.Typography.sectionTitle)
+                                Spacer()
+                                Text(testStatusText)
+                                    .foregroundColor(testStatusColor)
+                            }
+                            Text(testInstructionText)
                                 .font(Theme.Typography.sectionBody)
                                 .foregroundColor(.gray)
-                                .frame(maxWidth: 500, alignment: .leading)
                                 .padding(.top, -2)
                         }
-                        .frame(maxWidth: 500, alignment: .leading)
-
-                        VStack(spacing: 4) {
-                            rangeSlider(
-                                debugStore: debugStore,
-                                value: Binding(
-                                    get: { globalStore.debounceDelay },
-                                    set: { newValue in
-                                        debounceTimer?.invalidate()
-                                        globalStore.debounceDelay = newValue
-                                        debounceTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: false) { _ in
-                                            debugStore.addMessage(
-                                                source: "SettingsInputSection",
-                                                message: "Debounce delay updated to: \(String(format: "%.2f", newValue))",
-                                                group: "Settings"
-                                            )
-                                        }
-                                    }
-                                ),
-                                range: 0...1.0,
-                                step: 0.01,
-                                leadingIcon: "hare.fill",
-                                trailingIcon: "tortoise.fill",
-                                format: "%.2f",
-                                unit: "🟢seconds"
-                            )
-                            .frame(width: 250)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                    }
-
-                    Divider()
-                        .padding(.vertical, 4)
-
-                    // Test Configuration
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack {
-                            Text("🟢Test your Configuration")
-                                .font(Theme.Typography.sectionTitle)
-                            Spacer()
-                            Text(testStatusText)
-                                .foregroundColor(testStatusColor)
-                        }
-                        Text(testInstructionText)
-                            .font(Theme.Typography.sectionBody)
-                            .foregroundColor(.gray)
-                            .padding(.top, -2)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
