@@ -314,6 +314,8 @@ private struct ProfileManagerRow: View {
     private var usesGlobalUtilityKey: Bool { profile.utilityKeyOverride == nil }
     private var usesGlobalAccentColor: Bool { profile.accentColorOverride == nil }
     private var effectiveUtilityKey: UtilityKey { profile.utilityKeyOverride ?? globalStore.settings.utilityKey }
+    private var currentDeactivationKey: UtilityKey? { globalStore.settings.deactivationKey }
+    private var isAlwaysActiveModeConfigured: Bool { effectiveUtilityKey.isAlwaysActive }
     private var accentPreviewColor: Color {
         let preference = profile.accentColorOverride ?? globalStore.settings.accentColorPreference
         if preference == .system {
@@ -321,11 +323,23 @@ private struct ProfileManagerRow: View {
         }
         return preference.color
     }
+    private var deactivationMenuForegroundColor: Color {
+        isAlwaysActiveModeConfigured ? .secondary : Color.secondary.opacity(0.35)
+    }
     private var utilityMenuHelpText: String {
         if usesGlobalUtilityKey {
             return "🟢Use global utility key (\(globalStore.settings.utilityKey.displayName))"
         }
         return "🟢Override utility key: \(effectiveUtilityKey.displayName)"
+    }
+    private var deactivationMenuHelpText: String {
+        if !isAlwaysActiveModeConfigured {
+            return "🟢This control only becomes active when Always Active-Mode is turned on."
+        }
+        if let key = currentDeactivationKey {
+            return "🟢Deactivation-Key: \(key.displayName)"
+        }
+        return "🟢Choose a Deactivation-Key to pause the overlay on demand."
     }
     private var accentMenuHelpText: String {
         if usesGlobalAccentColor {
@@ -526,6 +540,7 @@ private struct ProfileManagerRow: View {
                         }
                     }
                     utilityKeyMenu
+                    deactivationKeyMenu
                     accentColorMenu
                     Button(action: { onRequestDuplicate(profile) }) {
                         Image(systemName: "doc.on.doc")
@@ -636,6 +651,37 @@ private struct ProfileManagerRow: View {
         .accessibilityHint(Text(utilityMenuHelpText.replacingOccurrences(of: "🟢", with: "")))
     }
 
+    private var deactivationKeyMenu: some View {
+        Menu {
+            Button(action: { updateDeactivationKey(nil) }) {
+                selectionRow("🟢No Deactivation Key", isSelected: currentDeactivationKey == nil)
+            }
+            Divider()
+            ForEach(UtilityKey.deactivationCandidates) { key in
+                Button(action: { updateDeactivationKey(key) }) {
+                    selectionRow(key.displayName, isSelected: currentDeactivationKey == key)
+                }
+            }
+        } label: {
+            Image(systemName: "key.slash")
+                .renderingMode(.template)
+                .font(.system(size: 16))
+                .fontWeight(.medium)
+                .foregroundColor(deactivationMenuForegroundColor)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .tint(.secondary)
+        .frame(width: 24, height: 24)
+        .contentShape(Rectangle())
+        .instantTooltip(deactivationMenuHelpText)
+        .help(deactivationMenuHelpText.replacingOccurrences(of: "🟢", with: ""))
+        .disabled(!isAlwaysActiveModeConfigured)
+        .opacity(isUnavailable ? 0.85 : 1)
+        .accessibilityLabel(Text("Deactivation key menu"))
+        .accessibilityHint(Text(deactivationMenuHelpText.replacingOccurrences(of: "🟢", with: "")))
+    }
+
     private var accentColorMenu: some View {
         Menu {
             Button(action: { updateAccentColorOverride(nil) }) {
@@ -681,6 +727,10 @@ private struct ProfileManagerRow: View {
         if controller.activeProfileId == profile.id {
             globalStore.applyActiveProfileOverrides(updated)
         }
+    }
+
+    private func updateDeactivationKey(_ key: UtilityKey?) {
+        globalStore.updateDeactivationKey(key)
     }
 
     private func updateAccentColorOverride(_ override: AccentColorPreference?) {
