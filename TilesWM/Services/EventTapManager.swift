@@ -202,13 +202,14 @@ class EventTapManager {
         }
 
         let utilityKey = globalStore.global.utilityKey
+        let utilityMode = UtilityKeyBehavior.mode(for: utilityKey)
         let deactivationKey = globalStore.global.deactivationKey
 
         if deactivationKey == nil && isDeactivationKeyPhysicallyPressed {
             handleDeactivationKeyPhysicalState(false)
         }
 
-        if !utilityKey.requiresPhysicalInput {
+        if !utilityMode.requiresPhysicalInput {
             handleUtilityKeyPhysicalState(true)
         }
 
@@ -348,7 +349,7 @@ class EventTapManager {
     }
 
     func handleUtilityKeyEvent(isPressed: Bool) {
-        guard globalStore.global.utilityKey.requiresPhysicalInput else {
+        guard UtilityKeyBehavior.mode(for: globalStore.global.utilityKey).requiresPhysicalInput else {
             if !globalStore.global.isUtilityKeyPressed {
                 globalStore.updateUtilityKeyPressed(true)
             }
@@ -464,6 +465,16 @@ class EventTapManager {
     }
 
     private func handleUtilityKeyPhysicalState(_ isPressed: Bool) {
+        let mode = UtilityKeyBehavior.mode(for: globalStore.global.utilityKey)
+
+        if !mode.requiresPhysicalInput {
+            if isPressed {
+                isUtilityKeyPhysicallyPressed = false
+                handleUtilityKeyEvent(isPressed: true)
+            }
+            return
+        }
+
         guard isUtilityKeyPhysicallyPressed != isPressed else { return }
         isUtilityKeyPhysicallyPressed = isPressed
         handleUtilityKeyEvent(isPressed: isPressed)

@@ -55,9 +55,6 @@ enum UtilityKey: String, Codable, Equatable, CaseIterable, Identifiable, CustomS
 
     var id: String { self.rawValue }
 
-    /// Indicates whether the utility key requires a physical modifier or mouse input.
-    var requiresPhysicalInput: Bool { !isAlwaysActive }
-
     var isAlwaysActive: Bool { self == .alwaysActiveMode }
 
     // Conform to CustomStringConvertible

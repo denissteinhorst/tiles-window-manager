@@ -45,7 +45,7 @@ final class GlobalStore: ObservableObject {
 				isDragging: false,
 				utilityKey: sanitizedSettings.utilityKey,
 				deactivationKey: sanitizedSettings.deactivationKey,
-				isUtilityKeyPressed: sanitizedSettings.utilityKey.requiresPhysicalInput ? false : true,
+				isUtilityKeyPressed: UtilityKeyBehavior.defaultPressedState(for: sanitizedSettings.utilityKey, isDeactivationPressed: false),
 				isDeactivationKeyPressed: false,
 				hasAccessibilityPerm: hasAccessibilityPermission,
 				debounceDelay: sanitizedSettings.debounceDelay,
@@ -69,7 +69,7 @@ final class GlobalStore: ObservableObject {
 				isDragging: false,
 				utilityKey: defaults.utilityKey,
 				deactivationKey: defaults.deactivationKey,
-				isUtilityKeyPressed: defaults.utilityKey.requiresPhysicalInput ? false : true,
+				isUtilityKeyPressed: UtilityKeyBehavior.defaultPressedState(for: defaults.utilityKey, isDeactivationPressed: false),
 				isDeactivationKeyPressed: false,
 				hasAccessibilityPerm: hasAccessibilityPermission,
 				debounceDelay: defaults.debounceDelay,
@@ -333,12 +333,11 @@ final class GlobalStore: ObservableObject {
 
 	func updateUtilityKeyPressed(_ isPressed: Bool) {
 		updateGlobal { state in
-			let target: Bool
-			if state.utilityKey.requiresPhysicalInput {
-				target = isPressed
-			} else {
-				target = !state.isDeactivationKeyPressed
-			}
+			let target = UtilityKeyBehavior.desiredPressedState(
+				for: state.utilityKey,
+				physicalPress: isPressed,
+				isDeactivationPressed: state.isDeactivationKeyPressed
+			)
 			if state.isUtilityKeyPressed != target {
 				state.isUtilityKeyPressed = target
 			}
@@ -349,11 +348,13 @@ final class GlobalStore: ObservableObject {
 		updateGlobal { state in
 			guard state.isDeactivationKeyPressed != isPressed else { return }
 			state.isDeactivationKeyPressed = isPressed
-			if !state.utilityKey.requiresPhysicalInput {
-				let target = !isPressed
-				if state.isUtilityKeyPressed != target {
-					state.isUtilityKeyPressed = target
-				}
+			let target = UtilityKeyBehavior.desiredPressedState(
+				for: state.utilityKey,
+				physicalPress: state.isUtilityKeyPressed,
+				isDeactivationPressed: isPressed
+			)
+			if state.isUtilityKeyPressed != target {
+				state.isUtilityKeyPressed = target
 			}
 		}
 	}
@@ -463,21 +464,14 @@ final class GlobalStore: ObservableObject {
 			if previousKey != key {
 				self.global.utilityKey = key
 				self.global.isDeactivationKeyPressed = false
-				if key.requiresPhysicalInput {
-					// When switching away from an always-active key make sure the overlay starts hidden
-					if self.global.isUtilityKeyPressed {
-						self.global.isUtilityKeyPressed = false
-					}
-				} else {
-					let desiredState = !self.global.isDeactivationKeyPressed
-					if self.global.isUtilityKeyPressed != desiredState {
-						self.global.isUtilityKeyPressed = desiredState
-					}
+				let desired = UtilityKeyBehavior.defaultPressedState(for: key, isDeactivationPressed: false)
+				if self.global.isUtilityKeyPressed != desired {
+					self.global.isUtilityKeyPressed = desired
 				}
-			} else if !key.requiresPhysicalInput {
-				let desiredState = !self.global.isDeactivationKeyPressed
-				if self.global.isUtilityKeyPressed != desiredState {
-					self.global.isUtilityKeyPressed = desiredState
+			} else if UtilityKeyBehavior.mode(for: key) == .alwaysActive {
+				let desired = UtilityKeyBehavior.defaultPressedState(for: key, isDeactivationPressed: self.global.isDeactivationKeyPressed)
+				if self.global.isUtilityKeyPressed != desired {
+					self.global.isUtilityKeyPressed = desired
 				}
 			}
 		}

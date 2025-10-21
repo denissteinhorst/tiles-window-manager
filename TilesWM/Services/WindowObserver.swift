@@ -16,8 +16,6 @@ final class WindowObserver {
     private var currentWindowPosition: CGPoint?
     private var windowCheckTimer: Timer?
     private var windowCheckInterval: TimeInterval = 0.1
-    private let defaultWindowCheckInterval: TimeInterval = 0.1
-    private let alwaysActiveWindowCheckInterval: TimeInterval = 0.05
     private var previousWindowElement: AXUIElement?
     // Track the window element we're monitoring during a mouse-down session to avoid false positives
     private var monitoredWindowElement: AXUIElement?
@@ -34,8 +32,6 @@ final class WindowObserver {
 
     // Threshold for position changes that constitute a drag - reduce dynamically for Always Active mode
     private var dragThreshold: CGFloat = 3.0
-    private let defaultDragThreshold: CGFloat = 3.0
-    private let alwaysActiveDragThreshold: CGFloat = 1.25
 
     private var workspaceNotificationCenter: NotificationCenter {
         return NSWorkspace.shared.notificationCenter
@@ -336,8 +332,8 @@ final class WindowObserver {
     }
 
     private func updateDragDetectionParameters(for utilityKey: UtilityKey) {
-        let interval = utilityKey.isAlwaysActive ? alwaysActiveWindowCheckInterval : defaultWindowCheckInterval
-        let threshold = utilityKey.isAlwaysActive ? alwaysActiveDragThreshold : defaultDragThreshold
+    let interval = UtilityKeyBehavior.windowCheckInterval(for: utilityKey)
+    let threshold = UtilityKeyBehavior.dragThreshold(for: utilityKey)
 
         let intervalChanged = abs(interval - windowCheckInterval) > 0.0001 || windowCheckTimer == nil
         let thresholdChanged = abs(threshold - dragThreshold) > 0.0001

@@ -260,7 +260,7 @@ class WindowManager {
         DispatchQueue.main.async { [weak self] in
             guard let self = self else { return }
             self.tileMatchTimer?.invalidate()
-            let refreshInterval: TimeInterval = self.state.utilityKey.isAlwaysActive ? 0.05 : 0.1
+            let refreshInterval = UtilityKeyBehavior.tileRefreshInterval(for: self.state.utilityKey)
             let timer = Timer.scheduledTimer(withTimeInterval: refreshInterval, repeats: true) { [weak self] _ in
                 self?.findMatchingTile()
             }
