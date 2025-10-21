@@ -463,10 +463,22 @@ final class GlobalStore: ObservableObject {
 			if previousKey != key {
 				self.global.utilityKey = key
 				self.global.isDeactivationKeyPressed = false
-			}
-			let desiredState = key.requiresPhysicalInput ? false : !self.global.isDeactivationKeyPressed
-			if self.global.isUtilityKeyPressed != desiredState {
-				self.global.isUtilityKeyPressed = desiredState
+				if key.requiresPhysicalInput {
+					// When switching away from an always-active key make sure the overlay starts hidden
+					if self.global.isUtilityKeyPressed {
+						self.global.isUtilityKeyPressed = false
+					}
+				} else {
+					let desiredState = !self.global.isDeactivationKeyPressed
+					if self.global.isUtilityKeyPressed != desiredState {
+						self.global.isUtilityKeyPressed = desiredState
+					}
+				}
+			} else if !key.requiresPhysicalInput {
+				let desiredState = !self.global.isDeactivationKeyPressed
+				if self.global.isUtilityKeyPressed != desiredState {
+					self.global.isUtilityKeyPressed = desiredState
+				}
 			}
 		}
 		if Thread.isMainThread {
