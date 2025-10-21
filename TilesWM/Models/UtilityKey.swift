@@ -67,6 +67,10 @@ enum UtilityKey: String, Codable, Equatable, CaseIterable, Identifiable, CustomS
 }
 
 extension UtilityKey {
+    static var deactivationCandidates: [UtilityKey] {
+        allCases.filter { !$0.isAlwaysActive }
+    }
+
     // Legacy persisted values (pre-emoji prefix) mapped to current cases.
     private static let legacyRawValueMap: [String: UtilityKey] = [
         "Always Active-Mode": .alwaysActiveMode,

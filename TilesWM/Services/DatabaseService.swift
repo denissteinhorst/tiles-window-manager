@@ -24,7 +24,7 @@ final class DatabaseService {
     static let shared = DatabaseService()
 
     private enum SchemaVersion: Int64 {
-        case v1 = 1, v2 = 2, v3 = 3, v4 = 4, v5 = 5, v6 = 6, v7 = 7, v8 = 8, v9 = 9, v10 = 10, v11 = 11
+        case v1 = 1, v2 = 2, v3 = 3, v4 = 4, v5 = 5, v6 = 6, v7 = 7, v8 = 8, v9 = 9, v10 = 10, v11 = 11, v12 = 12
     }
 
     private let fileManager = FileManager.default
@@ -57,6 +57,7 @@ final class DatabaseService {
     private let settingsNextProfileShortcut = Expression<String?>("next_profile_shortcut")
     private let settingsTileOverlay = Expression<Double>("tile_overlay_opacity")
     private let settingsUtilityKey = Expression<String>("utility_key")
+    private let settingsDeactivationKey = Expression<String?>("deactivation_key")
     private let settingsViewHeight = Expression<Double?>("settings_view_height")
     private let settingsViewPosition = Expression<String?>("settings_view_position")
     private let settingsSuppressOnboarding = Expression<Bool>("suppress_onboarding")
@@ -193,6 +194,7 @@ final class DatabaseService {
                         settingsNextProfileShortcut <- encodeShortcut(settings.nextProfileShortcut),
                         settingsTileOverlay <- settings.tileOverlayOpacity,
                         settingsUtilityKey <- settings.utilityKey.rawValue,
+                        settingsDeactivationKey <- settings.deactivationKey?.rawValue,
                         settingsViewHeight <- settings.settingsViewHeight,
                         settingsViewPosition <- encodeSettingsWindowPosition(settings.settingsViewPosition),
                         settingsSuppressOnboarding <- settings.suppressOnboarding,
@@ -620,6 +622,11 @@ final class DatabaseService {
                     currentVersion = SchemaVersion.v11.rawValue
                     try db.run("PRAGMA user_version = \(SchemaVersion.v11.rawValue)")
                 }
+                if currentVersion < SchemaVersion.v12.rawValue {
+                    try migrateSchemaToV12_AddDeactivationKey(using: db)
+                    currentVersion = SchemaVersion.v12.rawValue
+                    try db.run("PRAGMA user_version = \(SchemaVersion.v12.rawValue)")
+                }
             }
         }
     }
@@ -640,6 +647,7 @@ final class DatabaseService {
             table.column(settingsNextProfileShortcut)
             table.column(settingsTileOverlay)
             table.column(settingsUtilityKey)
+            table.column(settingsDeactivationKey)
             table.column(settingsViewHeight)
             table.column(settingsViewPosition)
             table.column(settingsSuppressOnboarding, defaultValue: DefaultConfiguration.suppressOnboarding)
@@ -976,6 +984,18 @@ final class DatabaseService {
         }
     }
 
+    private func migrateSchemaToV12_AddDeactivationKey(using db: Connection) throws {
+        var existingColumns: Set<String> = []
+        for row in try db.prepare("PRAGMA table_info(settings)") {
+            if let name = row[1] as? String {
+                existingColumns.insert(name)
+            }
+        }
+        if !existingColumns.contains("deactivation_key") {
+            try db.run("ALTER TABLE settings ADD COLUMN deactivation_key TEXT")
+        }
+    }
+
     /// Remove all existing profiles as they may contain global coordinates. This is a one-time cleanup.
     private func invalidateLegacyProfiles(using db: Connection) throws {
         try db.transaction {
@@ -1001,6 +1021,7 @@ final class DatabaseService {
                                         settingsNextProfileShortcut <- encodeShortcut(settings.nextProfileShortcut),
                                         settingsTileOverlay <- settings.tileOverlayOpacity,
                                         settingsUtilityKey <- settings.utilityKey.rawValue,
+                                        settingsDeactivationKey <- settings.deactivationKey?.rawValue,
                                         settingsViewHeight <- settings.settingsViewHeight,
                                         settingsViewPosition <- encodeSettingsWindowPosition(settings.settingsViewPosition),
                                         settingsSuppressOnboarding <- settings.suppressOnboarding,
@@ -1060,6 +1081,7 @@ final class DatabaseService {
         settings.nextProfileShortcut = try decodeShortcut(row[settingsNextProfileShortcut])
         settings.tileOverlayOpacity = row[settingsTileOverlay]
     settings.utilityKey = UtilityKey.fromPersistedString(row[settingsUtilityKey]) ?? DefaultConfiguration.utilityKey
+            settings.deactivationKey = UtilityKey.fromPersistedString(row[settingsDeactivationKey])
         settings.settingsViewHeight = row[settingsViewHeight]
         settings.settingsViewPosition = try decodeSettingsWindowPosition(row[settingsViewPosition])
         settings.suppressOnboarding = row[settingsSuppressOnboarding]

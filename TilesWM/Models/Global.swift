@@ -21,7 +21,9 @@ struct Global: Codable, Equatable {
     var isMouseDown: Bool
     var isDragging: Bool
     var utilityKey: UtilityKey
+    var deactivationKey: UtilityKey?
     var isUtilityKeyPressed: Bool
+    var isDeactivationKeyPressed: Bool
     var hasAccessibilityPerm: Bool
     var debounceDelay: Double
     // Optional keyboard shortcuts for cycling through profiles
@@ -39,8 +41,10 @@ struct Global: Codable, Equatable {
         activeWindowTitle: String? = "",
         isMouseDown: Bool = false,
         isDragging: Bool = false,
-        utilityKey: UtilityKey = .leftShift,
-        isUtilityKeyPressed: Bool = false,
+    utilityKey: UtilityKey = .leftShift,
+    deactivationKey: UtilityKey? = nil,
+    isUtilityKeyPressed: Bool = false,
+    isDeactivationKeyPressed: Bool = false,
         hasAccessibilityPerm: Bool = false,
         debounceDelay: Double = 0.50,
     previousProfileShortcut: KeyboardShortcut? = nil,
@@ -56,7 +60,9 @@ struct Global: Codable, Equatable {
         self.isMouseDown = isMouseDown
         self.isDragging = isDragging
         self.utilityKey = utilityKey
+    self.deactivationKey = deactivationKey
         self.isUtilityKeyPressed = isUtilityKeyPressed
+    self.isDeactivationKeyPressed = isDeactivationKeyPressed
         self.hasAccessibilityPerm = hasAccessibilityPerm
         self.debounceDelay = min(max(debounceDelay, 0.0), 1.00)
     self.previousProfileShortcut = previousProfileShortcut
@@ -74,7 +80,9 @@ struct Global: Codable, Equatable {
         case isMouseDown
         case isDragging
         case utilityKey
+    case deactivationKey
         case isUtilityKeyPressed
+    case isDeactivationKeyPressed
         case hasAccessibilityPerm
         case debounceDelay
     case previousProfileShortcut
@@ -102,7 +110,9 @@ struct Global: Codable, Equatable {
         self.isMouseDown = try container.decodeIfPresent(Bool.self, forKey: .isMouseDown) ?? false
         self.isDragging = try container.decodeIfPresent(Bool.self, forKey: .isDragging) ?? false
         self.utilityKey = try container.decodeIfPresent(UtilityKey.self, forKey: .utilityKey) ?? .leftShift
+    self.deactivationKey = try container.decodeIfPresent(UtilityKey.self, forKey: .deactivationKey)
         self.isUtilityKeyPressed = try container.decodeIfPresent(Bool.self, forKey: .isUtilityKeyPressed) ?? false
+    self.isDeactivationKeyPressed = try container.decodeIfPresent(Bool.self, forKey: .isDeactivationKeyPressed) ?? false
         self.hasAccessibilityPerm = try container.decodeIfPresent(Bool.self, forKey: .hasAccessibilityPerm) ?? false
         let delay = try container.decodeIfPresent(Double.self, forKey: .debounceDelay) ?? 0.50
         self.debounceDelay = min(max(delay, 0.0), 1.00)
@@ -122,7 +132,9 @@ struct Global: Codable, Equatable {
         try container.encode(isMouseDown, forKey: .isMouseDown)
         try container.encode(isDragging, forKey: .isDragging)
         try container.encode(utilityKey, forKey: .utilityKey)
+    try container.encodeIfPresent(deactivationKey, forKey: .deactivationKey)
         try container.encode(isUtilityKeyPressed, forKey: .isUtilityKeyPressed)
+    try container.encode(isDeactivationKeyPressed, forKey: .isDeactivationKeyPressed)
         try container.encode(hasAccessibilityPerm, forKey: .hasAccessibilityPerm)
         try container.encode(debounceDelay, forKey: .debounceDelay)
     try container.encode(previousProfileShortcut, forKey: .previousProfileShortcut)

@@ -37,7 +37,16 @@ final class GlobalStore: ObservableObject {
 			self.global = Global(
 				isAdvancedDebugEnabled: sanitizedSettings.isAdvancedDebugEnabled,
 				isBasicDebugEnabled: sanitizedSettings.isBasicDebugEnabled,
+				currentMonitorName: "",
+				currentActiveProfile: "",
+				activeWindowPid: "",
+				activeWindowTitle: "",
+				isMouseDown: false,
+				isDragging: false,
 				utilityKey: sanitizedSettings.utilityKey,
+				deactivationKey: sanitizedSettings.deactivationKey,
+				isUtilityKeyPressed: sanitizedSettings.utilityKey.requiresPhysicalInput ? false : true,
+				isDeactivationKeyPressed: false,
 				hasAccessibilityPerm: hasAccessibilityPermission,
 				debounceDelay: sanitizedSettings.debounceDelay,
 				previousProfileShortcut: sanitizedSettings.previousProfileShortcut,
@@ -52,7 +61,16 @@ final class GlobalStore: ObservableObject {
 			self.global = Global(
 				isAdvancedDebugEnabled: defaults.isAdvancedDebugEnabled,
 				isBasicDebugEnabled: defaults.isBasicDebugEnabled,
+				currentMonitorName: "",
+				currentActiveProfile: "",
+				activeWindowPid: "",
+				activeWindowTitle: "",
+				isMouseDown: false,
+				isDragging: false,
 				utilityKey: defaults.utilityKey,
+				deactivationKey: defaults.deactivationKey,
+				isUtilityKeyPressed: defaults.utilityKey.requiresPhysicalInput ? false : true,
+				isDeactivationKeyPressed: false,
 				hasAccessibilityPerm: hasAccessibilityPermission,
 				debounceDelay: defaults.debounceDelay,
 				previousProfileShortcut: defaults.previousProfileShortcut,
@@ -184,6 +202,22 @@ final class GlobalStore: ObservableObject {
 		)
 	}
 
+	func updateDeactivationKey(_ key: UtilityKey?) {
+		guard settings.deactivationKey != key else { return }
+		updateSettings { $0.deactivationKey = key }
+		let message: String
+		if let key {
+			message = "Deactivation key updated to: \(key.displayName)"
+		} else {
+			message = "Deactivation key cleared"
+		}
+		debugStore.addMessage(
+			source: "GlobalStore",
+			message: message,
+			group: "Informal"
+		)
+	}
+
 	func updatePreviousProfileShortcut(_ shortcut: KeyboardShortcut?) {
 		guard settings.previousProfileShortcut != shortcut else { return }
 		updateSettings { $0.previousProfileShortcut = shortcut }
@@ -298,8 +332,30 @@ final class GlobalStore: ObservableObject {
 	}
 
 	func updateUtilityKeyPressed(_ isPressed: Bool) {
-		let shouldBePressed = global.utilityKey.requiresPhysicalInput ? isPressed : true
-		updateGlobal { $0.isUtilityKeyPressed = shouldBePressed }
+		updateGlobal { state in
+			let target: Bool
+			if state.utilityKey.requiresPhysicalInput {
+				target = isPressed
+			} else {
+				target = !state.isDeactivationKeyPressed
+			}
+			if state.isUtilityKeyPressed != target {
+				state.isUtilityKeyPressed = target
+			}
+		}
+	}
+
+	func updateDeactivationKeyPressed(_ isPressed: Bool) {
+		updateGlobal { state in
+			guard state.isDeactivationKeyPressed != isPressed else { return }
+			state.isDeactivationKeyPressed = isPressed
+			if !state.utilityKey.requiresPhysicalInput {
+				let target = !isPressed
+				if state.isUtilityKeyPressed != target {
+					state.isUtilityKeyPressed = target
+				}
+			}
+		}
 	}
 
 	func updateAccessibilityPermission(_ hasPermission: Bool) {
@@ -329,6 +385,8 @@ final class GlobalStore: ObservableObject {
 	func applyActiveProfileOverrides(_ profile: Profile?) {
 		activeProfileOverrideContext = profile
 		let effectiveUtilityKey = profile?.utilityKeyOverride ?? settings.utilityKey
+		global.deactivationKey = settings.deactivationKey
+		global.isDeactivationKeyPressed = false
 		applyEffectiveUtilityKey(effectiveUtilityKey)
 		let accentPreference = profile?.accentColorOverride ?? settings.accentColorPreference
 		colorStore.updateAccentColor(for: accentPreference)
@@ -385,6 +443,10 @@ final class GlobalStore: ObservableObject {
 
 	private func applySettingsToGlobal(_ settings: AppSettings) {
 		global.debounceDelay = settings.debounceDelay
+		if global.deactivationKey != settings.deactivationKey {
+			global.deactivationKey = settings.deactivationKey
+			global.isDeactivationKeyPressed = false
+		}
 		applyEffectiveUtilityKey(settings.utilityKey)
 		global.isAdvancedDebugEnabled = settings.isAdvancedDebugEnabled
 		global.isBasicDebugEnabled = settings.isBasicDebugEnabled
@@ -400,15 +462,11 @@ final class GlobalStore: ObservableObject {
 			let previousKey = self.global.utilityKey
 			if previousKey != key {
 				self.global.utilityKey = key
-				if key.requiresPhysicalInput {
-					self.global.isUtilityKeyPressed = false
-				} else {
-					self.global.isUtilityKeyPressed = true
-				}
-				return
+				self.global.isDeactivationKeyPressed = false
 			}
-			if !key.requiresPhysicalInput && self.global.isUtilityKeyPressed == false {
-				self.global.isUtilityKeyPressed = true
+			let desiredState = key.requiresPhysicalInput ? false : !self.global.isDeactivationKeyPressed
+			if self.global.isUtilityKeyPressed != desiredState {
+				self.global.isUtilityKeyPressed = desiredState
 			}
 		}
 		if Thread.isMainThread {

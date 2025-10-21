@@ -24,6 +24,7 @@ class EventTapManager {
 
     // Track the actual state of the key separately from the UI state
     private var isUtilityKeyPhysicallyPressed = false
+    private var isDeactivationKeyPhysicallyPressed = false
     // Track primary mouse button state to infer dragging as a fallback
     private var isLeftMouseDown = false
 
@@ -200,6 +201,17 @@ class EventTapManager {
             return
         }
 
+        let utilityKey = globalStore.global.utilityKey
+        let deactivationKey = globalStore.global.deactivationKey
+
+        if deactivationKey == nil && isDeactivationKeyPhysicallyPressed {
+            handleDeactivationKeyPhysicalState(false)
+        }
+
+        if !utilityKey.requiresPhysicalInput {
+            handleUtilityKeyPhysicalState(true)
+        }
+
         switch type {
         case .keyDown:
             guard !isCapturingAnyShortcut else { break }
@@ -241,78 +253,26 @@ class EventTapManager {
             break
         case .flagsChanged:
             let flags = event.flags
-            let utilityKey = globalStore.global.utilityKey
-
-            if !utilityKey.requiresPhysicalInput {
-                isUtilityKeyPhysicallyPressed = true
-                if !globalStore.global.isUtilityKeyPressed {
-                    globalStore.updateUtilityKeyPressed(true)
-                }
-                break
-            }
-
-            // Get the raw key code to differentiate between left and right modifiers
             let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
 
-            // Check for the specific utility key
-            let isPressed = switch utilityKey {
-            case .alwaysActiveMode:
-                true
-                case .leftShift: flags.contains(.maskShift) && keyCode == 56
-                case .rightShift: flags.contains(.maskShift) && keyCode == 60
-                case .leftCommand: flags.contains(.maskCommand) && keyCode == 55
-                case .rightCommand: flags.contains(.maskCommand) && keyCode == 54
-                case .leftOption: flags.contains(.maskAlternate) && keyCode == 58
-                case .rightOption: flags.contains(.maskAlternate) && keyCode == 61
-                case .leftControl: flags.contains(.maskControl) && keyCode == 59
-                case .rightControl: flags.contains(.maskControl) && keyCode == 62
-                case .fn: flags.contains(.maskSecondaryFn)
-                case .rightMouseButton: type == .rightMouseDown
-                case .centerMouseButton: type == .otherMouseDown && event.getIntegerValueField(.mouseEventButtonNumber) == 2
-                case .mouseButton4: type == .otherMouseDown && event.getIntegerValueField(.mouseEventButtonNumber) == 3
-                case .mouseButton5: type == .otherMouseDown && event.getIntegerValueField(.mouseEventButtonNumber) == 4
+            if let deactivationKey,
+               let isPressed = modifierState(for: deactivationKey, flags: flags, keyCode: keyCode) {
+                handleDeactivationKeyPhysicalState(isPressed)
             }
 
-            // Update the internal state of the key
-            if isUtilityKeyPhysicallyPressed != isPressed {
-                isUtilityKeyPhysicallyPressed = isPressed
-                // Handle the key event with debounce
-                handleUtilityKeyEvent(isPressed: isPressed)
+            if let isPressed = modifierState(for: utilityKey, flags: flags, keyCode: keyCode) {
+                handleUtilityKeyPhysicalState(isPressed)
             }
 
         case .rightMouseDown, .rightMouseUp, .otherMouseDown, .otherMouseUp:
-            let utilityKey = globalStore.global.utilityKey
-            if !utilityKey.requiresPhysicalInput {
-                isUtilityKeyPhysicallyPressed = true
-                if !globalStore.global.isUtilityKeyPressed {
-                    globalStore.updateUtilityKeyPressed(true)
-                }
-                break
-            }
             let buttonNumber = event.getIntegerValueField(.mouseEventButtonNumber)
-
-            let isPressed = switch (utilityKey, type, buttonNumber) {
-            case (.alwaysActiveMode, _, _):
-                true
-            case (.rightMouseButton, .rightMouseDown, _),
-                 (.centerMouseButton, .otherMouseDown, 2),
-                 (.mouseButton4, .otherMouseDown, 3),
-                 (.mouseButton5, .otherMouseDown, 4):
-                true
-            case (.rightMouseButton, .rightMouseUp, _),
-                 (.centerMouseButton, .otherMouseUp, 2),
-                 (.mouseButton4, .otherMouseUp, 3),
-                 (.mouseButton5, .otherMouseUp, 4):
-                false
-            default:
-                isUtilityKeyPhysicallyPressed
+            if let deactivationKey,
+               let isPressed = mouseState(for: deactivationKey, type: type, buttonNumber: buttonNumber) {
+                handleDeactivationKeyPhysicalState(isPressed)
             }
 
-            // Update the internal state of the key
-            if isUtilityKeyPhysicallyPressed != isPressed {
-                isUtilityKeyPhysicallyPressed = isPressed
-                // Handle the key event with debounce
-                handleUtilityKeyEvent(isPressed: isPressed)
+            if let isPressed = mouseState(for: utilityKey, type: type, buttonNumber: buttonNumber) {
+                handleUtilityKeyPhysicalState(isPressed)
             }
 
         case .leftMouseDown:
@@ -453,6 +413,66 @@ class EventTapManager {
                 }
             }
         }
+    }
+
+    private func modifierState(for key: UtilityKey, flags: CGEventFlags, keyCode: Int64) -> Bool? {
+        let code = Int(keyCode)
+        switch key {
+        case .alwaysActiveMode:
+            return true
+        case .leftShift:
+            return flags.contains(.maskShift) && code == 56
+        case .rightShift:
+            return flags.contains(.maskShift) && code == 60
+        case .leftCommand:
+            return flags.contains(.maskCommand) && code == 55
+        case .rightCommand:
+            return flags.contains(.maskCommand) && code == 54
+        case .leftOption:
+            return flags.contains(.maskAlternate) && code == 58
+        case .rightOption:
+            return flags.contains(.maskAlternate) && code == 61
+        case .leftControl:
+            return flags.contains(.maskControl) && code == 59
+        case .rightControl:
+            return flags.contains(.maskControl) && code == 62
+        case .fn:
+            return flags.contains(.maskSecondaryFn)
+        case .rightMouseButton, .centerMouseButton, .mouseButton4, .mouseButton5:
+            return nil
+        }
+    }
+
+    private func mouseState(for key: UtilityKey, type: CGEventType, buttonNumber: Int64) -> Bool? {
+        let button = Int(buttonNumber)
+        switch (key, type, button) {
+        case (.alwaysActiveMode, _, _):
+            return true
+        case (.rightMouseButton, .rightMouseDown, _),
+             (.centerMouseButton, .otherMouseDown, 2),
+             (.mouseButton4, .otherMouseDown, 3),
+             (.mouseButton5, .otherMouseDown, 4):
+            return true
+        case (.rightMouseButton, .rightMouseUp, _),
+             (.centerMouseButton, .otherMouseUp, 2),
+             (.mouseButton4, .otherMouseUp, 3),
+             (.mouseButton5, .otherMouseUp, 4):
+            return false
+        default:
+            return nil
+        }
+    }
+
+    private func handleUtilityKeyPhysicalState(_ isPressed: Bool) {
+        guard isUtilityKeyPhysicallyPressed != isPressed else { return }
+        isUtilityKeyPhysicallyPressed = isPressed
+        handleUtilityKeyEvent(isPressed: isPressed)
+    }
+
+    private func handleDeactivationKeyPhysicalState(_ isPressed: Bool) {
+        guard isDeactivationKeyPhysicallyPressed != isPressed else { return }
+        isDeactivationKeyPhysicallyPressed = isPressed
+        globalStore.updateDeactivationKeyPressed(isPressed)
     }
 
     func cancelCurrentDebounce() {

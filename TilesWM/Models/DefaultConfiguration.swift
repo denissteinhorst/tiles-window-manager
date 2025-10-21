@@ -31,6 +31,9 @@ struct DefaultConfiguration {
     static let overlayOpacity: Double = 0.33        // Overlay brightness
     static let tileOverlayOpacity: Double = 0.15    // Highlight opacity
 
+    // Always Active mode
+    static let deactivationKey: UtilityKey? = nil
+
     // Onboarding
     static let suppressOnboarding: Bool = false
 

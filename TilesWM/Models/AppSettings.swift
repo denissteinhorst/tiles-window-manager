@@ -13,6 +13,7 @@ struct AppSettings: Equatable {
     var nextProfileShortcut: KeyboardShortcut?
     var tileOverlayOpacity: Double
     var utilityKey: UtilityKey
+    var deactivationKey: UtilityKey?
     var settingsViewHeight: Double?
     var settingsViewPosition: SettingsWindowPosition?
     var suppressOnboarding: Bool
@@ -31,6 +32,7 @@ struct AppSettings: Equatable {
     nextProfileShortcut: KeyboardShortcut? = DefaultConfiguration.nextProfileShortcut,
         tileOverlayOpacity: Double = DefaultConfiguration.tileOverlayOpacity,
         utilityKey: UtilityKey = DefaultConfiguration.utilityKey,
+        deactivationKey: UtilityKey? = DefaultConfiguration.deactivationKey,
         settingsViewHeight: Double? = nil,
         settingsViewPosition: SettingsWindowPosition? = nil,
         suppressOnboarding: Bool = DefaultConfiguration.suppressOnboarding,
@@ -47,6 +49,7 @@ struct AppSettings: Equatable {
     self.nextProfileShortcut = nextProfileShortcut
         self.tileOverlayOpacity = tileOverlayOpacity
         self.utilityKey = utilityKey
+        self.deactivationKey = deactivationKey
         self.settingsViewHeight = settingsViewHeight
         self.settingsViewPosition = settingsViewPosition
         self.suppressOnboarding = suppressOnboarding

@@ -39,6 +39,7 @@ class BackupService {
             var suppressOnboarding: Bool
             var tileOverlayOpacity: Double?
             var utilityKey: UtilityKey
+            var deactivationKey: UtilityKey?
             var animationsDisabled: Bool
 
             enum CodingKeys: String, CodingKey {
@@ -56,6 +57,7 @@ class BackupService {
                 case suppressOnboarding
                 case tileOverlayOpacity
                 case utilityKey
+                case deactivationKey
                 case animationsDisabled
                 // legacy key still recognized on decode for advanced debug
                 case isDebug
@@ -75,6 +77,7 @@ class BackupService {
                  suppressOnboarding: Bool,
                  tileOverlayOpacity: Double?,
                  utilityKey: UtilityKey,
+                 deactivationKey: UtilityKey?,
                  animationsDisabled: Bool) {
                 self.accentColorPreference = accentColorPreference
                 self.advancedDebugActivationDate = advancedDebugActivationDate
@@ -90,6 +93,7 @@ class BackupService {
                 self.suppressOnboarding = suppressOnboarding
                 self.tileOverlayOpacity = tileOverlayOpacity
                 self.utilityKey = utilityKey
+                self.deactivationKey = deactivationKey
                 self.animationsDisabled = animationsDisabled
             }
 
@@ -113,6 +117,7 @@ class BackupService {
                 suppressOnboarding = try c.decodeIfPresent(Bool.self, forKey: .suppressOnboarding) ?? DefaultConfiguration.suppressOnboarding
                 tileOverlayOpacity = try c.decodeIfPresent(Double.self, forKey: .tileOverlayOpacity)
                 utilityKey = try c.decode(UtilityKey.self, forKey: .utilityKey)
+                deactivationKey = try c.decodeIfPresent(UtilityKey.self, forKey: .deactivationKey)
                 animationsDisabled = try c.decodeIfPresent(Bool.self, forKey: .animationsDisabled) ?? DefaultConfiguration.animationsDisabled
             }
 
@@ -132,6 +137,7 @@ class BackupService {
                 try c.encode(suppressOnboarding, forKey: .suppressOnboarding)
                 try c.encodeIfPresent(tileOverlayOpacity, forKey: .tileOverlayOpacity)
                 try c.encode(utilityKey, forKey: .utilityKey)
+                try c.encodeIfPresent(deactivationKey, forKey: .deactivationKey)
                 try c.encode(animationsDisabled, forKey: .animationsDisabled)
                 // Intentionally do not encode legacy isDebug key
             }
@@ -285,6 +291,7 @@ class BackupService {
             suppressOnboarding: settings.suppressOnboarding,
             tileOverlayOpacity: tileOverlay,
             utilityKey: settings.utilityKey,
+            deactivationKey: settings.deactivationKey,
             animationsDisabled: settings.animationsDisabled
         )
         return BackupPayload(
@@ -332,6 +339,7 @@ class BackupService {
             nextProfileShortcut: settings.nextProfileShortcut,
             tileOverlayOpacity: settings.tileOverlayOpacity ?? DefaultConfiguration.tileOverlayOpacity,
             utilityKey: settings.utilityKey,
+            deactivationKey: settings.deactivationKey,
             settingsViewHeight: settings.settingsViewHeight,
             settingsViewPosition: settings.settingsViewPosition,
             suppressOnboarding: settings.suppressOnboarding,
