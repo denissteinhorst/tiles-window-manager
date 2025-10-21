@@ -298,7 +298,8 @@ final class GlobalStore: ObservableObject {
 	}
 
 	func updateUtilityKeyPressed(_ isPressed: Bool) {
-		updateGlobal { $0.isUtilityKeyPressed = isPressed }
+		let shouldBePressed = global.utilityKey.requiresPhysicalInput ? isPressed : true
+		updateGlobal { $0.isUtilityKeyPressed = shouldBePressed }
 	}
 
 	func updateAccessibilityPermission(_ hasPermission: Bool) {
@@ -328,9 +329,7 @@ final class GlobalStore: ObservableObject {
 	func applyActiveProfileOverrides(_ profile: Profile?) {
 		activeProfileOverrideContext = profile
 		let effectiveUtilityKey = profile?.utilityKeyOverride ?? settings.utilityKey
-		if global.utilityKey != effectiveUtilityKey {
-			updateGlobal { $0.utilityKey = effectiveUtilityKey }
-		}
+		applyEffectiveUtilityKey(effectiveUtilityKey)
 		let accentPreference = profile?.accentColorOverride ?? settings.accentColorPreference
 		colorStore.updateAccentColor(for: accentPreference)
 	}
@@ -386,13 +385,37 @@ final class GlobalStore: ObservableObject {
 
 	private func applySettingsToGlobal(_ settings: AppSettings) {
 		global.debounceDelay = settings.debounceDelay
-		global.utilityKey = settings.utilityKey
+		applyEffectiveUtilityKey(settings.utilityKey)
 		global.isAdvancedDebugEnabled = settings.isAdvancedDebugEnabled
 		global.isBasicDebugEnabled = settings.isBasicDebugEnabled
 		global.language = settings.displayLanguage
 		global.previousProfileShortcut = settings.previousProfileShortcut
 		global.nextProfileShortcut = settings.nextProfileShortcut
 		NotificationCenter.default.post(name: NSNotification.Name("DebounceTimeChanged"), object: nil)
+	}
+
+	private func applyEffectiveUtilityKey(_ key: UtilityKey) {
+		let updateBlock = { [weak self] in
+			guard let self else { return }
+			let previousKey = self.global.utilityKey
+			if previousKey != key {
+				self.global.utilityKey = key
+				if key.requiresPhysicalInput {
+					self.global.isUtilityKeyPressed = false
+				} else {
+					self.global.isUtilityKeyPressed = true
+				}
+				return
+			}
+			if !key.requiresPhysicalInput && self.global.isUtilityKeyPressed == false {
+				self.global.isUtilityKeyPressed = true
+			}
+		}
+		if Thread.isMainThread {
+			updateBlock()
+		} else {
+			DispatchQueue.main.async(execute: updateBlock)
+		}
 	}
 
 	private func updateGlobal(_ updater: @escaping (inout Global) -> Void) {

@@ -47,6 +47,9 @@ struct OnboardingQuickStepper: View {
     }
 
     private var utilityKeyInstructionLabel: String {
+        if utilityKey.isAlwaysActive {
+            return "Always Active-Mode"
+        }
         if utilityKeyName.lowercased().contains("button") {
             return utilityKeyName
         }
@@ -217,6 +220,19 @@ private extension OnboardingQuickStepper {
     var step3InstructionText: Text {
         let baseFont = Font.system(size: 13)
 
+        if utilityKey.isAlwaysActive {
+            let prefix = Text("🟢Just drag this onboarding window — the tile overlay appears automatically in ")
+                .font(baseFont)
+                .foregroundColor(Color.secondary)
+            let modeHighlight = Text("Always Active-Mode")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundColor(accent)
+            let suffix = Text(".")
+                .font(baseFont)
+                .foregroundColor(Color.secondary)
+            return prefix + modeHighlight + suffix
+        }
+
         let prefix = Text("🟢Hold the ")
             .font(baseFont)
             .foregroundColor(Color.secondary)
@@ -233,6 +249,9 @@ private extension OnboardingQuickStepper {
     }
 
     var step3InstructionString: String {
-        "🟢Hold the \(utilityKeyInstructionLabel) while dragging this onboarding window — release over a highlighted tile to snap it into place instantly."
+        if utilityKey.isAlwaysActive {
+            return "🟢Just drag this onboarding window — the tile overlay appears automatically in Always Active-Mode."
+        }
+        return "🟢Hold the \(utilityKeyInstructionLabel) while dragging this onboarding window — release over a highlighted tile to snap it into place instantly."
     }
 }

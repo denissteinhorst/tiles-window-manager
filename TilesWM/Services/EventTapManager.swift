@@ -243,11 +243,21 @@ class EventTapManager {
             let flags = event.flags
             let utilityKey = globalStore.global.utilityKey
 
+            if !utilityKey.requiresPhysicalInput {
+                isUtilityKeyPhysicallyPressed = true
+                if !globalStore.global.isUtilityKeyPressed {
+                    globalStore.updateUtilityKeyPressed(true)
+                }
+                break
+            }
+
             // Get the raw key code to differentiate between left and right modifiers
             let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
 
             // Check for the specific utility key
             let isPressed = switch utilityKey {
+            case .alwaysActiveMode:
+                true
                 case .leftShift: flags.contains(.maskShift) && keyCode == 56
                 case .rightShift: flags.contains(.maskShift) && keyCode == 60
                 case .leftCommand: flags.contains(.maskCommand) && keyCode == 55
@@ -272,9 +282,18 @@ class EventTapManager {
 
         case .rightMouseDown, .rightMouseUp, .otherMouseDown, .otherMouseUp:
             let utilityKey = globalStore.global.utilityKey
+            if !utilityKey.requiresPhysicalInput {
+                isUtilityKeyPhysicallyPressed = true
+                if !globalStore.global.isUtilityKeyPressed {
+                    globalStore.updateUtilityKeyPressed(true)
+                }
+                break
+            }
             let buttonNumber = event.getIntegerValueField(.mouseEventButtonNumber)
 
             let isPressed = switch (utilityKey, type, buttonNumber) {
+            case (.alwaysActiveMode, _, _):
+                true
             case (.rightMouseButton, .rightMouseDown, _),
                  (.centerMouseButton, .otherMouseDown, 2),
                  (.mouseButton4, .otherMouseDown, 3),
@@ -369,6 +388,12 @@ class EventTapManager {
     }
 
     func handleUtilityKeyEvent(isPressed: Bool) {
+        guard globalStore.global.utilityKey.requiresPhysicalInput else {
+            if !globalStore.global.isUtilityKeyPressed {
+                globalStore.updateUtilityKeyPressed(true)
+            }
+            return
+        }
         // If key is pressed, update immediately
         if isPressed {
             if !globalStore.global.isUtilityKeyPressed {

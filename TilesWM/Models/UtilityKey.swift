@@ -1,6 +1,7 @@
 import Foundation
 
 enum UtilityKey: String, Codable, Equatable, CaseIterable, Identifiable, CustomStringConvertible {
+    case alwaysActiveMode = "🟢Always Active-Mode"
     case leftShift = "🟢Left Shift"
     case rightShift = "🟢Right Shift"
     case leftControl = "🟢Left Control"
@@ -17,6 +18,8 @@ enum UtilityKey: String, Codable, Equatable, CaseIterable, Identifiable, CustomS
 
     var keyCode: Int {
         switch self {
+        case .alwaysActiveMode:
+            return Int.min
         case .leftShift:
             return 56
         case .rightShift:
@@ -52,51 +55,58 @@ enum UtilityKey: String, Codable, Equatable, CaseIterable, Identifiable, CustomS
 
     var id: String { self.rawValue }
 
+    /// Indicates whether the utility key requires a physical modifier or mouse input.
+    var requiresPhysicalInput: Bool { !isAlwaysActive }
+
+    var isAlwaysActive: Bool { self == .alwaysActiveMode }
+
     // Conform to CustomStringConvertible
     var description: String {
         displayName
     }
 }
 
-    extension UtilityKey {
-        // Legacy persisted values (pre-emoji prefix) mapped to current cases.
-        private static let legacyRawValueMap: [String: UtilityKey] = [
-            "Left Shift": .leftShift,
-            "Right Shift": .rightShift,
-            "Left Control": .leftControl,
-            "Right Control": .rightControl,
-            "Left Option": .leftOption,
-            "Right Option": .rightOption,
-            "Left Command": .leftCommand,
-            "Right Command": .rightCommand,
-            "Fn": .fn,
-            "Right Mouse Button": .rightMouseButton,
-            "Middle Mouse Button": .centerMouseButton,
-            "Mouse Button 4": .mouseButton4,
-            "Mouse Button 5": .mouseButton5
-        ]
+extension UtilityKey {
+    // Legacy persisted values (pre-emoji prefix) mapped to current cases.
+    private static let legacyRawValueMap: [String: UtilityKey] = [
+        "Always Active-Mode": .alwaysActiveMode,
+        "Always Active Mode": .alwaysActiveMode,
+        "Left Shift": .leftShift,
+        "Right Shift": .rightShift,
+        "Left Control": .leftControl,
+        "Right Control": .rightControl,
+        "Left Option": .leftOption,
+        "Right Option": .rightOption,
+        "Left Command": .leftCommand,
+        "Right Command": .rightCommand,
+        "Fn": .fn,
+        "Right Mouse Button": .rightMouseButton,
+        "Middle Mouse Button": .centerMouseButton,
+        "Mouse Button 4": .mouseButton4,
+        "Mouse Button 5": .mouseButton5
+    ]
 
-        static func fromPersistedString(_ value: String?) -> UtilityKey? {
-            guard let value else { return nil }
-            if let exact = UtilityKey(rawValue: value) { return exact }
-            return legacyRawValueMap[value]
-        }
-
-        init(from decoder: Decoder) throws {
-            let container = try decoder.singleValueContainer()
-            let raw = try container.decode(String.self)
-            if let resolved = UtilityKey.fromPersistedString(raw) {
-                self = resolved
-                return
-            }
-            throw DecodingError.dataCorruptedError(
-                in: container,
-                debugDescription: "Unknown UtilityKey raw value: \(raw)"
-            )
-        }
-
-        func encode(to encoder: Encoder) throws {
-            var container = encoder.singleValueContainer()
-            try container.encode(rawValue)
-        }
+    static func fromPersistedString(_ value: String?) -> UtilityKey? {
+        guard let value else { return nil }
+        if let exact = UtilityKey(rawValue: value) { return exact }
+        return legacyRawValueMap[value]
     }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        let raw = try container.decode(String.self)
+        if let resolved = UtilityKey.fromPersistedString(raw) {
+            self = resolved
+            return
+        }
+        throw DecodingError.dataCorruptedError(
+            in: container,
+            debugDescription: "Unknown UtilityKey raw value: \(raw)"
+        )
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(rawValue)
+    }
+}

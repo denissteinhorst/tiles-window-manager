@@ -36,7 +36,7 @@ struct SettingsInputSection: View {
                             }
                         }
 
-                        Text("🟢Define the Utility Key to activate the tile overlay, which is required for positioning windows into the tiles.")
+                        Text(activationHelpText)
                             .font(Theme.Typography.sectionBody)
                             .foregroundColor(.gray)
                             .frame(maxWidth: 500, alignment: .leading)
@@ -97,10 +97,10 @@ struct SettingsInputSection: View {
                             Text("🟢Test your Configuration")
                                 .font(Theme.Typography.sectionTitle)
                             Spacer()
-                            Text(isEventTapActive ? "🟢OK, got it!" : "🟢Waiting for input")
-                                .foregroundColor(isEventTapActive ? .green : .gray)
+                            Text(testStatusText)
+                                .foregroundColor(testStatusColor)
                         }
-                        Text("🟢Press the Utility Key to evaluate its performance with the configured delay.")
+                        Text(testInstructionText)
                             .font(Theme.Typography.sectionBody)
                             .foregroundColor(.gray)
                             .padding(.top, -2)
@@ -116,5 +116,33 @@ struct SettingsInputSection: View {
             selectedUtilityKey = newGlobalState.utilityKey
             isEventTapActive = newGlobalState.isUtilityKeyPressed
         }
+    }
+}
+
+private extension SettingsInputSection {
+    var activationHelpText: String {
+        if selectedUtilityKey.isAlwaysActive {
+            return "🟢Always Active-Mode keeps the tile overlay visible as soon as you start dragging a window."
+        }
+        return "🟢Define the Utility Key to activate the tile overlay when positioning windows into the tiles."
+    }
+
+    var testStatusText: String {
+        if selectedUtilityKey.isAlwaysActive {
+            return "🟢Always active"
+        }
+        return isEventTapActive ? "🟢OK, got it!" : "🟢Waiting for input"
+    }
+
+    var testStatusColor: Color {
+        if selectedUtilityKey.isAlwaysActive { return .green }
+        return isEventTapActive ? .green : .gray
+    }
+
+    var testInstructionText: String {
+        if selectedUtilityKey.isAlwaysActive {
+            return "🟢Drag any window to confirm the overlay appears automatically."
+        }
+        return "🟢Press the Utility Key to evaluate its performance with the configured delay."
     }
 }

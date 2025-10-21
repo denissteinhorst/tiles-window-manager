@@ -156,7 +156,9 @@ private struct PositionedTooltipBubble: View {
                 GeometryReader { bubbleProxy in
                     Color.clear
                         .onAppear { updateSize(bubbleProxy.size) }
-                        .onChange(of: bubbleProxy.size) { updateSize($0) }
+                        .onChange(of: bubbleProxy.size) { _, newSize in
+                            updateSize(newSize)
+                        }
                 }
             )
             .position(x: xPosition, y: yPosition)

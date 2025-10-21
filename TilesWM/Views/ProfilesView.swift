@@ -566,13 +566,13 @@ private struct ProfileManagerRow: View {
                 isCommandKeyPressed = newValue
             }
         }
-        .onChange(of: profile.name) { newValue in
+        .onChange(of: profile.name) { _, newValue in
             if !isEditing {
                 editingName = newValue
                 originalName = newValue
             }
         }
-        .onChange(of: isEditing) { editing in
+        .onChange(of: isEditing) { _, editing in
             if editing {
                 hasRegisteredAutoEditSession = true
                 controller.beginProfileNameEditing()
