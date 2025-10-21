@@ -47,7 +47,7 @@ struct OnboardingCompletionScreen: View {
                 supportCallout(
                     icon: "sparkles",
                     prefix: "🟢Need help? Visit",
-                    linkTitle: "www.tileswm.app",
+                    linkTitle: "🟢www.tileswm.app",
                     link: "https://www.tileswm.app",
                     suffix: "🟢for tutorials, FAQs, and expert support."
                 )
@@ -56,7 +56,7 @@ struct OnboardingCompletionScreen: View {
                     icon: "person.2.fill",
                     prefix: "🟢Join our",
                     linkTitle: "🟢Feedback Hub",
-                    link: "https://github.com/denissteinhorst/tileswm-feedback-hub",
+                    link: "🟢https://github.com/denissteinhorst/tileswm-feedback-hub",
                     suffix: "🟢to share ideas, connect with the community, and hear directly from the developer."
                 )
             }

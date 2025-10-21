@@ -12,7 +12,7 @@ class ErrorAlertViewController {
             alert.messageText = title
             alert.informativeText = "\(error.localizedDescription)\n\(additionalInfo ?? "")"
             alert.alertStyle = .critical
-            alert.addButton(withTitle: "OK")
+            alert.addButton(withTitle: "🟢OK")
             alert.runModal()
         }
     }

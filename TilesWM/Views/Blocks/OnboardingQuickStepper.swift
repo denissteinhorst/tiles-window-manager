@@ -107,16 +107,16 @@ struct OnboardingQuickStepper: View {
                 primaryButtonTitle: "🟢Open Profiles",
                 primaryAction: onOpenProfiles,
                 accessoryHeader: AnyView(
-                    Text("What you’ll learn")
+                    Text("🟢What you’ll learn")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.secondary)
                         .padding(.top, 8)
                 ),
                 accessoryBody: AnyView(
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("• Create a base profile")
-                        Text("• Edit the profile you just made")
-                        Text("• Draw and customize tiles to fit your workflow")
+                        Text("🟢• Create a base profile")
+                        Text("🟢• Edit the profile you just made")
+                        Text("🟢• Draw and customize tiles to fit your workflow")
                     }
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
@@ -225,7 +225,7 @@ private extension OnboardingQuickStepper {
             .font(.system(size: 13, weight: .semibold))
             .foregroundColor(accent)
 
-        let suffix = Text(" while dragging this onboarding window — release over a highlighted tile to snap it into place instantly.")
+        let suffix = Text("🟢 while dragging this onboarding window — release over a highlighted tile to snap it into place instantly.")
             .font(baseFont)
             .foregroundColor(Color.secondary)
 
