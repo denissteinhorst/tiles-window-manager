@@ -221,7 +221,7 @@ final class DatabaseService {
                 var profilesById: [UUID: Profile] = [:]
                 for row in try db.prepare(profilesTable.order(profileOrder.asc)) {
                     guard let uuid = UUID(uuidString: row[profileId]) else { continue }
-                    let utilityOverride = row[profileUtilityKeyOverride].flatMap(UtilityKey.init(rawValue:))
+                    let utilityOverride = UtilityKey.fromPersistedString(row[profileUtilityKeyOverride])
                     let accentOverride = row[profileAccentOverride].flatMap(AccentColorPreference.init(rawValue:))
                     let profile = Profile(
                         id: uuid,
@@ -1059,7 +1059,7 @@ final class DatabaseService {
         settings.previousProfileShortcut = try decodeShortcut(row[settingsPreviousProfileShortcut])
         settings.nextProfileShortcut = try decodeShortcut(row[settingsNextProfileShortcut])
         settings.tileOverlayOpacity = row[settingsTileOverlay]
-        settings.utilityKey = UtilityKey(rawValue: row[settingsUtilityKey]) ?? DefaultConfiguration.utilityKey
+    settings.utilityKey = UtilityKey.fromPersistedString(row[settingsUtilityKey]) ?? DefaultConfiguration.utilityKey
         settings.settingsViewHeight = row[settingsViewHeight]
         settings.settingsViewPosition = try decodeSettingsWindowPosition(row[settingsViewPosition])
         settings.suppressOnboarding = row[settingsSuppressOnboarding]

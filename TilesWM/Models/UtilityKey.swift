@@ -57,3 +57,46 @@ enum UtilityKey: String, Codable, Equatable, CaseIterable, Identifiable, CustomS
         displayName
     }
 }
+
+    extension UtilityKey {
+        // Legacy persisted values (pre-emoji prefix) mapped to current cases.
+        private static let legacyRawValueMap: [String: UtilityKey] = [
+            "Left Shift": .leftShift,
+            "Right Shift": .rightShift,
+            "Left Control": .leftControl,
+            "Right Control": .rightControl,
+            "Left Option": .leftOption,
+            "Right Option": .rightOption,
+            "Left Command": .leftCommand,
+            "Right Command": .rightCommand,
+            "Fn": .fn,
+            "Right Mouse Button": .rightMouseButton,
+            "Middle Mouse Button": .centerMouseButton,
+            "Mouse Button 4": .mouseButton4,
+            "Mouse Button 5": .mouseButton5
+        ]
+
+        static func fromPersistedString(_ value: String?) -> UtilityKey? {
+            guard let value else { return nil }
+            if let exact = UtilityKey(rawValue: value) { return exact }
+            return legacyRawValueMap[value]
+        }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.singleValueContainer()
+            let raw = try container.decode(String.self)
+            if let resolved = UtilityKey.fromPersistedString(raw) {
+                self = resolved
+                return
+            }
+            throw DecodingError.dataCorruptedError(
+                in: container,
+                debugDescription: "Unknown UtilityKey raw value: \(raw)"
+            )
+        }
+
+        func encode(to encoder: Encoder) throws {
+            var container = encoder.singleValueContainer()
+            try container.encode(rawValue)
+        }
+    }

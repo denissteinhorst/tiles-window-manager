@@ -26,6 +26,7 @@ class BackupService {
         }
         struct Settings: Codable {
             var accentColorPreference: AccentColorPreference?
+            var advancedDebugActivationDate: Date?
             var debounceDelay: Double
             var isAdvancedDebugEnabled: Bool
             var isBasicDebugEnabled: Bool?
@@ -33,11 +34,16 @@ class BackupService {
             var overlayOpacity: Double?
             var previousProfileShortcut: KeyboardShortcut?
             var nextProfileShortcut: KeyboardShortcut?
+            var settingsViewHeight: Double?
+            var settingsViewPosition: SettingsWindowPosition?
+            var suppressOnboarding: Bool
             var tileOverlayOpacity: Double?
             var utilityKey: UtilityKey
+            var animationsDisabled: Bool
 
             enum CodingKeys: String, CodingKey {
                 case accentColorPreference
+                case advancedDebugActivationDate
                 case debounceDelay
                 case isAdvancedDebugEnabled
                 case isBasicDebugEnabled
@@ -45,14 +51,33 @@ class BackupService {
                 case overlayOpacity
                 case previousProfileShortcut
                 case nextProfileShortcut
+                case settingsViewHeight
+                case settingsViewPosition
+                case suppressOnboarding
                 case tileOverlayOpacity
                 case utilityKey
+                case animationsDisabled
                 // legacy key still recognized on decode for advanced debug
                 case isDebug
             }
 
-            init(accentColorPreference: AccentColorPreference?, debounceDelay: Double, isAdvancedDebugEnabled: Bool, isBasicDebugEnabled: Bool?, language: Language?, overlayOpacity: Double?, previousProfileShortcut: KeyboardShortcut?, nextProfileShortcut: KeyboardShortcut?, tileOverlayOpacity: Double?, utilityKey: UtilityKey) {
+            init(accentColorPreference: AccentColorPreference?,
+                 advancedDebugActivationDate: Date?,
+                 debounceDelay: Double,
+                 isAdvancedDebugEnabled: Bool,
+                 isBasicDebugEnabled: Bool?,
+                 language: Language?,
+                 overlayOpacity: Double?,
+                 previousProfileShortcut: KeyboardShortcut?,
+                 nextProfileShortcut: KeyboardShortcut?,
+                 settingsViewHeight: Double?,
+                 settingsViewPosition: SettingsWindowPosition?,
+                 suppressOnboarding: Bool,
+                 tileOverlayOpacity: Double?,
+                 utilityKey: UtilityKey,
+                 animationsDisabled: Bool) {
                 self.accentColorPreference = accentColorPreference
+                self.advancedDebugActivationDate = advancedDebugActivationDate
                 self.debounceDelay = debounceDelay
                 self.isAdvancedDebugEnabled = isAdvancedDebugEnabled
                 self.isBasicDebugEnabled = isBasicDebugEnabled
@@ -60,13 +85,18 @@ class BackupService {
                 self.overlayOpacity = overlayOpacity
                 self.previousProfileShortcut = previousProfileShortcut
                 self.nextProfileShortcut = nextProfileShortcut
+                self.settingsViewHeight = settingsViewHeight
+                self.settingsViewPosition = settingsViewPosition
+                self.suppressOnboarding = suppressOnboarding
                 self.tileOverlayOpacity = tileOverlayOpacity
                 self.utilityKey = utilityKey
+                self.animationsDisabled = animationsDisabled
             }
 
             init(from decoder: Decoder) throws {
                 let c = try decoder.container(keyedBy: CodingKeys.self)
                 accentColorPreference = try c.decodeIfPresent(AccentColorPreference.self, forKey: .accentColorPreference)
+                advancedDebugActivationDate = try c.decodeIfPresent(Date.self, forKey: .advancedDebugActivationDate)
                 debounceDelay = try c.decode(Double.self, forKey: .debounceDelay)
                 if let adv = try c.decodeIfPresent(Bool.self, forKey: .isAdvancedDebugEnabled) {
                     isAdvancedDebugEnabled = adv
@@ -78,13 +108,18 @@ class BackupService {
                 overlayOpacity = try c.decodeIfPresent(Double.self, forKey: .overlayOpacity)
                 previousProfileShortcut = try c.decodeIfPresent(KeyboardShortcut.self, forKey: .previousProfileShortcut)
                 nextProfileShortcut = try c.decodeIfPresent(KeyboardShortcut.self, forKey: .nextProfileShortcut)
+                settingsViewHeight = try c.decodeIfPresent(Double.self, forKey: .settingsViewHeight)
+                settingsViewPosition = try c.decodeIfPresent(SettingsWindowPosition.self, forKey: .settingsViewPosition)
+                suppressOnboarding = try c.decodeIfPresent(Bool.self, forKey: .suppressOnboarding) ?? DefaultConfiguration.suppressOnboarding
                 tileOverlayOpacity = try c.decodeIfPresent(Double.self, forKey: .tileOverlayOpacity)
                 utilityKey = try c.decode(UtilityKey.self, forKey: .utilityKey)
+                animationsDisabled = try c.decodeIfPresent(Bool.self, forKey: .animationsDisabled) ?? DefaultConfiguration.animationsDisabled
             }
 
             func encode(to encoder: Encoder) throws {
                 var c = encoder.container(keyedBy: CodingKeys.self)
                 try c.encodeIfPresent(accentColorPreference, forKey: .accentColorPreference)
+                try c.encodeIfPresent(advancedDebugActivationDate, forKey: .advancedDebugActivationDate)
                 try c.encode(debounceDelay, forKey: .debounceDelay)
                 try c.encode(isAdvancedDebugEnabled, forKey: .isAdvancedDebugEnabled)
                 try c.encodeIfPresent(isBasicDebugEnabled, forKey: .isBasicDebugEnabled)
@@ -92,8 +127,12 @@ class BackupService {
                 try c.encodeIfPresent(overlayOpacity, forKey: .overlayOpacity)
                 try c.encodeIfPresent(previousProfileShortcut, forKey: .previousProfileShortcut)
                 try c.encodeIfPresent(nextProfileShortcut, forKey: .nextProfileShortcut)
+                try c.encodeIfPresent(settingsViewHeight, forKey: .settingsViewHeight)
+                try c.encodeIfPresent(settingsViewPosition, forKey: .settingsViewPosition)
+                try c.encode(suppressOnboarding, forKey: .suppressOnboarding)
                 try c.encodeIfPresent(tileOverlayOpacity, forKey: .tileOverlayOpacity)
                 try c.encode(utilityKey, forKey: .utilityKey)
+                try c.encode(animationsDisabled, forKey: .animationsDisabled)
                 // Intentionally do not encode legacy isDebug key
             }
         }
@@ -233,6 +272,7 @@ class BackupService {
         }
         let payloadSettings = BackupPayload.Settings(
             accentColorPreference: accent,
+            advancedDebugActivationDate: settings.advancedDebugActivationDate,
             debounceDelay: settings.debounceDelay,
             isAdvancedDebugEnabled: settings.isAdvancedDebugEnabled,
             isBasicDebugEnabled: settings.isBasicDebugEnabled,
@@ -240,8 +280,12 @@ class BackupService {
             overlayOpacity: overlay,
             previousProfileShortcut: settings.previousProfileShortcut,
             nextProfileShortcut: settings.nextProfileShortcut,
+            settingsViewHeight: settings.settingsViewHeight,
+            settingsViewPosition: settings.settingsViewPosition,
+            suppressOnboarding: settings.suppressOnboarding,
             tileOverlayOpacity: tileOverlay,
-            utilityKey: settings.utilityKey
+            utilityKey: settings.utilityKey,
+            animationsDisabled: settings.animationsDisabled
         )
         return BackupPayload(
             createdAt: Date(),
@@ -280,13 +324,18 @@ class BackupService {
             accentColorPreference: settings.accentColorPreference ?? DefaultConfiguration.accentColorPreference,
             debounceDelay: settings.debounceDelay,
             isAdvancedDebugEnabled: settings.isAdvancedDebugEnabled,
+            advancedDebugActivationDate: settings.advancedDebugActivationDate,
             isBasicDebugEnabled: settings.isBasicDebugEnabled ?? DefaultConfiguration.basicDebugMode,
             displayLanguage: settings.language ?? DefaultConfiguration.language,
             overlayOpacity: settings.overlayOpacity ?? DefaultConfiguration.overlayOpacity,
             previousProfileShortcut: settings.previousProfileShortcut,
             nextProfileShortcut: settings.nextProfileShortcut,
             tileOverlayOpacity: settings.tileOverlayOpacity ?? DefaultConfiguration.tileOverlayOpacity,
-            utilityKey: settings.utilityKey
+            utilityKey: settings.utilityKey,
+            settingsViewHeight: settings.settingsViewHeight,
+            settingsViewPosition: settings.settingsViewPosition,
+            suppressOnboarding: settings.suppressOnboarding,
+            animationsDisabled: settings.animationsDisabled
         )
     }
 }
