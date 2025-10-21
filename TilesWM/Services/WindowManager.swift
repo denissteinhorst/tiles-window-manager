@@ -260,11 +260,14 @@ class WindowManager {
         DispatchQueue.main.async { [weak self] in
             guard let self = self else { return }
             self.tileMatchTimer?.invalidate()
-            let timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+            let refreshInterval: TimeInterval = self.state.utilityKey.isAlwaysActive ? 0.05 : 0.1
+            let timer = Timer.scheduledTimer(withTimeInterval: refreshInterval, repeats: true) { [weak self] _ in
                 self?.findMatchingTile()
             }
             self.tileMatchTimer = timer
             RunLoop.main.add(timer, forMode: .common)
+            // Run an immediate check so the first highlight does not wait for the timer tick
+            self.findMatchingTile()
         }
     }
 

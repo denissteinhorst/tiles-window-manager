@@ -1,6 +1,7 @@
 import Cocoa
 import ApplicationServices
 import SwiftUI
+import Combine
 
 final class WindowObserver {
     static let shared = WindowObserver()
@@ -14,6 +15,9 @@ final class WindowObserver {
     private var lastWindowPosition: CGPoint?
     private var currentWindowPosition: CGPoint?
     private var windowCheckTimer: Timer?
+    private var windowCheckInterval: TimeInterval = 0.1
+    private let defaultWindowCheckInterval: TimeInterval = 0.1
+    private let alwaysActiveWindowCheckInterval: TimeInterval = 0.05
     private var previousWindowElement: AXUIElement?
     // Track the window element we're monitoring during a mouse-down session to avoid false positives
     private var monitoredWindowElement: AXUIElement?
@@ -28,8 +32,10 @@ final class WindowObserver {
     private var lastDebugMessageTime = Date()
     private let debugMessageMinInterval: TimeInterval = 1.0  // Minimum time between same debug messages
 
-    // Threshold for position changes that constitute a drag - reduce to make more sensitive
-    private let dragThreshold: CGFloat = 3.0
+    // Threshold for position changes that constitute a drag - reduce dynamically for Always Active mode
+    private var dragThreshold: CGFloat = 3.0
+    private let defaultDragThreshold: CGFloat = 3.0
+    private let alwaysActiveDragThreshold: CGFloat = 1.25
 
     private var workspaceNotificationCenter: NotificationCenter {
         return NSWorkspace.shared.notificationCenter
@@ -63,6 +69,8 @@ final class WindowObserver {
     private var drawingModeTimeout: Timer?
     private let drawingModeInterval: TimeInterval = 2.0 // Time until drawing mode exits
 
+    private var cancellables = Set<AnyCancellable>()
+
     private init() {
         self.globalStore = GlobalStore.shared
         self.debugStore = DebugStore.shared
@@ -81,6 +89,15 @@ final class WindowObserver {
             name: NSWindow.willCloseNotification,
             object: nil
         )
+
+        globalStore.$global
+            .map { $0.utilityKey }
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] key in
+                self?.updateDragDetectionParameters(for: key)
+            }
+            .store(in: &cancellables)
 
         setupAccessibilityPermissions()
         setupWorkspaceNotifications()
@@ -288,10 +305,7 @@ final class WindowObserver {
         // Start a more frequent timer for window position checks - make it run on main thread
         // Reduce frequency from 0.05 to 0.1 to reduce system load and errors
         DispatchQueue.main.async {
-            self.windowCheckTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
-                self?.checkWindowPositionForDrag()
-            }
-            RunLoop.main.add(self.windowCheckTimer!, forMode: .common)
+            self.scheduleWindowCheckTimer(interval: self.windowCheckInterval)
         }
 
         debugStore.addMessage(
@@ -299,6 +313,51 @@ final class WindowObserver {
             message: "WindowObserver started successfully - monitoring active window",
             group: "Informal"
         )
+    }
+
+    private func scheduleWindowCheckTimer(interval: TimeInterval) {
+        if Thread.isMainThread == false {
+            DispatchQueue.main.async { [weak self] in
+                self?.scheduleWindowCheckTimer(interval: interval)
+            }
+            return
+        }
+
+        if let existingTimer = windowCheckTimer, abs(existingTimer.timeInterval - interval) < 0.0001 {
+            return
+        }
+
+        windowCheckTimer?.invalidate()
+        let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
+            self?.checkWindowPositionForDrag()
+        }
+        windowCheckTimer = timer
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
+    private func updateDragDetectionParameters(for utilityKey: UtilityKey) {
+        let interval = utilityKey.isAlwaysActive ? alwaysActiveWindowCheckInterval : defaultWindowCheckInterval
+        let threshold = utilityKey.isAlwaysActive ? alwaysActiveDragThreshold : defaultDragThreshold
+
+        let intervalChanged = abs(interval - windowCheckInterval) > 0.0001 || windowCheckTimer == nil
+        let thresholdChanged = abs(threshold - dragThreshold) > 0.0001
+
+        windowCheckInterval = interval
+        dragThreshold = threshold
+
+        if intervalChanged {
+            scheduleWindowCheckTimer(interval: interval)
+        }
+
+        if intervalChanged || thresholdChanged {
+            let intervalString = String(format: "%.3f", interval)
+            let thresholdString = String(format: "%.2f", threshold)
+            debugStore.addMessage(
+                source: "WindowObserver",
+                message: "Drag detection tuned for \(utilityKey.isAlwaysActive ? "Always-Active" : "modifier") mode (interval=\(intervalString)s threshold=\(thresholdString))",
+                group: "Debug"
+            )
+        }
     }
 
     // Stop the monitoring when the object is deallocated
