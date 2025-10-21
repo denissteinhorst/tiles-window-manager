@@ -19,7 +19,9 @@ func onPressEscKeyCloseView(window: NSWindow, existingMonitor: Any?) -> Any? {
         }
 
         // If profile editor window is open OR we're capturing a profile manager shortcut, pass through.
-        if ProfileEditorViewController.isRegularWindowOpen || EventTapManager.shared.isProfileCyclingShortcutCaptureActive() {
+        if ProfileEditorViewController.isRegularWindowOpen
+            || EventTapManager.shared.isProfileCyclingShortcutCaptureActive()
+            || ProfileListViewController.shared.isProfileNameEditingActive {
             return event // pass through (do not swallow)
         }
 

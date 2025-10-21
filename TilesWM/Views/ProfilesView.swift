@@ -297,6 +297,8 @@ private struct ProfileManagerRow: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var isEditing: Bool
     @State private var editingName: String
+    @State private var originalName: String
+    @State private var hasRegisteredAutoEditSession = false
     @State private var isDeletionActive = false
     @State private var fillProgress: CGFloat = 0
     @State private var deleteTimer: Timer?
@@ -358,6 +360,7 @@ private struct ProfileManagerRow: View {
         self.isUnavailable = isUnavailable
         self.onRequestDuplicate = onRequestDuplicate
         _editingName = State(initialValue: profile.name)
+        _originalName = State(initialValue: profile.name)
         _isEditing = State(initialValue: autoEdit)
     }
 
@@ -384,7 +387,11 @@ private struct ProfileManagerRow: View {
             HStack(alignment: .center, spacing: 8) {
                 if isEditing {
                     ZStack(alignment: .leading) {
-                        EditableProfileNameView(text: $editingName) { submitProfileName() }
+                        EditableProfileNameView(
+                            text: $editingName,
+                            onSubmit: { submitProfileName() },
+                            onCancel: { cancelProfileNameEdit() }
+                        )
                             .onAppear { focusSoon() }
                             // Size to fit content (text + hint), but don't shrink below a baseline width
                             .fixedSize(horizontal: true, vertical: false)
@@ -546,7 +553,10 @@ private struct ProfileManagerRow: View {
         .onAppear {
             commandTracker.refreshFromCurrentFlags()
             isCommandKeyPressed = commandTracker.isCommandPressed
-            if autoEdit { isEditing = true }
+            if isEditing && !hasRegisteredAutoEditSession {
+                hasRegisteredAutoEditSession = true
+                controller.beginProfileNameEditing()
+            }
         }
         .onReceive(controller.$shouldFinalizeEdits) { finalize in
             if finalize && isEditing { submitProfileName() }
@@ -556,7 +566,26 @@ private struct ProfileManagerRow: View {
                 isCommandKeyPressed = newValue
             }
         }
+        .onChange(of: profile.name) { newValue in
+            if !isEditing {
+                editingName = newValue
+                originalName = newValue
+            }
+        }
+        .onChange(of: isEditing) { editing in
+            if editing {
+                hasRegisteredAutoEditSession = true
+                controller.beginProfileNameEditing()
+            } else {
+                controller.endProfileNameEditing()
+                hasRegisteredAutoEditSession = false
+            }
+        }
         .onDisappear {
+            if isEditing {
+                controller.endProfileNameEditing()
+                hasRegisteredAutoEditSession = false
+            }
             cancelDeletion()
         }
     }
@@ -721,12 +750,19 @@ private struct ProfileManagerRow: View {
         ProfileEditorViewController.shared.showWindow(with: profile)
     }
 
-    private func beginEditing() { if !isEditing { isEditing = true } }
+    private func beginEditing() {
+        if !isEditing {
+            originalName = profile.name
+            editingName = profile.name
+            isEditing = true
+        }
+    }
     private func submitProfileName() {
         var updated = profile
         let sanitized = Profile.clampedName(editingName)
         editingName = sanitized
         updated.name = sanitized
+        originalName = sanitized
         controller.updateProfile(updated)
         isEditing = false
 
@@ -738,6 +774,11 @@ private struct ProfileManagerRow: View {
            first.id == updated.id {
             controller.showEditorIconHint(for: updated.id)
         }
+    }
+
+    private func cancelProfileNameEdit() {
+        editingName = originalName
+        isEditing = false
     }
 
     private func startDeletionTimer() {

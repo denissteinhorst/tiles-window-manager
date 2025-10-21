@@ -24,10 +24,12 @@ final class ProfileListViewController: ObservableObject {
     @Published private(set) var activeProfileId: UUID?
     @Published var shouldFinalizeEdits: Bool = false
     @Published private(set) var newProfileId: UUID?
+    @Published private(set) var isProfileNameEditingActive: Bool = false
     // Hint UI: temporarily highlight the Profile Editor icon for a given profile
     @Published var highlightEditorIconProfileId: UUID?
     private var highlightResetTask: DispatchWorkItem?
     private var suppressActivationNotification = true
+    private var activeNameEditSessions: Int = 0
 
     private init() {
         profiles = store.profiles.sorted { $0.order < $1.order }
@@ -477,6 +479,24 @@ final class ProfileListViewController: ObservableObject {
         shouldFinalizeEdits = true
         DispatchQueue.main.async { [weak self] in
             self?.shouldFinalizeEdits = false
+        }
+    }
+
+    func beginProfileNameEditing() {
+        if Thread.isMainThread {
+            activeNameEditSessions += 1
+            isProfileNameEditingActive = activeNameEditSessions > 0
+        } else {
+            DispatchQueue.main.async { [weak self] in self?.beginProfileNameEditing() }
+        }
+    }
+
+    func endProfileNameEditing() {
+        if Thread.isMainThread {
+            if activeNameEditSessions > 0 { activeNameEditSessions -= 1 }
+            isProfileNameEditingActive = activeNameEditSessions > 0
+        } else {
+            DispatchQueue.main.async { [weak self] in self?.endProfileNameEditing() }
         }
     }
 

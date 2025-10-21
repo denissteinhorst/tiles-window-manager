@@ -6,6 +6,7 @@ struct EditableProfileNameView: View {
     @Binding var text: String
     @Environment(\.colorScheme) private var colorScheme
     let onSubmit: () -> Void
+    let onCancel: () -> Void
 
     private let hintText = "- press Enter to confirm."
     private let extraRightGlowPadding: CGFloat = 6
@@ -29,7 +30,7 @@ struct EditableProfileNameView: View {
             Color.clear
                 .frame(width: measuredTextWidth(text) + 8 + measuredHintWidth() + extraRightGlowPadding, height: 0)
 
-            CustomTextField(text: $text, onSubmit: onSubmit)
+            CustomTextField(text: $text, onSubmit: onSubmit, onCancel: onCancel)
                 .frame(height: 24)
 
             // Inline hint that starts right after the typed text and moves as you type
@@ -50,6 +51,7 @@ struct EditableProfileNameView: View {
 struct CustomTextField: NSViewRepresentable {
     @Binding var text: String
     let onSubmit: () -> Void
+    let onCancel: () -> Void
 
     func makeNSView(context: Context) -> NSTextField {
         let textField = NSTextField()
@@ -79,16 +81,19 @@ struct CustomTextField: NSViewRepresentable {
     }
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(text: $text, onSubmit: onSubmit)
+        Coordinator(text: $text, onSubmit: onSubmit, onCancel: onCancel)
     }
 
     class Coordinator: NSObject, NSTextFieldDelegate {
         var text: Binding<String>
         let onSubmit: () -> Void
+        let onCancel: () -> Void
+        private var didTriggerCancel = false
 
-        init(text: Binding<String>, onSubmit: @escaping () -> Void) {
+        init(text: Binding<String>, onSubmit: @escaping () -> Void, onCancel: @escaping () -> Void) {
             self.text = text
             self.onSubmit = onSubmit
+            self.onCancel = onCancel
             super.init()
         }
 
@@ -103,6 +108,10 @@ struct CustomTextField: NSViewRepresentable {
         }
 
         func controlTextDidEndEditing(_ obj: Notification) {
+            if didTriggerCancel {
+                didTriggerCancel = false
+                return
+            }
             DispatchQueue.main.async { [weak self] in
                 self?.onSubmit()
             }
@@ -116,10 +125,11 @@ struct CustomTextField: NSViewRepresentable {
                 }
                 return true
             }
-            // ESC key -> confirm/submit (and consume so the window doesn't close)
+            // ESC key -> cancel (consume so the window stays open)
             if commandSelector == #selector(NSResponder.cancelOperation(_:)) {
+                didTriggerCancel = true
                 DispatchQueue.main.async { [weak self] in
-                    self?.onSubmit()
+                    self?.onCancel()
                 }
                 return true
             }
