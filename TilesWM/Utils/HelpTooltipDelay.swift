@@ -1,10 +1,10 @@
 import SwiftUI
 
 private enum InstantTooltipConstants {
-    static let coordinateSpaceName = "InstantTooltipSpace"
     static let horizontalPadding: CGFloat = 8
     static let verticalSpacing: CGFloat = 8
     static let minimumTopInset: CGFloat = 6
+    static let fallbackVerticalOffset: CGFloat = 30
     static let animation = Animation.easeInOut(duration: 0.1)
 }
 
@@ -77,34 +77,30 @@ struct InstantTooltipModifier: ViewModifier {
     @Environment(\.instantTooltipHostEnabled) private var hostEnabled
 
     func body(content: Content) -> some View {
-        if hostEnabled {
-            content
-                .onHover { hovering in
-                    isHovered = hovering
+        content
+            .onHover { hovering in
+                isHovered = hovering
+            }
+            .background(alignment: .topLeading) {
+                if hostEnabled {
+                    InstantTooltipAnchorWriter(id: tooltipID, text: text, isActive: isHovered)
                 }
-                .background(InstantTooltipAnchorWriter(id: tooltipID, text: text, isActive: isHovered))
-        } else {
-            content
-                .onHover { hovering in
-                    isHovered = hovering
+            }
+            .overlay(alignment: .top) {
+                if !hostEnabled, isHovered {
+                    InstantTooltipBubble(text: text)
+                        .offset(y: -InstantTooltipConstants.fallbackVerticalOffset)
+                        .transition(.opacity.animation(InstantTooltipConstants.animation))
+                        .zIndex(1000)
                 }
-                .overlay(alignment: .top) {
-                    if isHovered {
-                        InstantTooltipBubble(text: text)
-                            .offset(y: -30)
-                            .transition(.opacity.animation(InstantTooltipConstants.animation))
-                            .zIndex(1000)
-                    }
-                }
-                .zIndex(isHovered ? 1000 : 0)
-        }
+            }
+            .zIndex(hostEnabled ? 0 : (isHovered ? 1000 : 0))
     }
 }
 
 private struct InstantTooltipHostModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
-            .coordinateSpace(name: InstantTooltipConstants.coordinateSpaceName)
             .environment(\.instantTooltipHostEnabled, true)
             .overlayPreferenceValue(InstantTooltipPreferenceKey.self) { values in
                 InstantTooltipOverlay(items: values)
@@ -118,7 +114,7 @@ private struct InstantTooltipOverlay: View {
     var body: some View {
         let orderedItems = deduplicated(items)
 
-        return GeometryReader { proxy in
+        GeometryReader { proxy in
             ZStack {
                 ForEach(orderedItems) { item in
                     let frame = proxy[item.anchor]
@@ -136,16 +132,15 @@ private struct InstantTooltipOverlay: View {
     }
 
     private func deduplicated(_ source: [InstantTooltipData]) -> [InstantTooltipData] {
-        var latestByID: [UUID: InstantTooltipData] = [:]
-        source.forEach { latestByID[$0.id] = $0 }
-        var ordered: [InstantTooltipData] = []
-        ordered.reserveCapacity(latestByID.count)
-        for item in source {
-            if let value = latestByID[item.id], !ordered.contains(where: { $0.id == item.id }) {
-                ordered.append(value)
-            }
+        var seen = Set<UUID>()
+        var result: [InstantTooltipData] = []
+        result.reserveCapacity(source.count)
+
+        for item in source.reversed() where seen.insert(item.id).inserted {
+            result.append(item)
         }
-        return ordered
+
+        return result.reversed()
     }
 }
 
@@ -169,9 +164,8 @@ private struct PositionedTooltipBubble: View {
     }
 
     private func updateSize(_ newSize: CGSize) {
-        DispatchQueue.main.async {
-            bubbleSize = newSize
-        }
+        guard bubbleSize != newSize else { return }
+        bubbleSize = newSize
     }
 
     private var xPosition: CGFloat {
