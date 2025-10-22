@@ -14,6 +14,8 @@ final class WindowObserver {
     private var isMouseDown: Bool = false
     private var lastWindowPosition: CGPoint?
     private var currentWindowPosition: CGPoint?
+    private var lastWindowSize: CGSize?
+    private var currentWindowSize: CGSize?
     private var windowCheckTimer: Timer?
     private var windowCheckInterval: TimeInterval = 0.1
     private var previousWindowElement: AXUIElement?
@@ -557,6 +559,8 @@ final class WindowObserver {
 
             lastWindowPosition = nil
             currentWindowPosition = nil
+            lastWindowSize = nil
+            currentWindowSize = nil
             monitoredWindowElement = nil
             windowElementChangedThisTick = false
         } else if !shouldSkipProcessing() {
@@ -652,6 +656,7 @@ final class WindowObserver {
 
             // Store previous position
             let previousPosition = currentWindowPosition
+            let previousSize = currentWindowSize
 
             // Get current position - with error handling
             do {
@@ -665,17 +670,25 @@ final class WindowObserver {
             if windowElementChangedThisTick {
                 // Reset previous reference to avoid false delta calculations
                 lastWindowPosition = currentWindowPosition
+                lastWindowSize = currentWindowSize
                 windowElementChangedThisTick = false
                 return
             }
 
             // Compare with the last known position to detect dragging
-            if let previousPos = previousPosition, let currentPos = currentWindowPosition {
+            if let previousPos = previousPosition, let currentPos = currentWindowPosition,
+               let previousSz = previousSize, let currentSz = currentWindowSize {
                 let deltaX = abs(currentPos.x - previousPos.x)
                 let deltaY = abs(currentPos.y - previousPos.y)
+                let deltaWidth = abs(currentSz.width - previousSz.width)
+                let deltaHeight = abs(currentSz.height - previousSz.height)
 
-                // If position changed more than threshold, consider it a drag
-                if deltaX > dragThreshold || deltaY > dragThreshold {
+                // Only consider it a drag if position changed BUT size did NOT change
+                // If size changed, it's a resize operation, not a drag
+                let positionChanged = deltaX > dragThreshold || deltaY > dragThreshold
+                let sizeChanged = deltaWidth > 1.0 || deltaHeight > 1.0  // Small tolerance for rounding
+
+                if positionChanged && !sizeChanged {
                     if !isDragging {
                         isDragging = true
                         isDragOperation = true  // Set the drag operation flag
@@ -685,9 +698,26 @@ final class WindowObserver {
                             self.globalStore.updateDraggingState(true)
                             self.debugStore.addMessage(
                                 source: "WindowObserver",
-                                message: "Window drag detected: moved (\(deltaX), \(deltaY))",
+                                message: "Window drag detected: moved (\(String(format: "%.1f", deltaX)), \(String(format: "%.1f", deltaY)))",
                                 group: "Debug"
                             )
+                        }
+                    }
+                } else if sizeChanged {
+                    // Window is being resized, not dragged - ignore this and reset drag state
+                    if isDragging || isDragOperation {
+                        isDragging = false
+                        isDragOperation = false
+                        DispatchQueue.main.async { [weak self] in
+                            guard let self = self else { return }
+                            self.globalStore.updateDraggingState(false)
+                            if self.globalStore.global.isAdvancedDebugEnabled {
+                                self.debugStore.addMessage(
+                                    source: "WindowObserver",
+                                    message: "Window resize detected (not drag): size changed by (\(String(format: "%.1f", deltaWidth)), \(String(format: "%.1f", deltaHeight)))",
+                                    group: "Debug"
+                                )
+                            }
                         }
                     }
                 } else {
@@ -780,6 +810,8 @@ final class WindowObserver {
                     monitoredWindowElement = axWindow
                     lastWindowPosition = nil
                     currentWindowPosition = nil
+                    lastWindowSize = nil
+                    currentWindowSize = nil
                     windowElementChangedThisTick = true
                     return
                 }
@@ -806,6 +838,30 @@ final class WindowObserver {
                     lastWindowPosition = position
                 }
                 currentWindowPosition = position
+            } else {
+                throw WindowObserverError.windowElementNotFound
+            }
+        } else {
+            throw WindowObserverError.windowElementNotFound
+        }
+
+        // Get the size of the window
+        var sizeRef: CFTypeRef?
+        let sizeResult = AXUIElementCopyAttributeValue(axWindow, kAXSizeAttribute as CFString, &sizeRef)
+
+        if sizeResult == .success, let sizeValue = sizeRef {
+            // Safe casting with proper error handling
+            guard CFGetTypeID(sizeValue) == AXValueGetTypeID() else {
+                throw WindowObserverError.windowElementNotFound
+            }
+            let axValue = sizeValue as! AXValue
+            var size = CGSize.zero
+            if AXValueGetValue(axValue, .cgSize, &size) {
+                // Set last size if not set yet
+                if lastWindowSize == nil {
+                    lastWindowSize = size
+                }
+                currentWindowSize = size
             } else {
                 throw WindowObserverError.windowElementNotFound
             }
@@ -847,6 +903,8 @@ final class WindowObserver {
             isMouseDown = false
             lastWindowPosition = nil
             currentWindowPosition = nil
+            lastWindowSize = nil
+            currentWindowSize = nil
             globalStore.updateDraggingState(false)
             globalStore.updateMouseDownState(false)
 
