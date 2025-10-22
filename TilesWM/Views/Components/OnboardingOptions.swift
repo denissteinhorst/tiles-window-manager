@@ -6,6 +6,8 @@ struct OnboardingOptions: View {
     @Binding var doNotShowAgain: Bool
     let onSkip: () -> Void
 
+    @ObservedObject private var localizationService = LocalizationService.shared
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Divider()
@@ -17,7 +19,7 @@ struct OnboardingOptions: View {
             HStack(alignment: .bottom, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
                     Toggle(isOn: $disableAnimations) {
-                        Text(LocalizationService.shared.string("onboarding.disable_animations"))
+                        Text(localizationService.string("onboarding.disable_animations"))
                     }
                     .toggleStyle(.checkbox)
                     .font(.system(size: 13))
@@ -25,7 +27,7 @@ struct OnboardingOptions: View {
 
                     HStack(alignment: .center, spacing: 10) {
                         Toggle(isOn: $doNotShowAgain) {
-                            Text(LocalizationService.shared.string("onboarding.do_not_show_again"))
+                            Text(localizationService.string("onboarding.do_not_show_again"))
                         }
                         .toggleStyle(.checkbox)
                         .font(.system(size: 13))
@@ -33,7 +35,7 @@ struct OnboardingOptions: View {
                         Text("|")
                             .foregroundStyle(.secondary)
 
-                        Text(LocalizationService.shared.string("onboarding.settings_hint"))
+                        Text(localizationService.string("onboarding.settings_hint"))
                             .font(.system(size: 13))
                             .foregroundColor(.secondary)
                     }
@@ -43,7 +45,7 @@ struct OnboardingOptions: View {
 
                 Spacer()
 
-                Button(LocalizationService.shared.string("onboarding.skip_button")) {
+                Button(localizationService.string("onboarding.skip_button")) {
                     onSkip()
                 }
                 .buttonStyle(.bordered)

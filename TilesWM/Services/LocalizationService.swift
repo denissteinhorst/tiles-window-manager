@@ -125,23 +125,14 @@ final class LocalizationService: ObservableObject {
         // Try to find the JSON file - first at root level, then in Locales subdirectory
         guard let url = Bundle.main.url(forResource: filename, withExtension: "json")
                      ?? Bundle.main.url(forResource: filename, withExtension: "json", subdirectory: "Locales") else {
-            #if DEBUG
-            print("⚠️ LocalizationService: Failed to find \(filename).json in bundle")
-            #endif
             return
         }
 
         guard let data = try? Data(contentsOf: url) else {
-            #if DEBUG
-            print("⚠️ LocalizationService: Failed to read data from: \(url)")
-            #endif
             return
         }
 
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            #if DEBUG
-            print("⚠️ LocalizationService: Failed to parse JSON from: \(filename).json")
-            #endif
             return
         }
 
@@ -150,12 +141,6 @@ final class LocalizationService: ObservableObject {
         } else {
             strings = json
         }
-
-        #if DEBUG
-        print("✅ LocalizationService: Loaded \(filename).json (\(json.keys.count) top-level keys)")
-        #endif
-        // Use rawValue instead of displayName to avoid circular dependency during init
-        log("✅ Loaded language: \(language.rawValue) (\(json.keys.count) top-level keys)")
     }
 
     /// Validates JSON structure on load (useful for development)
