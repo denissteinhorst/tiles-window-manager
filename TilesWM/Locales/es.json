@@ -360,6 +360,13 @@
     "validation_reserved": "Este atajo está reservado por el sistema"
   },
   "wipe_modals": {
+    "reset_general": {
+      "title": "Restablecer ajustes generales",
+      "message": "Esto restablecerá todos los ajustes generales (idioma, tecla de utilidad, atajos, color de énfasis y valores de opacidad) a sus valores predeterminados. Tus perfiles no se verán afectados.",
+      "confirm": "Sí, restablecer ajustes generales",
+      "countdown": "El botón de confirmación se activará en {0} segundos",
+      "ready": "Ya puedes confirmar la acción."
+    },
     "reset_profiles": {
       "title": "Restablecer todos los datos de perfil",
       "message": "Esta acción eliminará de forma permanente todos tus datos de perfil. ¡Esto no se puede deshacer!",

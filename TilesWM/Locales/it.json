@@ -360,6 +360,13 @@
     "validation_reserved": "Questa scorciatoia è riservata dal sistema"
   },
   "wipe_modals": {
+    "reset_general": {
+      "title": "Ripristina impostazioni generali",
+      "message": "Questo ripristinerà tutte le impostazioni generali (lingua, tasto di utilità, scorciatoie, colore d'accento e valori di opacità) ai loro valori predefiniti. I tuoi profili non saranno interessati.",
+      "confirm": "Sì, ripristina impostazioni generali",
+      "countdown": "Il pulsante di conferma verrà abilitato tra {0} secondi",
+      "ready": "Ora puoi confermare questa azione."
+    },
     "reset_profiles": {
       "title": "Ripristina tutti i dati profili",
       "message": "Questa azione eliminerà permanentemente tutti i dati dei profili. Non può essere annullata!",

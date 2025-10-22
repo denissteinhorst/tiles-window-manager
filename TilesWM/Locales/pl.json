@@ -360,6 +360,13 @@
     "validation_reserved": "Ten skrót jest zarezerwowany przez system"
   },
   "wipe_modals": {
+    "reset_general": {
+      "title": "Zresetuj ustawienia ogólne",
+      "message": "To przywróci wszystkie ustawienia ogólne (język, klawisz narzędzi, skróty, kolor akcentu i wartości krycia) do ich domyślnych wartości. Twoje profile nie zostaną zmienione.",
+      "confirm": "Tak, zresetuj ustawienia ogólne",
+      "countdown": "Przycisk potwierdzenia aktywuje się za {0} sekund",
+      "ready": "Możesz teraz potwierdzić tę czynność."
+    },
     "reset_profiles": {
       "title": "Zresetuj wszystkie dane profili",
       "message": "Ta czynność trwale usuwa wszystkie dane profili. Nie można tego cofnąć!",

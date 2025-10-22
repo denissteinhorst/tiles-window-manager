@@ -149,6 +149,29 @@ private struct CountdownConfirmModal: View {
     }
 }
 
+struct WipeGeneralSettingsModal: View {
+    @Binding var showModal: Bool
+    let onConfirm: () -> Void
+
+    var body: some View {
+        CountdownConfirmModal(
+            showModal: $showModal,
+            iconName: "gearshape.2",
+            iconColor: .red,
+            title: LocalizationService.shared.string("wipe_modals.reset_general.title"),
+            message: LocalizationService.shared.string("wipe_modals.reset_general.message"),
+            confirmButtonTitle: LocalizationService.shared.string("wipe_modals.reset_general.confirm"),
+            confirmTint: .red,
+            confirmDelay: 3,
+            countdownMessage: { countdown in
+                LocalizationService.shared.string("wipe_modals.reset_general.countdown", "\(countdown)")
+            },
+            readyMessage: LocalizationService.shared.string("wipe_modals.reset_general.ready"),
+            onConfirm: onConfirm
+        )
+    }
+}
+
 struct WipeProfilesModal: View {
     @Binding var showModal: Bool
     let onConfirm: () -> Void

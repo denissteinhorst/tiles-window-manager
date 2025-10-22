@@ -360,6 +360,13 @@
     "validation_reserved": "此快捷键由系统保留"
   },
   "wipe_modals": {
+    "reset_general": {
+      "title": "还原通用设置",
+      "message": "这将把所有通用设置（语言、实用键、快捷方式、强调色和不透明度值）还原为默认值。你的个人配置不会受到影响。",
+      "confirm": "是，还原通用设置",
+      "countdown": "确认按钮将在 {0} 秒后启用",
+      "ready": "你现在可以确认此操作。"
+    },
     "reset_profiles": {
       "title": "还原所有个人配置数据",
       "message": "此操作将永久删除你的所有个人配置数据。此操作无法撤销！",

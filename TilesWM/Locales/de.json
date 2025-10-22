@@ -360,6 +360,13 @@
     "validation_reserved": "Dieser Tastaturkurzbefehl ist vom System reserviert"
   },
   "wipe_modals": {
+    "reset_general": {
+      "title": "Allgemeine Einstellungen zurücksetzen",
+      "message": "Dies setzt alle allgemeinen Einstellungen (Sprache, Hilfstaste, Tastenkombinationen, Akzentfarbe und Deckkraftwerte) auf ihre Standardwerte zurück. Deine Profile sind nicht betroffen.",
+      "confirm": "Ja, allgemeine Einstellungen zurücksetzen",
+      "countdown": "Bestätigung wird in {0} Sekunden aktiviert",
+      "ready": "Du kannst die Aktion jetzt bestätigen."
+    },
     "reset_profiles": {
       "title": "Alle Profildaten zurücksetzen",
       "message": "Diese Aktion löscht dauerhaft alle deine Profildaten. Dies kann nicht rückgängig gemacht werden!",

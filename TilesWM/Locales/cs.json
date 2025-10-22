@@ -360,6 +360,13 @@
     "validation_reserved": "Tato zkratka je rezervována systémem"
   },
   "wipe_modals": {
+    "reset_general": {
+      "title": "Obnovit obecná nastavení",
+      "message": "Toto obnoví všechna obecná nastavení (jazyk, pomocná klávesa, zkratky, zdůrazňovací barva a hodnoty krytí) na jejich výchozí hodnoty. Vaše profily nebudou ovlivněny.",
+      "confirm": "Ano, obnovit obecná nastavení",
+      "countdown": "Potvrzovací tlačítko se aktivuje za {0} sekund",
+      "ready": "Nyní můžete tuto akci potvrdit."
+    },
     "reset_profiles": {
       "title": "Obnovit všechna data profilů",
       "message": "Tato akce trvale smaže všechna data profilů. Toto nelze vrátit zpět!",

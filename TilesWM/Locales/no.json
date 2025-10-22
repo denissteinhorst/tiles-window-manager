@@ -360,6 +360,13 @@
     "validation_reserved": "Denne snarveien er reservert av systemet"
   },
   "wipe_modals": {
+    "reset_general": {
+      "title": "Tilbakestill generelle innstillinger",
+      "message": "Dette tilbakestiller alle generelle innstillinger (språk, verktøytast, snarveier, aksentfarge og ugjennomsiktighetsverdier) til standardverdiene. Profilene dine påvirkes ikke.",
+      "confirm": "Ja, tilbakestill generelle innstillinger",
+      "countdown": "Bekreftelsesknappen aktiveres om {0} sekunder",
+      "ready": "Du kan nå bekrefte denne handlingen."
+    },
     "reset_profiles": {
       "title": "Tilbakestill alle profildata",
       "message": "Denne handlingen sletter permanent alle profildata. Dette kan ikke angres!",

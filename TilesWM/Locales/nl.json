@@ -360,6 +360,13 @@
     "validation_reserved": "Deze sneltoets is gereserveerd door het systeem"
   },
   "wipe_modals": {
+    "reset_general": {
+      "title": "Algemene instellingen resetten",
+      "message": "Dit reset alle algemene instellingen (taal, hulptoets, sneltoetsen, accentkleur en dekking waarden) naar hun standaardwaarden. Je profielen worden niet beïnvloed.",
+      "confirm": "Ja, algemene instellingen resetten",
+      "countdown": "Bevestigingsknop wordt over {0} seconden ingeschakeld",
+      "ready": "Je kunt deze actie nu bevestigen."
+    },
     "reset_profiles": {
       "title": "Alle profielgegevens resetten",
       "message": "Deze actie verwijdert permanent alle profielgegevens. Dit kan niet ongedaan worden gemaakt!",

@@ -360,6 +360,13 @@
     "validation_reserved": "Este atalho é reservado pelo sistema"
   },
   "wipe_modals": {
+    "reset_general": {
+      "title": "Redefinir ajustes gerais",
+      "message": "Isso redefinirá todos os ajustes gerais (idioma, tecla de utilidade, atalhos, cor de destaque e valores de opacidade) para seus valores padrão. Seus perfis não serão afetados.",
+      "confirm": "Sim, redefinir ajustes gerais",
+      "countdown": "O botão de confirmação será habilitado em {0} segundos",
+      "ready": "Agora você pode confirmar esta ação."
+    },
     "reset_profiles": {
       "title": "Redefinir todos os dados de perfil",
       "message": "Esta ação excluirá permanentemente todos os dados de perfil. Isso não pode ser desfeito!",

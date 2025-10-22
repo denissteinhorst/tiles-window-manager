@@ -360,6 +360,13 @@
     "validation_reserved": "Bu kısayol sistem tarafından ayrılmış"
   },
   "wipe_modals": {
+    "reset_general": {
+      "title": "Genel Ayarları Sıfırla",
+      "message": "Bu, tüm genel ayarları (dil, yardımcı tuş, kısayollar, vurgu rengi ve opaklık değerleri) varsayılan değerlerine sıfırlayacaktır. Profilleriniz etkilenmeyecektir.",
+      "confirm": "Evet, Genel Ayarları Sıfırla",
+      "countdown": "Onay düğmesi {0} saniye içinde etkinleştirilecek",
+      "ready": "Artık bu işlemi onaylayabilirsiniz."
+    },
     "reset_profiles": {
       "title": "Tüm Profil Verilerini Sıfırla",
       "message": "Bu işlem tüm profil verilerini kalıcı olarak silecek. Bu geri alınamaz!",

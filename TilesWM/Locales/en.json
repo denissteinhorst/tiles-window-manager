@@ -360,6 +360,13 @@
     "validation_reserved": "This shortcut is reserved by the system"
   },
   "wipe_modals": {
+    "reset_general": {
+      "title": "Reset General Settings",
+      "message": "This will reset all general settings (language, utility key, shortcuts, accent color, and opacity values) back to their default values. Your profiles will not be affected.",
+      "confirm": "Yes, Reset General Settings",
+      "countdown": "Confirm button will be enabled in {0} seconds",
+      "ready": "You can now confirm the action."
+    },
     "reset_profiles": {
       "title": "Reset All Profile Data",
       "message": "This action will permanently delete all your profile data. This can't be undone!",

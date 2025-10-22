@@ -360,6 +360,13 @@
     "validation_reserved": "Denna genväg är reserverad av systemet"
   },
   "wipe_modals": {
+    "reset_general": {
+      "title": "Återställ allmänna inställningar",
+      "message": "Detta återställer alla allmänna inställningar (språk, verktygstangent, genvägar, accentfärg och opacitetsvärden) till sina standardvärden. Dina profiler påverkas inte.",
+      "confirm": "Ja, återställ allmänna inställningar",
+      "countdown": "Bekräftelseknappen aktiveras om {0} sekunder",
+      "ready": "Du kan nu bekräfta denna åtgärd."
+    },
     "reset_profiles": {
       "title": "Återställ all profildata",
       "message": "Denna åtgärd raderar permanent all profildata. Detta kan inte ångras!",

@@ -360,6 +360,13 @@
     "validation_reserved": "Ce raccourci est réservé par le système"
   },
   "wipe_modals": {
+    "reset_general": {
+      "title": "Réinitialiser les paramètres généraux",
+      "message": "Ceci réinitialisera tous les paramètres généraux (langue, touche utilitaire, raccourcis, couleur d'accentuation et valeurs d'opacité) à leurs valeurs par défaut. Vos profils ne seront pas affectés.",
+      "confirm": "Oui, réinitialiser les paramètres généraux",
+      "countdown": "Le bouton de confirmation sera activé dans {0} secondes",
+      "ready": "Vous pouvez maintenant confirmer cette action."
+    },
     "reset_profiles": {
       "title": "Réinitialiser toutes les données de profil",
       "message": "Cette action supprimera définitivement toutes les données de profil. Cette opération ne peut pas être annulée !",

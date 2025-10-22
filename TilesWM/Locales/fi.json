@@ -360,6 +360,13 @@
     "validation_reserved": "Tämä pikanäppäin on järjestelmän varaama"
   },
   "wipe_modals": {
+    "reset_general": {
+      "title": "Palauta yleiset asetukset",
+      "message": "Tämä palauttaa kaikki yleiset asetukset (kieli, apunäppäin, pikanäppäimet, korostusväri ja peittävyysarvot) oletusarvoihin. Profiileihisi ei vaikuteta.",
+      "confirm": "Kyllä, palauta yleiset asetukset",
+      "countdown": "Vahvistuspainike aktivoituu {0} sekunnin kuluttua",
+      "ready": "Voit nyt vahvistaa tämän toiminnon."
+    },
     "reset_profiles": {
       "title": "Palauta kaikki profiilitiedot",
       "message": "Tämä toiminto poistaa pysyvästi kaikki profiilitiedot. Tätä ei voi perua!",

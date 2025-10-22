@@ -25,6 +25,7 @@ struct SettingsView: View {
     @State private var showRestartModal = false
     @State private var showAutoMapModal = false
     @State private var previousDebugState: Bool = false
+    @State private var showWipeGeneralModal = false
     @State private var showWipeProfilesModal = false
     @State private var showWipeDatabaseModal = false
     @State private var escKeyMonitor: Any?
@@ -95,6 +96,11 @@ struct SettingsView: View {
                     }
                 )
             }
+            if showWipeGeneralModal {
+                WipeGeneralSettingsModal(showModal: $showWipeGeneralModal) {
+                    performResetGeneral()
+                }
+            }
             if showWipeProfilesModal {
                 WipeProfilesModal(showModal: $showWipeProfilesModal) {
                     performWipeProfiles()
@@ -141,6 +147,10 @@ struct SettingsView: View {
                                 group: "Informal"
                             )
                             showRestartModal = false
+                            return nil // consume
+                        }
+                        if showWipeGeneralModal {
+                            showWipeGeneralModal = false
                             return nil // consume
                         }
                         if showWipeProfilesModal {
@@ -248,7 +258,7 @@ struct SettingsView: View {
                 SettingsDebugSection(globalStore: globalStore)
 
                 HStack {
-                    Button(LocalizationService.shared.string("settings.reset_general")) { handleReset() }
+                    Button(LocalizationService.shared.string("settings.reset_general")) { showWipeGeneralModal = true }
                         .onHoverShowPointer()
                     Button(LocalizationService.shared.string("settings.reset_profiles")) { showWipeProfilesModal = true }
                         .onHoverShowPointer()
@@ -275,7 +285,7 @@ struct SettingsView: View {
 
     // MARK: - Actions
 
-    private func handleReset() {
+    private func performResetGeneral() {
         EventTapManager.shared.endPreviousProfileShortcutCapture()
         EventTapManager.shared.endNextProfileShortcutCapture()
         globalStore.resetSettingsToDefaults()
@@ -291,6 +301,7 @@ struct SettingsView: View {
 
         NotificationCenter.default.post(name: .resetColorPreferences, object: nil)
 
+        showWipeGeneralModal = false
         debugStore.addMessage(
             source: "SettingsView",
             message: "Settings reset to defaults",

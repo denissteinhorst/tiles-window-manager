@@ -360,6 +360,13 @@
     "validation_reserved": "Denne genvej er reserveret af systemet"
   },
   "wipe_modals": {
+    "reset_general": {
+      "title": "Nulstil generelle indstillinger",
+      "message": "Dette nulstiller alle generelle indstillinger (sprog, værktøjstast, genveje, accentfarve og uigennemsigtighedsværdier) til deres standardværdier. Dine profiler påvirkes ikke.",
+      "confirm": "Ja, nulstil generelle indstillinger",
+      "countdown": "Bekræftelsesknappen aktiveres om {0} sekunder",
+      "ready": "Du kan nu bekræfte denne handling."
+    },
     "reset_profiles": {
       "title": "Nulstil alle profildata",
       "message": "Denne handling sletter permanent alle profildata. Dette kan ikke fortrydes!",

@@ -360,6 +360,13 @@
     "validation_reserved": "Ez a parancs a rendszer által fenntartott"
   },
   "wipe_modals": {
+    "reset_general": {
+      "title": "Általános beállítások visszaállítása",
+      "message": "Ez visszaállítja az összes általános beállítást (nyelv, segédgomb, gyorsbillentyűk, kiemelő szín és átlátszatlansági értékek) az alapértelmezett értékekre. A profiljai nem lesznek érintve.",
+      "confirm": "Igen, általános beállítások visszaállítása",
+      "countdown": "A megerősítő gomb {0} másodperc múlva aktiválódik",
+      "ready": "Most már megerősítheti ezt a műveletet."
+    },
     "reset_profiles": {
       "title": "Minden profiladat visszaállítása",
       "message": "Ez a művelet véglegesen törli az összes profiladatot. Ezt nem lehet visszavonni!",
