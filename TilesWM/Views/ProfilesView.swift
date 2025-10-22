@@ -474,9 +474,7 @@ private struct ProfileManagerRow: View {
             HStack(alignment: .center, spacing: 12) {
                 VStack(spacing: 3) {
                     moveButton(systemName: "chevron.up", isEnabled: canMoveUp, action: onMoveUp, accessibilityLabel: LocalizationService.shared.string("profiles.move_up"))
-                        .pointerOnHover(enabled: canMoveUp)
                     moveButton(systemName: "chevron.down", isEnabled: canMoveDown, action: onMoveDown, accessibilityLabel: LocalizationService.shared.string("profiles.move_down"))
-                        .pointerOnHover(enabled: canMoveDown)
                 }
                 .frame(maxHeight: .infinity, alignment: .center)
 
@@ -517,45 +515,45 @@ private struct ProfileManagerRow: View {
 
                 HStack(spacing: 8) {
                     if !isUnavailable {
-                        ZStack {
-                            Button(action: openProfileEditor) {
-                                Image(systemName: "square.and.pencil")
-                                    .font(.system(size: 14))
-                                    .fontWeight(.medium)
-                                    .foregroundColor(.secondary)
-
-                            }
-                            .buttonStyle(.plain)
-                            .instantTooltip(LocalizationService.shared.string("profiles.open_editor"))
-                            .frame(width: 24, height: 24)
-                            .pointerOnHover()
-                            .contentShape(Rectangle())
-                            .accessibilityLabel(Text("Open Profile Editor"))
-                            // Overlay glow when the controller requests a hint for this profile
-                            if controller.highlightEditorIconProfileId == profile.id {
-                                if !globalStore.suppressOnboarding {
-                                    ZStack {
-                                        if GlobalStore.shared.animationsDisabled {
-                                            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                                .stroke(ColorStore.shared.accentColor.opacity(0.7), lineWidth: 2)
-                                                .shadow(color: ColorStore.shared.accentColor.opacity(0.55), radius: 10)
-                                                .shadow(color: ColorStore.shared.accentColor.opacity(0.30), radius: 18)
-                                        } else {
-                                            MagicGlow(cornerRadius: 6, color: ColorStore.shared.accentColor)
-                                            RunningBorderGlow(cornerRadius: 6, color: ColorStore.shared.accentColor)
+                        Button(action: openProfileEditor) {
+                            Image(systemName: "square.and.pencil")
+                                .font(.system(size: 14))
+                                .fontWeight(.medium)
+                                .foregroundColor(.secondary)
+                                .frame(width: 24, height: 24)
+                        }
+                        .buttonStyle(.plain)
+                        .contentShape(Rectangle())
+                        .instantTooltip(LocalizationService.shared.string("profiles.open_editor"))
+                        .accessibilityLabel(Text("Open Profile Editor"))
+                        .background(
+                            Group {
+                                // Overlay glow when the controller requests a hint for this profile
+                                if controller.highlightEditorIconProfileId == profile.id {
+                                    if !globalStore.suppressOnboarding {
+                                        ZStack {
+                                            if GlobalStore.shared.animationsDisabled {
+                                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                                    .stroke(ColorStore.shared.accentColor.opacity(0.7), lineWidth: 2)
+                                                    .shadow(color: ColorStore.shared.accentColor.opacity(0.55), radius: 10)
+                                                    .shadow(color: ColorStore.shared.accentColor.opacity(0.30), radius: 18)
+                                            } else {
+                                                MagicGlow(cornerRadius: 6, color: ColorStore.shared.accentColor)
+                                                RunningBorderGlow(cornerRadius: 6, color: ColorStore.shared.accentColor)
+                                            }
                                         }
+                                        .frame(width: 24, height: 24)
+                                        .padding(-6)
+                                        .transition(GlobalStore.shared.animationsDisabled ? .identity : .opacity)
+                                        .allowsHitTesting(false)
+                                        .accessibilityHidden(true)
                                     }
-                                    .frame(width: 24, height: 24)
-                                    .padding(-6)
-                                    .transition(GlobalStore.shared.animationsDisabled ? .identity : .opacity)
-                                    .accessibilityHidden(true)
                                 }
                             }
-                        }
+                        )
                     }
                     profileOptionsMenu
                     deleteButton
-                        .pointerOnHover()
                 }
                 .frame(maxHeight: .infinity, alignment: .center)
             }
@@ -709,7 +707,6 @@ private struct ProfileManagerRow: View {
         .instantTooltip(LocalizationService.shared.string("profiles.options"))
         .opacity(isUnavailable ? 0.85 : 1)
         .accessibilityLabel(Text("Profile options menu"))
-        .pointerOnHover()
     }
 
     @ViewBuilder
