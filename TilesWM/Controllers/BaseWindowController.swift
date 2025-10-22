@@ -184,6 +184,20 @@ class BaseWindowController: NSObject, NSWindowDelegate {
 
     private func configureWindow(_ window: NSWindow, title: String) throws {
         window.configureAsTitlelessWindow(title: title)
+
+        // Set window identifier based on window type for reliable window finding
+        switch windowType {
+        case .settings:
+            window.identifier = Theme.Window.settings.identifier
+        case .about:
+            window.identifier = Theme.Window.about.identifier
+        case .onboarding:
+            window.identifier = Theme.Window.onboarding.identifier
+        case .error, .preferences:
+            // For other window types, use generic identifier
+            window.identifier = NSUserInterfaceItemIdentifier("TilesWM\(windowType.rawValue.capitalized)Window")
+        }
+
         // For the Settings window specifically, hide the zoom (green) button to avoid
         // oversized states via standard zoom/fullscreen actions.
         switch windowType {

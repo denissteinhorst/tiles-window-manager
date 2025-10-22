@@ -13,6 +13,77 @@ Replace all hardcoded user-facing strings (prefixed with 🟢) with a localizati
 - All user-facing strings are prefixed with 🟢 for identification
 - Language.swift enum exists with en/de/es cases
 - No localization infrastructure in place
+- Some 🟢 strings represent display names for internal values (e.g., utility key names, enum cases) that must maintain separation between display layer and business logic
+
+## ⚠️ CRITICAL: Pre-Localization Refactoring Required
+
+**See VALIDATION_REPORT.md for detailed analysis.**
+
+Before implementing localization, the following architectural issues must be fixed to prevent breaking core functionality:
+
+### Issue #1: Window Title String Comparisons ⛔ CRITICAL
+
+**Files:** `tileswmApp.swift:52`, `Views/OnboardingView.swift:254`, `Views/SettingsView.swift:127,197`
+
+**Problem:** Code uses `window.title == "🟢Settings"` to find windows, which breaks with localization.
+
+**Required Fix:**
+
+1. Add `identifier: NSUserInterfaceItemIdentifier` to `WindowConfig` in `Theme.swift`
+2. Set `window.identifier` when creating windows in all controllers
+3. Replace all `window.title ==` comparisons with `window.identifier ==`
+
+**Example:**
+
+```swift
+// Before (BREAKS with localization):
+if window.title == "🟢Settings" { ... }
+
+// After (SAFE):
+if window.identifier?.rawValue == "TilesWMSettingsWindow" { ... }
+```
+
+### Issue #2: UtilityKey rawValue Architecture ⚠️ MEDIUM PRIORITY
+
+**File:** `Models/UtilityKey.swift`
+
+**Problem:** `rawValue` serves dual purpose (display string + persistence key), and `id` property exposes localized string.
+
+**Current (WRONG):**
+
+```swift
+case leftShift = "🟢Left Shift"  // rawValue used for display AND storage
+var displayName: String { return self.rawValue }
+var id: String { self.rawValue }  // ID = display string
+```
+
+**Required Fix:**
+
+```swift
+case leftShift = "left_shift"  // Stable identifier
+var displayName: String {
+    LocalizationService.shared.string("utility_key_left_shift")
+}
+var id: String { self.rawValue }  // Stable, not localized
+```
+
+**Migration Required:**
+
+1. Update `legacyRawValueMap` to include all current 🟢-prefixed values
+2. Test database migration with existing user data
+3. Verify `fromPersistedString()` handles old values correctly
+
+### Validation Status
+
+- ✅ Profile selection logic (uses UUID) - SAFE
+- ✅ Enum comparisons (uses cases) - SAFE
+- ✅ Menu actions (uses selectors) - SAFE
+- ⛔ Window finding (uses titles) - BLOCKS LOCALIZATION
+- ⚠️ UtilityKey architecture - NEEDS REFACTOR
+
+**DO NOT proceed with string replacement until Issues #1 and #2 are resolved.**
+
+---
 
 ## Implementation Plan
 
@@ -43,6 +114,58 @@ Create a `LocalizationService.swift` in `/Services`:
 3. Create consolidated JSON with no duplicates
 4. Replace hardcoded strings with localization calls (with placeholder replacement)
 5. Remove 🟢 prefix after migration
+
+**Critical: Separation of Display and Business Logic**
+
+Many 🟢 strings are **display names** for internal constants, enums, or identifiers (e.g., utility key names, profile settings, menu items). The localization system must maintain strict separation:
+
+- **Internal identifiers** (enum cases, dictionary keys, comparison values) must remain English and unchanging
+- **Display strings** are the only values that should be localized
+- **Menu actions, callbacks, and business logic** must reference stable identifiers, never display strings
+
+**Example - Utility Keys:**
+
+```swift
+// ❌ WRONG: Using localized string for logic
+enum UtilityKey: String {
+    case shift = "Shift"  // This changes with language!
+}
+
+// ✅ CORRECT: Separate identifier from display
+enum UtilityKey: String {
+    case shift = "shift"  // Stable identifier
+
+    var displayName: String {
+        return LocalizationService.shared.string("utility_key_shift")  // Localized display
+    }
+}
+```
+
+**Example - Menu Items:**
+
+```swift
+// ❌ WRONG: Menu action depends on localized string
+if menuItem.title == 🟢"Activate Profile" {
+    activateProfile()
+}
+
+// ✅ CORRECT: Menu uses tag or identifier
+menuItem.tag = MenuAction.activateProfile.rawValue
+menuItem.title = LocalizationService.shared.string("menu_activate_profile")
+
+// Later in action handler
+if menuItem.tag == MenuAction.activateProfile.rawValue {
+    activateProfile()  // Logic independent of display string
+}
+```
+
+**Implementation Rules:**
+
+1. All enums/models must have stable, English-based internal values (rawValue, keys, IDs)
+2. Add computed properties (`.displayName`, `.localizedTitle`) for UI presentation
+3. Never use localized strings in: comparisons, switch statements, dictionary keys, or business logic
+4. Menu items, buttons, and UI elements should set both identifier (tag/id) and display text separately
+5. Audit existing code for any logic that depends on display strings and refactor before localization
 
 **Handling Combined/Interpolated Strings:**
 
@@ -175,9 +298,23 @@ In `tileswmApp.swift` or appropriate initialization:
 
 ## Files to Modify (Estimated)
 
+### Phase 1: Pre-Localization Fixes (MUST DO FIRST)
+
+- Modify: `Theme.swift` - Add identifier property to WindowConfig
+- Modify: `tileswmApp.swift` - Fix window title comparison at line 52
+- Modify: `Controllers/SettingsViewController.swift` - Set window identifier
+- Modify: `Controllers/OnboardingWindowController.swift` - Set window identifier
+- Modify: `Controllers/AboutViewController.swift` - Set window identifier
+- Modify: `Views/OnboardingView.swift` - Fix window title comparison at line 254
+- Modify: `Views/SettingsView.swift` - Fix window title comparisons at lines 127, 197
+- Modify: `Models/UtilityKey.swift` - Refactor rawValue to stable identifiers, update displayName
+- Test: Database migration with existing user data
+
+### Phase 2: Localization Infrastructure
+
 - Create: `Services/LocalizationService.swift`
 - Create: `Locales/en.json`, `Locales/de.json`, `Locales/es.json`
-- Modify: All files with 🟢 strings
+- Modify: All files with 🟢 strings (see grep results - 50+ occurrences)
 - Modify: `Models/AppSettings.swift` or `Global.swift` for persistence
 - Modify: `tileswmApp.swift` for initialization
 - Modify: Settings view for language switcher UI
@@ -194,3 +331,8 @@ In `tileswmApp.swift` or appropriate initialization:
 - **Placeholder count mismatch handled gracefully (too few/too many args)**
 - **Special characters in interpolated values don't break formatting**
 - **Empty/nil values in placeholders handled correctly**
+- **All business logic works identically regardless of selected language**
+- **Utility key activation works with any language selected**
+- **Profile switching/activation independent of displayed profile names**
+- **Menu actions trigger correctly regardless of menu label language**
+- **Enum comparisons use internal values, not display strings**

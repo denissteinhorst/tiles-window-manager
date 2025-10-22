@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 
 struct Theme {
     static func textColor(for colorScheme: ColorScheme) -> Color {
@@ -48,19 +49,22 @@ struct Theme {
         static let settings = WindowConfig(
             width: 800,
             height: 800,
-            title: "🟢Settings"
+            title: "🟢Settings",
+            identifier: NSUserInterfaceItemIdentifier("TilesWMSettingsWindow")
         )
 
         static let about = WindowConfig(
             width: 320,
             height: 320,
-            title: "🟢About"
+            title: "🟢About",
+            identifier: NSUserInterfaceItemIdentifier("TilesWMAboutWindow")
         )
 
         static let onboarding = WindowConfig(
             width: 920,
             height: 580,
-            title: "🟢TilesWM: Onboarding"
+            title: "🟢TilesWM: Onboarding",
+            identifier: NSUserInterfaceItemIdentifier("TilesWMOnboardingWindow")
         )
     }
 }
@@ -69,6 +73,7 @@ struct WindowConfig {
     let width: CGFloat
     let height: CGFloat
     let title: String
+    let identifier: NSUserInterfaceItemIdentifier
 }
 
 // View modifier for consistent menu row styling

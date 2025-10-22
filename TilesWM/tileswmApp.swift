@@ -49,7 +49,7 @@ class AppWindowManager {
 
             // Fallback approach - find and activate settings window directly
             for window in NSApplication.shared.windows {
-                if window.title == "🟢Settings" {
+                if window.identifier == Theme.Window.settings.identifier {
                     window.makeKeyAndOrderFront(nil)
                     NSApp.activate(ignoringOtherApps: true)
                     DispatchQueue.main.async {

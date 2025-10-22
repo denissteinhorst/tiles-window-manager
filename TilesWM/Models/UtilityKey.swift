@@ -1,20 +1,20 @@
 import Foundation
 
 enum UtilityKey: String, Codable, Equatable, CaseIterable, Identifiable, CustomStringConvertible {
-    case alwaysActiveMode = "🟢Always Active-Mode"
-    case leftShift = "🟢Left Shift"
-    case rightShift = "🟢Right Shift"
-    case leftControl = "🟢Left Control"
-    case rightControl = "🟢Right Control"
-    case leftOption = "🟢Left Option"
-    case rightOption = "🟢Right Option"
-    case leftCommand = "🟢Left Command"
-    case rightCommand = "🟢Right Command"
-    case fn = "🟢Fn"
-    case rightMouseButton = "🟢Right Mouse Button"
-    case centerMouseButton = "🟢Middle Mouse Button"
-    case mouseButton4 = "🟢Mouse Button 4"
-    case mouseButton5 = "🟢Mouse Button 5"
+    case alwaysActiveMode = "always_active_mode"
+    case leftShift = "left_shift"
+    case rightShift = "right_shift"
+    case leftControl = "left_control"
+    case rightControl = "right_control"
+    case leftOption = "left_option"
+    case rightOption = "right_option"
+    case leftCommand = "left_command"
+    case rightCommand = "right_command"
+    case fn = "fn"
+    case rightMouseButton = "right_mouse_button"
+    case centerMouseButton = "center_mouse_button"
+    case mouseButton4 = "mouse_button_4"
+    case mouseButton5 = "mouse_button_5"
 
     var keyCode: Int {
         switch self {
@@ -50,7 +50,22 @@ enum UtilityKey: String, Codable, Equatable, CaseIterable, Identifiable, CustomS
     }
 
     var displayName: String {
-        return self.rawValue
+        switch self {
+        case .alwaysActiveMode: return "🟢Always Active-Mode"
+        case .leftShift: return "🟢Left Shift"
+        case .rightShift: return "🟢Right Shift"
+        case .leftControl: return "🟢Left Control"
+        case .rightControl: return "🟢Right Control"
+        case .leftOption: return "🟢Left Option"
+        case .rightOption: return "🟢Right Option"
+        case .leftCommand: return "🟢Left Command"
+        case .rightCommand: return "🟢Right Command"
+        case .fn: return "🟢Fn"
+        case .rightMouseButton: return "🟢Right Mouse Button"
+        case .centerMouseButton: return "🟢Middle Mouse Button"
+        case .mouseButton4: return "🟢Mouse Button 4"
+        case .mouseButton5: return "🟢Mouse Button 5"
+        }
     }
 
     var id: String { self.rawValue }
@@ -70,6 +85,7 @@ extension UtilityKey {
 
     // Legacy persisted values (pre-emoji prefix) mapped to current cases.
     private static let legacyRawValueMap: [String: UtilityKey] = [
+        // Original non-emoji values (oldest)
         "Always Active-Mode": .alwaysActiveMode,
         "Always Active Mode": .alwaysActiveMode,
         "Left Shift": .leftShift,
@@ -84,7 +100,22 @@ extension UtilityKey {
         "Right Mouse Button": .rightMouseButton,
         "Middle Mouse Button": .centerMouseButton,
         "Mouse Button 4": .mouseButton4,
-        "Mouse Button 5": .mouseButton5
+        "Mouse Button 5": .mouseButton5,
+        // Emoji-prefixed values (previous version)
+        "🟢Always Active-Mode": .alwaysActiveMode,
+        "🟢Left Shift": .leftShift,
+        "🟢Right Shift": .rightShift,
+        "🟢Left Control": .leftControl,
+        "🟢Right Control": .rightControl,
+        "🟢Left Option": .leftOption,
+        "🟢Right Option": .rightOption,
+        "🟢Left Command": .leftCommand,
+        "🟢Right Command": .rightCommand,
+        "🟢Fn": .fn,
+        "🟢Right Mouse Button": .rightMouseButton,
+        "🟢Middle Mouse Button": .centerMouseButton,
+        "🟢Mouse Button 4": .mouseButton4,
+        "🟢Mouse Button 5": .mouseButton5
     ]
 
     static func fromPersistedString(_ value: String?) -> UtilityKey? {

@@ -124,7 +124,7 @@ struct SettingsView: View {
                     if event.keyCode == 53 {
                         // Only handle ESC if the settings window is the key window
                         guard let keyWindow = NSApp.keyWindow,
-                              keyWindow.title == Theme.Window.settings.title else {
+                              keyWindow.identifier == Theme.Window.settings.identifier else {
                             return event // pass through if settings is not focused
                         }
 
@@ -194,7 +194,7 @@ struct SettingsView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { notif in
             // Ensure this is the settings window before refreshing
-            if let window = notif.object as? NSWindow, window.title == Theme.Window.settings.title {
+            if let window = notif.object as? NSWindow, window.identifier == Theme.Window.settings.identifier {
                 profileController.refreshCompatibilityOnFocus()
             }
         }

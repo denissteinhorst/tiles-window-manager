@@ -251,7 +251,7 @@ struct OnboardingView: View {
         guard escKeyMonitor == nil else { return }
         escKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             guard event.keyCode == 53 else { return event }
-            if let keyWindow = NSApp.keyWindow, keyWindow.title == Theme.Window.onboarding.title {
+            if let keyWindow = NSApp.keyWindow, keyWindow.identifier == Theme.Window.onboarding.identifier {
                 onCloseRequested()
                 return nil
             }

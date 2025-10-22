@@ -103,7 +103,7 @@ final class SettingsViewController: BaseWindowController {
             }
         }
         // Always refocus settings window when ensureTab is invoked
-        if let settingsWindow = NSApp.windows.first(where: { $0.title == Theme.Window.settings.title }) {
+        if let settingsWindow = NSApp.windows.first(where: { $0.identifier == Theme.Window.settings.identifier }) {
             settingsWindow.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
         }
