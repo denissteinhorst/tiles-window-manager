@@ -275,11 +275,3 @@ struct OnboardingView: View {
         SettingsViewController.shared.ensureTab(tab)
     }
 }
-
-#Preview("Onboarding") {
-    let focusModel = OnboardingFocusModel()
-    return OnboardingView(focusModel: focusModel, onCloseRequested: { })
-        .onAppear {
-            GlobalStore.shared.updateAnimationsDisabled(true)
-        }
-}

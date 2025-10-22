@@ -134,7 +134,6 @@ class BaseWindowController: NSObject, NSWindowDelegate {
         // 3. Allowing a reasonable vertical range (550...1080 to match SettingsView layout)
         if windowType == .settings {
             window.styleMask.insert(.resizable)
-            window.styleMask.insert(.miniaturizable)
             let fixedWidth = width
             window.minSize = NSSize(width: fixedWidth, height: SettingsWindowMetrics.minHeight)
             window.maxSize = NSSize(width: fixedWidth, height: SettingsWindowMetrics.maxHeight)

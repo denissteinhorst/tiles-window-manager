@@ -84,7 +84,7 @@ private struct ProfileActivationToastView: View {
                 .foregroundColor(.white)
 
             VStack(alignment: .leading, spacing: 4) {
-                Text("Profile Activated")
+                Text("🟢Profile Activated")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(.white)
                 Text(profileName)

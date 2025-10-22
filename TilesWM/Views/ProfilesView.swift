@@ -1009,8 +1009,3 @@ private struct UnavailableSectionHeader: View {
         .padding(.horizontal, 4)
     }
 }
-
-#Preview("Onboarding") {
-    ProfilesView(controller: ProfileListViewController.shared)
-        .frame(width: 800, height: 600)
-}

@@ -16,7 +16,7 @@ struct OnboardingUtilityKeyBadge: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("Utility key " + keyTokens.joined(separator: " ")))
+        .accessibilityLabel(Text("🟢Utility key " + keyTokens.joined(separator: " ")))
         .alignmentGuide(.firstTextBaseline) { dimensions in dimensions[VerticalAlignment.center] }
         .alignmentGuide(.lastTextBaseline) { dimensions in dimensions[VerticalAlignment.center] }
     }
