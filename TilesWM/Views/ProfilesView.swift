@@ -513,19 +513,25 @@ private struct ProfileManagerRow: View {
 
                 Spacer(minLength: 8)
 
+                let hitSlop: CGFloat = 6
                 HStack(spacing: 8) {
                     if !isUnavailable {
-                        Button(action: openProfileEditor) {
-                            Image(systemName: "square.and.pencil")
-                                .font(.system(size: 14))
-                                .fontWeight(.medium)
-                                .foregroundColor(.secondary)
-                                .frame(width: 24, height: 24)
-                        }
-                        .buttonStyle(.plain)
-                        .contentShape(Rectangle())
-                        .instantTooltip(LocalizationService.shared.string("profiles.open_editor"))
-                        .accessibilityLabel(Text("Open Profile Editor"))
+                        Image(systemName: "square.and.pencil")
+                            .font(.system(size: 14))
+                            .fontWeight(.medium)
+                            .foregroundColor(.secondary)
+                            .frame(width: 24, height: 24)
+                            .accessibilityLabel(Text("Open Profile Editor"))
+                            .accessibilityAddTraits(.isButton)
+                            .overlay(
+                                // Invisible, larger hit target that matches tooltip area
+                                Rectangle()
+                                    .fill(Color.clear)
+                                    .frame(width: 24 + hitSlop * 2, height: 24 + hitSlop * 2)
+                                    .contentShape(Rectangle())
+                                    .instantTooltip(LocalizationService.shared.string("profiles.open_editor"))
+                                    .onTapGesture { openProfileEditor() }
+                            )
                         .background(
                             Group {
                                 // Overlay glow when the controller requests a hint for this profile
@@ -542,8 +548,7 @@ private struct ProfileManagerRow: View {
                                                 RunningBorderGlow(cornerRadius: 6, color: ColorStore.shared.accentColor)
                                             }
                                         }
-                                        .frame(width: 24, height: 24)
-                                        .padding(-6)
+                                        .frame(width: 24 + hitSlop * 2, height: 24 + hitSlop * 2)
                                         .transition(GlobalStore.shared.animationsDisabled ? .identity : .opacity)
                                         .allowsHitTesting(false)
                                         .accessibilityHidden(true)
@@ -553,7 +558,15 @@ private struct ProfileManagerRow: View {
                         )
                     }
                     profileOptionsMenu
+                        .padding(hitSlop)
+                        .instantTooltip(LocalizationService.shared.string("profiles.options"))
+                        .contentShape(Rectangle())
+                        .padding(-hitSlop)
                     deleteButton
+                        .padding(hitSlop)
+                        .instantTooltip(deleteTooltipText)
+                        .contentShape(Rectangle())
+                        .padding(-hitSlop)
                 }
                 .frame(maxHeight: .infinity, alignment: .center)
             }
@@ -704,7 +717,6 @@ private struct ProfileManagerRow: View {
         .menuIndicator(.hidden)
         .frame(width: 24, height: 24)
         .contentShape(Rectangle())
-        .instantTooltip(LocalizationService.shared.string("profiles.options"))
         .opacity(isUnavailable ? 0.85 : 1)
         .accessibilityLabel(Text("Profile options menu"))
     }
@@ -792,7 +804,6 @@ private struct ProfileManagerRow: View {
                 if isDeletionActive { cancelDeletion() }
             }
         }, perform: {})
-        .instantTooltip(deleteTooltipText)
         .accessibilityLabel(Text("Delete profile"))
         .accessibilityHint(Text(deleteTooltipText))
     }
