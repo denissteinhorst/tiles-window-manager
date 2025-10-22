@@ -89,17 +89,30 @@ struct selectBox<T: Identifiable & CustomStringConvertible & Hashable>: View {
         }
     }
 
+    /// Creates Text with muted dash formatting for language names
+    private func mutedDashText(_ text: String, isActive: Bool) -> Text {
+        if let dashRange = text.range(of: " - ") {
+            let firstPart = String(text[..<dashRange.lowerBound])
+            let dashAndRest = String(text[dashRange.lowerBound...])
+
+            return Text(firstPart)
+                .foregroundColor(isActive ? staticLabelColor : staticLabelColor.opacity(0.65)) +
+                   Text(dashAndRest)
+                .foregroundColor(isActive ? staticLabelColor.opacity(0.5) : staticLabelColor.opacity(0.4))
+        } else {
+            return Text(text)
+                .foregroundColor(isActive ? staticLabelColor : staticLabelColor.opacity(0.65))
+        }
+    }
+
     var body: some View {
         Picker(title, selection: Binding(
             get: { selectedItem },
             set: { onSelect($0) }
         )) {
             ForEach(items) { item in
-                // Force primary text color so global accent/tint changes do not recolor menu labels
-                Text(item.description)
-                    // Use a static label color (not semantic) so accent/tint
-                    // (like .red) won't recolor the menu items.
-                    .foregroundColor(isAppActive ? staticLabelColor : staticLabelColor.opacity(0.65))
+                // Use mutedDashText to render language names with muted second part
+                mutedDashText(item.description, isActive: isAppActive)
                     .tag(item)
             }
         }
