@@ -59,15 +59,19 @@ final class LocalizationService: ObservableObject {
     ///   - key: The localization key (e.g., "window.settings.title")
     ///   - args: Variadic arguments to replace placeholders {0}, {1}, etc.
     /// - Returns: The localized string with placeholders replaced, or the key if not found
-    func string(_ key: String, _ args: CVarArg...) -> String {
+    func string(_ key: String, _ args: String...) -> String {
         let template = lookupString(key)
 
         guard !args.isEmpty else {
             return template
         }
 
-        // Replace placeholders with provided arguments
-        return String(format: template, arguments: args)
+        // Replace placeholders {0}, {1}, etc. with provided arguments
+        var result = template
+        for (index, arg) in args.enumerated() {
+            result = result.replacingOccurrences(of: "{\(index)}", with: arg)
+        }
+        return result
     }
 
     /// Looks up a string in the current language, falling back to English if not found

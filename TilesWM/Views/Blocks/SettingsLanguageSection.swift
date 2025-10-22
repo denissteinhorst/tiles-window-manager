@@ -2,12 +2,7 @@ import SwiftUI
 
 struct SettingsLanguageSection: View {
     @ObservedObject private var globalStore: GlobalStore = .shared
-    @State private var selectedLanguage: Language = .english
-
-    init() {
-        // Initialize with stored language if any
-        _selectedLanguage = State(initialValue: GlobalStore.shared.global.language ?? .english)
-    }
+    @ObservedObject private var localizationService: LocalizationService = .shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -23,9 +18,8 @@ struct SettingsLanguageSection: View {
                         selectBox(
                             title: LocalizationService.shared.string("settings.language.label"),
                             items: Language.allCases,
-                            selectedItem: selectedLanguage
+                            selectedItem: localizationService.currentLanguage
                         ) { language in
-                            selectedLanguage = language
                             globalStore.updateLanguage(language)
                         }
                     }
@@ -42,10 +36,5 @@ struct SettingsLanguageSection: View {
             .frame(maxWidth: .infinity)
         }
         .padding(.horizontal, 16)
-        .onChange(of: globalStore.global.language) { _, newValue in
-            if let newValue, newValue != selectedLanguage {
-                selectedLanguage = newValue
-            }
-        }
     }
 }

@@ -5,6 +5,7 @@ struct SettingsTabView: View {
     @Binding var selectedTab: SettingsTab
     @ObservedObject private var colorStore = ColorStore.shared
     @ObservedObject private var globalStore = GlobalStore.shared
+    @ObservedObject private var localizationService = LocalizationService.shared
     @State private var isAppActive: Bool = NSApplication.shared.isActive
 
     var body: some View {
@@ -34,6 +35,7 @@ private struct TabButton: View {
     @Binding var selectedTab: SettingsTab
     let accentColor: Color
     let isAppActive: Bool
+    @ObservedObject private var localizationService = LocalizationService.shared
 
     var body: some View {
         Button(action: {
