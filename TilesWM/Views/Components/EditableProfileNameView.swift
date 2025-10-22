@@ -8,7 +8,7 @@ struct EditableProfileNameView: View {
     let onSubmit: () -> Void
     let onCancel: () -> Void
 
-    private let hintText = "- press Enter to confirm."
+    private let hintText = "🟢- press Enter to confirm."
     private let extraRightGlowPadding: CGFloat = 6
 
     private func measuredTextWidth(_ value: String) -> CGFloat {
