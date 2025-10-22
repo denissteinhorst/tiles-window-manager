@@ -6,7 +6,12 @@ final class DebugStore: ObservableObject {
     @Published private(set) var messageSources: [String] = []
 
     static let shared = DebugStore()
-    static var allMessagesSource: String {
+
+    // Use a constant identifier as the tag value, not the localized string
+    static let allMessagesSourceTag = "__ALL_MESSAGES__"
+
+    // Computed property for display purposes only
+    static var allMessagesSourceDisplay: String {
         LocalizationService.shared.string("debug.all_messages")
     }
 
@@ -29,7 +34,7 @@ final class DebugStore: ObservableObject {
     /// This should be called after app initialization is complete
     func initializeMessageSources() {
         if messageSources.isEmpty {
-            messageSources = [Self.allMessagesSource]
+            messageSources = [Self.allMessagesSourceTag]
         }
     }
 
@@ -132,7 +137,7 @@ private extension DebugStore {
         }
         messages = trimmed
         uniqueSources = Set(trimmed.map { $0.source })
-        messageSources = [Self.allMessagesSource] + uniqueSources.sorted()
+        messageSources = [Self.allMessagesSourceTag] + uniqueSources.sorted()
     }
 
     func resetMessagesOnMainThread() {
@@ -150,7 +155,7 @@ private extension DebugStore {
         }
         if needsRebuild {
             uniqueSources = Set(messages.map { $0.source })
-            messageSources = [Self.allMessagesSource] + uniqueSources.sorted()
+            messageSources = [Self.allMessagesSourceTag] + uniqueSources.sorted()
         }
     }
 }

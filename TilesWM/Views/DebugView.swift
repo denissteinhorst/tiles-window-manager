@@ -6,7 +6,7 @@ struct DebugView: View {
     @StateObject private var debugStore = DebugStore.shared
     @StateObject private var globalStore = GlobalStore.shared
     @State private var autoScroll = true
-    @State private var selectedSource: String = DebugStore.allMessagesSource
+    @State private var selectedSource: String = DebugStore.allMessagesSourceTag
     @State private var cursorPosition = CursorPosition(x: 0, y: 0)
     @State private var showCopyConsoleFeedback = false
     @State private var isVisible = false
@@ -28,7 +28,8 @@ struct DebugView: View {
 
                 Picker(LocalizationService.shared.string("debug.filter"), selection: $selectedSource) {
                     ForEach(debugStore.messageSources, id: \.self) { source in
-                        Text(source).tag(source)
+                        Text(source == DebugStore.allMessagesSourceTag ? DebugStore.allMessagesSourceDisplay : source)
+                            .tag(source)
                     }
                 }
                 .labelsHidden()
@@ -165,7 +166,7 @@ struct DebugView: View {
         }
         .onReceive(debugStore.$messageSources) { sources in
             guard !sources.contains(selectedSource) else { return }
-            selectedSource = sources.first ?? DebugStore.allMessagesSource
+            selectedSource = sources.first ?? DebugStore.allMessagesSourceTag
         }
         .onReceive(timer) { _ in
             cursorPosition = EventTapManager.shared.getCurrentCursorPosition()
@@ -196,7 +197,7 @@ struct DebugView: View {
         }
 
         let messagesToCopy: [DebugMessage]
-        if selectedSource == DebugStore.allMessagesSource {
+        if selectedSource == DebugStore.allMessagesSourceTag {
             messagesToCopy = debugStore.messages
         } else {
             messagesToCopy = debugStore.messages.filter { $0.source == selectedSource }
