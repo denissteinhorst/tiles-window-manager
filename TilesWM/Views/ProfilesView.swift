@@ -393,8 +393,6 @@ private struct ProfileManagerRow: View {
 
     var body: some View {
         let isSelectable = profile.monitors.map { matchStatus(for: $0) }.allSatisfy { $0 != .missing }
-        // First-profile onboarding context: only one profile exists and it's this one.
-        let isFirstProfileContext = (controller.profiles.count == 1) && (controller.profiles.first?.id == profile.id)
         let compatibility = isProfileOrientationCompatible(profile)
         GroupBox {
             HStack(alignment: .center, spacing: 12) {

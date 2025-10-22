@@ -64,8 +64,8 @@ struct CustomTextField: NSViewRepresentable {
         textField.drawsBackground = false
         textField.focusRingType = .none
 
-        // Reliable focus and selection handling
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+        // Reliable focus and selection handling with explicit QoS to avoid priority inversion
+        DispatchQueue.main.async(qos: .userInteractive) {
             guard let window = textField.window else { return }
             window.makeFirstResponder(textField)
             if let editor = textField.currentEditor() {
