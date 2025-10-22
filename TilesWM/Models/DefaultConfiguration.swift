@@ -10,8 +10,8 @@ struct DefaultConfiguration {
     static let debugMode: Bool = false
     static let basicDebugMode: Bool = false
 
-    // Language
-    static let language: Language = .english
+    // Language - detect system language or fallback to English
+    static let language: Language = detectSystemLanguage()
 
     // Shortcuts (profile cycling)
     static let previousProfileShortcut: KeyboardShortcut = .init(
@@ -39,4 +39,52 @@ struct DefaultConfiguration {
 
     // UI / Animations
     static let animationsDisabled: Bool = false
+
+    /// Detects the system language and returns the matching Language enum case
+    /// Falls back to English if the system language is not supported
+    private static func detectSystemLanguage() -> Language {
+        // Get the user's preferred languages from system preferences
+        let preferredLanguages = Locale.preferredLanguages
+
+        // Try to find a matching language from the preferred languages list
+        for preferredLang in preferredLanguages {
+            // Extract language code (e.g., "de" from "de-DE" or "en-US")
+            let components = preferredLang.split(separator: "-")
+            guard let languageCode = components.first else { continue }
+
+            let langCodeString = String(languageCode)
+
+            // Special handling for Chinese simplified
+            if langCodeString == "zh" {
+                // Check if it's simplified (Hans) or traditional (Hant)
+                if preferredLang.contains("Hans") {
+                    return .chineseSimplified
+                }
+                // We only support simplified Chinese, so skip traditional
+                continue
+            }
+
+            // Try to match against our supported languages
+            if let matchedLanguage = Language.allCases.first(where: { $0.rawValue == langCodeString }) {
+                return matchedLanguage
+            }
+        }
+
+        // If no match found in preferred languages, try current locale
+        if let languageCode = Locale.current.languageCode {
+            // Special handling for Chinese
+            if languageCode == "zh" {
+                if Locale.current.identifier.contains("Hans") {
+                    return .chineseSimplified
+                }
+            }
+
+            if let matchedLanguage = Language.allCases.first(where: { $0.rawValue == languageCode }) {
+                return matchedLanguage
+            }
+        }
+
+        // Default to English if no supported language is detected
+        return .english
+    }
 }
