@@ -250,22 +250,6 @@ struct ProfilesView: View {
         isAddInProgress = false
     }
 
-    // MARK: - Progress Ring View (Add Button)
-    private struct RingProgressView: View {
-        let progress: CGFloat
-        var body: some View {
-            ZStack {
-                Circle()
-                    .stroke(Color.secondary.opacity(0.25), lineWidth: 2)
-                Circle()
-                    .trim(from: 0, to: min(max(progress, 0), 1))
-                    .stroke(ColorStore.shared.accentColor, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-            }
-            .frame(width: 14, height: 14)
-        }
-    }
-
     // MARK: - Key Handling
     private func registerTabMonitor() {
         if keyMonitorToken != nil { return }
@@ -289,6 +273,22 @@ struct ProfilesView: View {
     }
 }
 
+// MARK: - Shared Progress Ring View
+private struct RingProgressView: View {
+    let progress: CGFloat
+    var body: some View {
+        ZStack {
+            Circle()
+                .stroke(Color.secondary.opacity(0.25), lineWidth: 2)
+            Circle()
+                .trim(from: 0, to: min(max(progress, 0), 1))
+                .stroke(ColorStore.shared.accentColor, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+        }
+        .frame(width: 14, height: 14)
+    }
+}
+
 private struct ProfileManagerRow: View {
     let profile: Profile
     @ObservedObject var controller: ProfileListViewController
@@ -303,6 +303,9 @@ private struct ProfileManagerRow: View {
     @State private var fillProgress: CGFloat = 0
     @State private var deleteTimer: Timer?
     @State private var isCommandKeyPressed = CommandKeyTracker.shared.isCommandPressed
+    @State private var isDuplicateInProgress = false
+    @State private var duplicateFillProgress: CGFloat = 0
+    @State private var duplicateTimer: Timer?
     let autoEdit: Bool
     let canMoveUp: Bool
     let canMoveDown: Bool
@@ -542,17 +545,22 @@ private struct ProfileManagerRow: View {
                     utilityKeyMenu
                     deactivationKeyMenu
                     accentColorMenu
-                    Button(action: { onRequestDuplicate(profile) }) {
-                        Image(systemName: "doc.on.doc")
-                            .fontWeight(.medium)
-                            .foregroundColor(.secondary)
+                    Button(action: beginDeferredDuplicate) {
+                        if isDuplicateInProgress {
+                            RingProgressView(progress: duplicateFillProgress)
+                        } else {
+                            Image(systemName: "doc.on.doc")
+                                .fontWeight(.medium)
+                                .foregroundColor(.secondary)
+                        }
                     }
                     .buttonStyle(.plain)
-                    .instantTooltip("🟢Duplicate this profile")
+                    .instantTooltip(isDuplicateInProgress ? "🟢Duplicating profile…" : "🟢Duplicate this profile")
                     .frame(width: 24, height: 24)
                     .opacity(isUnavailable ? 0.85 : 1)
+                    .disabled(isDuplicateInProgress)
                     .accessibilityLabel(Text("Duplicate Profile"))
-                    .pointerOnHover()
+                    .pointerOnHover(enabled: !isDuplicateInProgress)
                     deleteButton
                         .pointerOnHover()
                 }
@@ -841,6 +849,37 @@ private struct ProfileManagerRow: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak controller, id = profile.id] in
             controller?.confirmProfileActivation(for: id)
         }
+    }
+
+    // MARK: - Duplicate deferred logic
+    private func beginDeferredDuplicate() {
+        guard !isDuplicateInProgress else { return }
+        isDuplicateInProgress = true
+        duplicateFillProgress = 0
+        duplicateTimer?.invalidate()
+        // Fill over ~0.45s to match the add profile animation
+        duplicateTimer = Timer.scheduledTimer(withTimeInterval: 0.02, repeats: true) { timer in
+            let increment: CGFloat = 0.02 / 0.45 // normalized per tick
+            duplicateFillProgress += increment
+            if duplicateFillProgress >= 1 {
+                timer.invalidate()
+                commitDeferredDuplicate()
+            }
+        }
+    }
+
+    private func commitDeferredDuplicate() {
+        onRequestDuplicate(profile)
+        // Small post-duplicate cooldown to prevent immediate re-trigger during layout
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+            resetDeferredDuplicateState()
+        }
+    }
+
+    private func resetDeferredDuplicateState() {
+        duplicateTimer?.invalidate(); duplicateTimer = nil
+        duplicateFillProgress = 0
+        isDuplicateInProgress = false
     }
 
     private func startDeletionTimer() {

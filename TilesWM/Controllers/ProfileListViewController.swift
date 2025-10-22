@@ -18,7 +18,10 @@ final class ProfileListViewController: ObservableObject {
     private var lastScreenSignature: String?
     // Cooldown to prevent rapid re-triggering of Auto-Mapping profile creation
     private var lastAutoMapCreation: Date = .distantPast
-    private let autoMapCooldown: TimeInterval = 0.12
+    private let autoMapCooldown: TimeInterval = 0.5
+    // Cooldown to prevent rapid duplicate profile creation (e.g., double-clicks)
+    private var lastDuplicateCreation: Date = .distantPast
+    private let duplicateCooldown: TimeInterval = 0.5
 
     @Published private(set) var profiles: [Profile] = []
     @Published private(set) var activeProfileId: UUID?
@@ -277,6 +280,11 @@ final class ProfileListViewController: ObservableObject {
 
     func duplicateProfile(_ profile: Profile) {
         guard profiles.count < maxProfiles else { return }
+
+        // Prevent rapid duplicate creations (double-clicks) within a short window
+        let now = Date()
+        if now.timeIntervalSince(lastDuplicateCreation) < duplicateCooldown { return }
+        lastDuplicateCreation = now
 
         finalizeEdits()
 
