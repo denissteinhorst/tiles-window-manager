@@ -513,25 +513,29 @@ private struct ProfileManagerRow: View {
 
                 Spacer(minLength: 8)
 
-                let hitSlop: CGFloat = 6
+                let hitSlop: CGFloat = 2
                 HStack(spacing: 8) {
                     if !isUnavailable {
-                        Image(systemName: "square.and.pencil")
-                            .font(.system(size: 14))
-                            .fontWeight(.medium)
-                            .foregroundColor(.secondary)
-                            .frame(width: 24, height: 24)
-                            .accessibilityLabel(Text("Open Profile Editor"))
-                            .accessibilityAddTraits(.isButton)
-                            .overlay(
-                                // Invisible, larger hit target that matches tooltip area
-                                Rectangle()
-                                    .fill(Color.clear)
-                                    .frame(width: 24 + hitSlop * 2, height: 24 + hitSlop * 2)
-                                    .contentShape(Rectangle())
-                                    .instantTooltip(LocalizationService.shared.string("profiles.open_editor"))
-                                    .onTapGesture { openProfileEditor() }
-                            )
+                        ZStack(alignment: .center) {
+                            // Invisible, larger hit target
+                            Rectangle()
+                                .fill(Color.clear)
+                                .frame(width: 24 + hitSlop * 2, height: 24 + hitSlop * 2)
+                                .contentShape(Rectangle())
+                                .onTapGesture { openProfileEditor() }
+
+                            // Visible icon centered on top
+                            Image(systemName: "square.and.pencil")
+                                .font(.system(size: 14))
+                                .fontWeight(.medium)
+                                .foregroundColor(.secondary)
+                                .frame(width: 24, height: 24)
+                                .allowsHitTesting(false)
+                        }
+                        .frame(width: 24 + hitSlop * 2, height: 24 + hitSlop * 2)
+                        .instantTooltip(LocalizationService.shared.string("profiles.open_editor"))
+                        .accessibilityLabel(Text("Open Profile Editor"))
+                        .accessibilityAddTraits(.isButton)
                         .background(
                             Group {
                                 // Overlay glow when the controller requests a hint for this profile
