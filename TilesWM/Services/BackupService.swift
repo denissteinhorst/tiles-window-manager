@@ -180,7 +180,7 @@ class BackupService {
                 try FileManager.default.setAttributes([
                     .posixPermissions: NSNumber(value: 0o444)
                 ], ofItemAtPath: url.path)
-                completion(true, "🟢Profile data has been backed up successfully.")
+                completion(true, LocalizationService.shared.string("backup.export_message"))
                 self.debugStore.addMessage(
                     source: "BackupService",
                     message: "Profile data has been backed up successfully",
@@ -194,8 +194,8 @@ class BackupService {
 
     func restore(completion: @escaping (Result<[Profile], Error>) -> Void) {
         showOpenFileDialog(
-            title: "🟢Select TilesWM Backup File",
-            message: "🟢Choose a TilesWM backup file to restore",
+            title: LocalizationService.shared.string("backup.select_backup_file"),
+            message: LocalizationService.shared.string("backup.choose_backup_file"),
             allowedTypes: [UTType(filenameExtension: "json")!]
         ) { url in
             guard let url = url else { return }

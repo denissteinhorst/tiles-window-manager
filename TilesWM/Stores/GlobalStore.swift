@@ -263,6 +263,10 @@ final class GlobalStore: ObservableObject {
 	func updateLanguage(_ language: Language) {
 		guard settings.displayLanguage != language else { return }
 		updateSettings { $0.displayLanguage = language }
+		// Update localization service
+		LocalizationService.shared.setLanguage(language)
+		// Update global state
+		global.language = language
 		debugStore.addMessage(
 			source: "GlobalStore",
 			message: "Language updated to: \(language.displayName)",

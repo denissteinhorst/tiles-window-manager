@@ -20,24 +20,24 @@ struct DebugView: View {
 
             // Controls
             HStack(spacing: 16) {
-                Toggle("🟢Auto-Scroll", isOn: $autoScroll)
+                Toggle(LocalizationService.shared.string("debug.auto_scroll"), isOn: $autoScroll)
                     .controlSize(.small)
 
                 Divider()
                     .frame(height: 16)
 
-                Picker("🟢Filter:", selection: $selectedSource) {
+                Picker(LocalizationService.shared.string("debug.filter"), selection: $selectedSource) {
                     ForEach(debugStore.messageSources, id: \.self) { source in
                         Text(source).tag(source)
                     }
                 }
                 .labelsHidden()
                 .frame(width: 180)
-                .help("🟢Filter messages by source")
+                .help(LocalizationService.shared.string("debug.filter_help"))
 
                 Spacer()
 
-                Button("🟢Insert Linebreak") {
+                Button(LocalizationService.shared.string("debug.insert_linebreak")) {
                     debugStore.addMessage(
                         source: "DebugView",
                         message: "----------------------------------------------------------------------",
@@ -46,7 +46,7 @@ struct DebugView: View {
                 }
                 .controlSize(.small)
 
-                Button("🟢Clear Console") {
+                Button(LocalizationService.shared.string("debug.clear_console")) {
                     debugStore.clearAllMessages()
                     debugStore.addMessage(
                       source: "DebugView",
@@ -72,36 +72,36 @@ struct DebugView: View {
 
             HStack(spacing: 12) {
 
-                 Button("🟢Feedback-Hub") {
+                 Button(LocalizationService.shared.string("debug.feedback_hub")) {
                     openFeedbackURL("https://github.com/denissteinhorst/tileswm-feedback-hub", label: "Feedback Hub")
                 }
                 .controlSize(.small)
-                .help("🟢Open the Feedback-Hub in your default browser")
+                .help(LocalizationService.shared.string("debug.feedback_hub_help"))
 
                 Divider()
                     .frame(height: 16)
 
-                Button("🟢Report a Bug") {
+                Button(LocalizationService.shared.string("debug.report_bug")) {
                     openFeedbackURL("https://github.com/denissteinhorst/tileswm-feedback-hub/issues/new?template=bug-report.md", label: "Bug report")
                 }
                 .controlSize(.small)
-                .help("🟢Open the bug report form in your default browser")
+                .help(LocalizationService.shared.string("debug.report_bug_help"))
 
-                Button("🟢Request a Feature") {
+                Button(LocalizationService.shared.string("debug.request_feature")) {
                     openFeedbackURL("https://github.com/denissteinhorst/tileswm-feedback-hub/issues/new?template=feature-request.md", label: "Feature request")
                 }
                 .controlSize(.small)
-                .help("🟢Open the feature request form in your default browser")
+                .help(LocalizationService.shared.string("debug.request_feature_help"))
 
-                Button("🟢Ask a Question") {
+                Button(LocalizationService.shared.string("debug.ask_question")) {
                     openFeedbackURL("https://github.com/denissteinhorst/tileswm-feedback-hub/discussions/new?category=q-a", label: "Question")
                 }
                 .controlSize(.small)
-                .help("🟢Start a new Q&A discussion in your default browser")
+                .help(LocalizationService.shared.string("debug.ask_question_help"))
 
                 Spacer()
 
-                Button("🟢Copy Console") {
+                Button(LocalizationService.shared.string("debug.copy_console")) {
                     let text = consoleTextToCopy()
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(text, forType: .string)
@@ -115,7 +115,7 @@ struct DebugView: View {
                         }
                     }
                 }
-                .help("🟢Copy all currently visible messages to clipboard")
+                .help(LocalizationService.shared.string("debug.copy_console_help"))
                 .controlSize(.small)
                 .overlay(alignment: .trailing) {
                     if showCopyConsoleFeedback {
@@ -127,10 +127,10 @@ struct DebugView: View {
                     }
                 }
 
-                Button("🟢Export Log") {
+                Button(LocalizationService.shared.string("debug.export_log")) {
                     exportLog()
                 }
-                .help("🟢Save the full debug session log to disk")
+                .help(LocalizationService.shared.string("debug.export_log_help"))
                 .controlSize(.small)
             }
             .padding(.horizontal, 16)

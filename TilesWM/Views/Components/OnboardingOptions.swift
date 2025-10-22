@@ -17,7 +17,7 @@ struct OnboardingOptions: View {
             HStack(alignment: .bottom, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
                     Toggle(isOn: $disableAnimations) {
-                        Text("🟢Disable Animations & Effects")
+                        Text(LocalizationService.shared.string("onboarding.disable_animations"))
                     }
                     .toggleStyle(.checkbox)
                     .font(.system(size: 13))
@@ -25,7 +25,7 @@ struct OnboardingOptions: View {
 
                     HStack(alignment: .center, spacing: 10) {
                         Toggle(isOn: $doNotShowAgain) {
-                            Text("🟢Do not show again.")
+                            Text(LocalizationService.shared.string("onboarding.do_not_show_again"))
                         }
                         .toggleStyle(.checkbox)
                         .font(.system(size: 13))
@@ -33,7 +33,7 @@ struct OnboardingOptions: View {
                         Text("|")
                             .foregroundStyle(.secondary)
 
-                        Text("🟢Tap Settings ▸ General to revisit the onboarding whenever you want.")
+                        Text(LocalizationService.shared.string("onboarding.settings_hint"))
                             .font(.system(size: 13))
                             .foregroundColor(.secondary)
                     }
@@ -43,7 +43,7 @@ struct OnboardingOptions: View {
 
                 Spacer()
 
-                Button("🟢Skip Onboarding") {
+                Button(LocalizationService.shared.string("onboarding.skip_button")) {
                     onSkip()
                 }
                 .buttonStyle(.bordered)

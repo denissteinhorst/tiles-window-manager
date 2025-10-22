@@ -7,7 +7,7 @@ private struct DeactivationOption: Identifiable, CustomStringConvertible, Hashab
 
     var id: String { key?.id ?? "none" }
 
-    static let none = DeactivationOption(key: nil, description: "🟢None")
+    static let none = DeactivationOption(key: nil, description: LocalizationService.shared.string("settings.input.none"))
 
     static func option(for key: UtilityKey?) -> DeactivationOption {
         guard let key else { return .none }
@@ -36,18 +36,18 @@ struct SettingsInputSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("🟢Input Settings")
+            Text(LocalizationService.shared.string("settings.input.title"))
                 .font(.system(size: 13, weight: .semibold))
 
             GroupBox {
                 VStack(alignment: .leading, spacing: 8) {
                     VStack(alignment: .leading, spacing: 0) {
                         HStack(alignment: .firstTextBaseline) {
-                            Text("🟢Activation Key")
+                            Text(LocalizationService.shared.string("settings.input.activation_key"))
                                 .font(Theme.Typography.sectionTitle)
                             Spacer()
                             selectBox(
-                                title: "🟢Activation Key",
+                                title: LocalizationService.shared.string("settings.input.activation_key"),
                                 items: UtilityKey.allCases,
                                 selectedItem: selectedUtilityKey
                             ) { key in
@@ -69,11 +69,11 @@ struct SettingsInputSection: View {
                     if selectedUtilityKey.isAlwaysActive {
                         VStack(alignment: .leading, spacing: 0) {
                             HStack(alignment: .firstTextBaseline) {
-                                Text("🟢Deactivation Key")
+                                Text(LocalizationService.shared.string("settings.input.deactivation_key"))
                                     .font(Theme.Typography.sectionTitle)
                                 Spacer()
                                 selectBox(
-                                    title: "🟢Deactivation Key",
+                                    title: LocalizationService.shared.string("settings.input.deactivation_key"),
                                     items: deactivationOptions,
                                     selectedItem: selectedDeactivationOption
                                 ) { option in
@@ -94,9 +94,9 @@ struct SettingsInputSection: View {
                         // Release Delay
                         HStack(alignment: .top, spacing: 16) {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("🟢Release Delay")
+                                Text(LocalizationService.shared.string("settings.input.release_delay"))
                                     .font(Theme.Typography.sectionTitle)
-                                Text("🟢The release delay is designed to assist in achieving precise tile placement. If you consistently miss aligning the window with the tiles, consider increasing the delay so that the tiles remain visible longer, even if the utility key is released early.")
+                                Text(LocalizationService.shared.string("settings.input.release_delay_help"))
                                     .font(Theme.Typography.sectionBody)
                                     .foregroundColor(.gray)
                                     .frame(maxWidth: 500, alignment: .leading)
@@ -126,7 +126,7 @@ struct SettingsInputSection: View {
                                     leadingIcon: "hare.fill",
                                     trailingIcon: "tortoise.fill",
                                     format: "%.2f",
-                                    unit: "🟢seconds"
+                                    unit: LocalizationService.shared.string("settings.input.seconds")
                                 )
                                 .frame(width: 250)
                             }
@@ -139,7 +139,7 @@ struct SettingsInputSection: View {
                         // Test Configuration
                         VStack(alignment: .leading, spacing: 4) {
                             HStack {
-                                Text("🟢Test your Configuration")
+                                Text(LocalizationService.shared.string("settings.input.test_config"))
                                     .font(Theme.Typography.sectionTitle)
                                 Spacer()
                                 Text(testStatusText)
@@ -171,16 +171,16 @@ struct SettingsInputSection: View {
 private extension SettingsInputSection {
     var activationHelpText: String {
         if selectedUtilityKey.isAlwaysActive {
-            return "🟢Always Active-Mode keeps the tile overlay visible as soon as you start dragging a window."
+            return LocalizationService.shared.string("settings.input.always_active_help")
         }
-        return "🟢Define the Utility Key to activate the tile overlay when positioning windows into the tiles."
+        return LocalizationService.shared.string("settings.input.utility_key_help")
     }
 
     var testStatusText: String {
         if selectedUtilityKey.isAlwaysActive {
-            return "🟢Always active"
+            return LocalizationService.shared.string("settings.input.test_always_active")
         }
-        return isEventTapActive ? "🟢OK, got it!" : "🟢Waiting for input"
+        return isEventTapActive ? LocalizationService.shared.string("settings.input.test_ok") : LocalizationService.shared.string("settings.input.test_waiting")
     }
 
     var testStatusColor: Color {
@@ -190,9 +190,9 @@ private extension SettingsInputSection {
 
     var testInstructionText: String {
         if selectedUtilityKey.isAlwaysActive {
-            return "🟢Drag any window to confirm the overlay appears automatically."
+            return LocalizationService.shared.string("settings.input.test_drag_instruction")
         }
-        return "🟢Press the Utility Key to evaluate its performance with the configured delay."
+        return LocalizationService.shared.string("settings.input.test_press_instruction")
     }
 
     var deactivationOptions: [DeactivationOption] {
@@ -200,6 +200,6 @@ private extension SettingsInputSection {
     }
 
     var deactivationHelpText: String {
-        "🟢Hold this key to temporarily pause the overlay while Always Active-Mode is enabled."
+        LocalizationService.shared.string("settings.input.deactivation_help")
     }
 }

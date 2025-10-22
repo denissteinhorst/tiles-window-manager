@@ -27,11 +27,11 @@ struct OnboardingCompletionScreen: View {
             celebrationBadge
 
             VStack(spacing: 8) {
-                Text("🟢You're all set. Time to make it yours.")
+                Text(LocalizationService.shared.string("onboarding.completion.title"))
                     .font(.system(size: 27, weight: .bold, design: .rounded))
                     .multilineTextAlignment(.center)
 
-                Text("🟢Thanks for adding TilesWM to your toolkit. With the onboarding behind you, it's time to craft advanced profiles, tweak the settings to your liking, and experience the complete feature set to unlock TilesWM's full potential.")
+                Text(LocalizationService.shared.string("onboarding.completion.subtitle"))
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -46,24 +46,24 @@ struct OnboardingCompletionScreen: View {
             VStack(spacing: 8) {
                 supportCallout(
                     icon: "sparkles",
-                    prefix: "🟢Need help? Visit",
-                    linkTitle: "🟢www.tileswm.app",
+                    prefix: LocalizationService.shared.string("onboarding.completion.help_prefix"),
+                    linkTitle: LocalizationService.shared.string("onboarding.completion.help_link"),
                     link: "https://www.tileswm.app",
-                    suffix: "🟢for tutorials, FAQs, and expert support."
+                    suffix: LocalizationService.shared.string("onboarding.completion.help_suffix")
                 )
 
                 supportCallout(
                     icon: "person.2.fill",
-                    prefix: "🟢Join our",
-                    linkTitle: "🟢Feedback Hub",
-                    link: "🟢https://github.com/denissteinhorst/tileswm-feedback-hub",
-                    suffix: "🟢to share ideas, connect with the community, and hear directly from the developer."
+                    prefix: LocalizationService.shared.string("onboarding.completion.feedback_prefix"),
+                    linkTitle: LocalizationService.shared.string("onboarding.completion.feedback_link"),
+                    link: "https://github.com/denissteinhorst/tileswm-feedback-hub",
+                    suffix: LocalizationService.shared.string("onboarding.completion.feedback_suffix")
                 )
             }
 
             footnote
 
-            Button("🟢Start Exploring") {
+            Button(LocalizationService.shared.string("onboarding.completion.start_button")) {
                 onPrimaryAction()
             }
             .buttonStyle(.borderedProminent)
@@ -181,7 +181,7 @@ struct OnboardingCompletionScreen: View {
     }
 
     private var footnote: some View {
-        Text("🟢Access these resources at any time from the Tiles menu → About.")
+        Text(LocalizationService.shared.string("onboarding.completion.footnote"))
             .font(.system(size: 11, weight: .medium))
             .foregroundStyle(.secondary)
             .multilineTextAlignment(.center)

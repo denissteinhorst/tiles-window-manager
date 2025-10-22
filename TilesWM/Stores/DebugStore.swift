@@ -3,10 +3,12 @@ import SwiftUI
 
 final class DebugStore: ObservableObject {
     @Published private(set) var messages: [DebugMessage] = []
-    @Published private(set) var messageSources: [String] = [DebugStore.allMessagesSource]
+    @Published private(set) var messageSources: [String] = []
 
     static let shared = DebugStore()
-    static let allMessagesSource = "🟢All Messages"
+    static var allMessagesSource: String {
+        LocalizationService.shared.string("debug.all_messages")
+    }
 
     var isDebugEnabled: Bool = false
 
@@ -18,7 +20,18 @@ final class DebugStore: ObservableObject {
     private let liveMessageLimit = 2000
     private var uniqueSources = Set<String>()
 
-    private init() {}
+    private init() {
+        // Initialize messageSources as empty to avoid circular dependency
+        // It will be populated when first accessed after LocalizationService is ready
+    }
+
+    /// Initialize the message sources after LocalizationService is ready
+    /// This should be called after app initialization is complete
+    func initializeMessageSources() {
+        if messageSources.isEmpty {
+            messageSources = [Self.allMessagesSource]
+        }
+    }
 
     // MARK: - Message Management
 

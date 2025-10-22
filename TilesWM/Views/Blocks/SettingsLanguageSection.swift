@@ -11,17 +11,17 @@ struct SettingsLanguageSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("🟢Internationalization")
+            Text(LocalizationService.shared.string("settings.language.title"))
                 .font(.system(size: 13, weight: .semibold))
 
             GroupBox {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text("🟢Language")
+                        Text(LocalizationService.shared.string("settings.language.label"))
                             .font(Theme.Typography.sectionTitle)
                         Spacer()
                         selectBox(
-                            title: "🟢Language",
+                            title: LocalizationService.shared.string("settings.language.label"),
                             items: Language.allCases,
                             selectedItem: selectedLanguage
                         ) { language in
@@ -30,7 +30,7 @@ struct SettingsLanguageSection: View {
                         }
                     }
 
-                    Text("🟢Here you can choose your preferred language language")
+                    Text(LocalizationService.shared.string("settings.language.help"))
                         .font(Theme.Typography.sectionBody)
                         .foregroundColor(.gray)
                         .frame(maxWidth: 500, alignment: .leading)

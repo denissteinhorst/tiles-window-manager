@@ -113,16 +113,16 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         // Accessibility state section
         if !globalStore.global.hasAccessibilityPerm {
             // Keep existing limited menu ordering for no-permission scenario (unchanged)
-            let noPerm = NSMenuItem(title: "🟢No Authorization to move Windows", action: nil, keyEquivalent: "")
+            let noPerm = NSMenuItem(title: LocalizationService.shared.string("menu.no_authorization"), action: nil, keyEquivalent: "")
             noPerm.isEnabled = false
             menu.addItem(noPerm)
-            let authorize = NSMenuItem(title: "🟢Authorize", action: #selector(requestAccessibility), keyEquivalent: "")
+            let authorize = NSMenuItem(title: LocalizationService.shared.string("menu.authorize"), action: #selector(requestAccessibility), keyEquivalent: "")
             authorize.target = self
             authorize.image = symbol("lock.open")
             menu.addItem(authorize)
             menu.addItem(.separator())
             addActionWithRightLabel(
-                title: "🟢Quit TilesWM",
+                title: LocalizationService.shared.string("menu.quit"),
                 rightLabel: "⌘Q",
                 iconSystemName: "xmark",
                 selector: #selector(quitApp),
@@ -150,14 +150,14 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             // 4. Edit current profile (disabled if no active profile)
             if profileStore.profiles.contains(where: { $0.isActive }) {
                 addActionWithRightLabel(
-                    title: "🟢Quick-Edit active Profile",
+                    title: LocalizationService.shared.string("menu.quick_edit_profile"),
                     rightLabel: nil,
                     iconSystemName: "square.and.pencil",
                     selector: #selector(editCurrentProfile),
                     to: menu
                 )
             } else {
-                let item = NSMenuItem(title: "🟢Edit current Profile", action: nil, keyEquivalent: "")
+                let item = NSMenuItem(title: LocalizationService.shared.string("menu.edit_current_profile"), action: nil, keyEquivalent: "")
                 item.isEnabled = false
                 item.image = symbol("square.and.pencil")
                 menu.addItem(item)
@@ -165,7 +165,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
             // 5. Settings
             addActionWithRightLabel(
-                title: "🟢Settings",
+                title: LocalizationService.shared.string("menu.settings"),
                 rightLabel: nil,
                 iconSystemName: "gearshape",
                 selector: #selector(openSettings),
@@ -173,14 +173,14 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             )
 
             // 6. About
-            addAction(title: "🟢About", iconSystemName: "info.circle", selector: #selector(openAbout), to: menu)
+            addAction(title: LocalizationService.shared.string("menu.about"), iconSystemName: "info.circle", selector: #selector(openAbout), to: menu)
 
             // 7. Divider before Quit
             menu.addItem(.separator())
 
             // 8. Quit (show informational shortcut hint)
             addActionWithRightLabel(
-                title: "🟢Quit TilesWM",
+                title: LocalizationService.shared.string("menu.quit"),
                 rightLabel: "⌘ Q",
                 iconSystemName: "xmark",
                 selector: #selector(quitApp),
@@ -239,7 +239,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     }
 
     private func addAutostartPromptItem(to menu: NSMenu) {
-        let item = NSMenuItem(title: "🟢Enable Autostart", action: #selector(handleAutostartRequest), keyEquivalent: "")
+        let item = NSMenuItem(title: LocalizationService.shared.string("menu.enable_autostart"), action: #selector(handleAutostartRequest), keyEquivalent: "")
         item.target = self
         item.image = symbol("arrow.clockwise.circle")
         switch autostartState {
@@ -255,7 +255,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     }
 
     private func addNotificationPermissionItem(to menu: NSMenu) {
-        addAction(title: "🟢Enable Notifications", iconSystemName: "bell.badge", selector: #selector(handleNotificationPermissionRequest), to: menu)
+        addAction(title: LocalizationService.shared.string("menu.enable_notifications"), iconSystemName: "bell.badge", selector: #selector(handleNotificationPermissionRequest), to: menu)
     }
 
     private func addProfilesSection(to menu: NSMenu) {
@@ -263,7 +263,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         let headerItem = NSMenuItem()
         headerItem.isEnabled = false
         headerItem.attributedTitle = NSAttributedString(
-            string: "🟢Profiles",
+            string: LocalizationService.shared.string("menu.profiles"),
             attributes: [
                 .font: NSFont.systemFont(ofSize: 11, weight: .semibold),
                 .foregroundColor: NSColor.secondaryLabelColor
@@ -289,7 +289,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             if !compat.compatible {
                 item.toolTip = compat.reason
             } else if profile.monitors.isEmpty {
-                item.toolTip = "🟢No monitors configured"
+                item.toolTip = LocalizationService.shared.string("menu.no_monitors_configured")
             }
 
             // Build attributed title with a right-aligned "Active" label when selected.
@@ -306,7 +306,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
                 .paragraphStyle: baseParagraph
             ])
             if profile.isActive {
-                let spacer = NSAttributedString(string: "\t🟢Active", attributes: [
+                let spacer = NSAttributedString(string: "\t" + LocalizationService.shared.string("common.status.active"), attributes: [
                     .font: NSFont.systemFont(ofSize: 11, weight: .regular),
                     .foregroundColor: NSColor.secondaryLabelColor,
                     .paragraphStyle: baseParagraph
@@ -690,7 +690,7 @@ private final class MenuHeaderView: NSView {
         }
         button.imagePosition = .imageOnly
         button.isBordered = false
-        button.toolTip = "🟢Open TilesWM website"
+        button.toolTip = LocalizationService.shared.string("menu.open_website")
         button.target = self
         button.action = #selector(openLink)
         // Keep the button pinned to the right when the menu resizes.

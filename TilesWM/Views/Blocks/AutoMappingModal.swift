@@ -14,10 +14,10 @@ struct AutoMappingModal: View {
                     .font(.system(size: 40))
                     .foregroundColor(ColorStore.shared.accentColor)
 
-                Text("🟢New Profile with Auto-Mapping")
+                Text(LocalizationService.shared.string("auto_mapping.title"))
                     .font(.headline)
 
-                Text("🟢Arrange your windows on each monitor as desired, then click \"Generate Tiles\" to capture them. The TilesWM window will be ignored.")
+                Text(LocalizationService.shared.string("auto_mapping.description"))
                     .multilineTextAlignment(.center)
                     .foregroundColor(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -27,7 +27,7 @@ struct AutoMappingModal: View {
                     Button {
                         onGenerate()
                     } label: {
-                        Text("🟢Generate Tiles")
+                        Text(LocalizationService.shared.string("auto_mapping.generate"))
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
@@ -38,7 +38,7 @@ struct AutoMappingModal: View {
                     Button {
                         onCancel()
                     } label: {
-                        Text("🟢Cancel")
+                        Text(LocalizationService.shared.string("common.buttons.cancel"))
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.bordered)
@@ -48,7 +48,7 @@ struct AutoMappingModal: View {
 
                 Divider()
 
-                Text("🟢Note: Auto-mapped profiles may need minor alignment tweaks. You can fine-tune tiles later in the Profile Editor.")
+                Text(LocalizationService.shared.string("auto_mapping.note"))
                     .font(.caption)
                     .foregroundColor(.secondary)
                     .multilineTextAlignment(.center)

@@ -122,7 +122,7 @@ struct OnboardingPermissionRow: View {
                 .disabled(model.buttonDisabled)
 
                 if let skipAction = model.onSkip, model.status == .pending {
-                    Button("🟢Skip") {
+                    Button(LocalizationService.shared.string("common.skip")) {
                         skipAction()
                     }
                     .buttonStyle(.bordered)

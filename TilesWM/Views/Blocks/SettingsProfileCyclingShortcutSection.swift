@@ -17,14 +17,14 @@ struct SettingsProfileCyclingShortcutSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("🟢Keyboard Shortcuts")
+            Text(LocalizationService.shared.string("keyboard_shortcuts.title"))
                 .font(.system(size: 13, weight: .semibold))
 
             GroupBox {
                 VStack(alignment: .leading, spacing: 8) {
                     ShortcutCaptureRow(
-                        title: "🟢Previous Profile",
-                        description: "🟢Use a shortcut to jump to the previous compatible profile.",
+                        title: LocalizationService.shared.string("keyboard_shortcuts.previous_profile"),
+                        description: LocalizationService.shared.string("keyboard_shortcuts.previous_profile_desc"),
                         shortcut: $previousShortcut,
                         placeholderTokens: placeholderTokens(for: DefaultConfiguration.previousProfileShortcut),
                         isAppActive: isAppActive,
@@ -43,8 +43,8 @@ struct SettingsProfileCyclingShortcutSection: View {
                         .padding(.vertical, 4)
 
                     ShortcutCaptureRow(
-                        title: "🟢Next Profile",
-                        description: "🟢Set a shortcut to advance to the next compatible profile.",
+                        title: LocalizationService.shared.string("keyboard_shortcuts.next_profile"),
+                        description: LocalizationService.shared.string("keyboard_shortcuts.next_profile_desc"),
                         shortcut: $nextShortcut,
                         placeholderTokens: placeholderTokens(for: DefaultConfiguration.nextProfileShortcut),
                         isAppActive: isAppActive,
@@ -184,7 +184,7 @@ private struct ShortcutCaptureRow: View {
             Group {
                 if isRecording {
                     if liveTokens().isEmpty {
-                        Text("🟢Listening…")
+                        Text(LocalizationService.shared.string("keyboard_shortcuts.listening"))
                             .foregroundColor(colorStore.accentColor)
                             .font(.system(size: 13, weight: .semibold))
                     } else {
@@ -204,7 +204,7 @@ private struct ShortcutCaptureRow: View {
                     .frame(width: 18, height: 18)
                     .padding(.horizontal, 2)
                     .contentShape(Rectangle())
-                    .help(isRecording ? "🟢Cancel" : "🟢Edit Shortcut")
+                    .help(isRecording ? LocalizationService.shared.string("keyboard_shortcuts.cancel") : LocalizationService.shared.string("keyboard_shortcuts.edit"))
             }
             .buttonStyle(.plain)
             .onHoverShowPointer()
@@ -227,7 +227,7 @@ private struct ShortcutCaptureRow: View {
                 .frame(width: 18, height: 18)
                 .padding(.horizontal, 2)
                 .contentShape(Rectangle())
-                .help("🟢Remove Shortcut")
+                .help(LocalizationService.shared.string("keyboard_shortcuts.remove"))
         }
         .buttonStyle(.plain)
         .disabled(shortcut == nil)
@@ -299,11 +299,11 @@ private struct ShortcutCaptureRow: View {
             let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
             guard let chars = event.charactersIgnoringModifiers, !chars.isEmpty else { return event }
             if modifiers.isEmpty {
-                validationMessage = "🟢Needs at least one modifier (cmd/shift/alt/ctrl)."
+                validationMessage = LocalizationService.shared.string("keyboard_shortcuts.validation_modifiers")
                 NSSound.beep(); return nil
             }
             if Self.isBlockedShortcut(modifiers: modifiers, keyCode: keyCode) {
-                validationMessage = "🟢This shortcut is reserved by macOS. Choose another."
+                validationMessage = LocalizationService.shared.string("keyboard_shortcuts.validation_reserved")
                 NSSound.beep(); return nil
             }
             let rawChar = String(chars.prefix(1))

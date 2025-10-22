@@ -1,0 +1,379 @@
+{
+  "common": {
+    "buttons": {
+      "ok": "Aceptar",
+      "cancel": "Cancelar",
+      "save": "Guardar",
+      "delete": "Eliminar",
+      "close": "Cerrar",
+      "export": "Exportar",
+      "import": "Importar",
+      "skip": "Omitir"
+    },
+    "actions": {
+      "quit": "Salir de TilesWM",
+      "restart": "Reiniciar ahora",
+      "continue": "Continuar sin reiniciar"
+    },
+    "status": {
+      "active": "Activo",
+      "connected": "Conectado",
+      "disconnected": "No conectado",
+      "listening": "Escuchando…",
+      "preparing": "Preparando perfil…",
+      "success": "Éxito",
+      "error": "Error"
+    }
+  },
+  "window": {
+    "settings": "Configuración",
+    "about": "Acerca de",
+    "onboarding": "TilesWM: Introducción"
+  },
+  "menu": {
+    "no_authorization": "Sin autorización para mover ventanas",
+    "authorize": "Autorizar",
+    "quick_edit_profile": "Edición rápida del perfil activo",
+    "edit_current_profile": "Editar perfil actual",
+    "settings": "Configuración",
+    "about": "Acerca de",
+    "quit": "Salir de TilesWM",
+    "enable_autostart": "Habilitar inicio automático",
+    "enable_notifications": "Habilitar notificaciones",
+    "profiles": "Perfiles",
+    "no_monitors_configured": "Sin monitores configurados",
+    "open_website": "Abrir sitio web de TilesWM"
+  },
+  "utility_keys": {
+    "always_active_mode": "Modo siempre activo",
+    "left_shift": "Mayús izquierda",
+    "right_shift": "Mayús derecha",
+    "left_control": "Control izquierdo",
+    "right_control": "Control derecho",
+    "left_option": "Opción izquierda",
+    "right_option": "Opción derecha",
+    "left_command": "Comando izquierdo",
+    "right_command": "Comando derecho",
+    "fn": "Fn",
+    "right_mouse_button": "Botón derecho del ratón",
+    "center_mouse_button": "Botón central del ratón",
+    "mouse_button_4": "Botón 4 del ratón",
+    "mouse_button_5": "Botón 5 del ratón"
+  },
+  "languages": {
+    "english": "English",
+    "german": "Deutsch",
+    "spanish": "Español"
+  },
+  "accent_colors": {
+    "system": "Sistema",
+    "blue": "Azul",
+    "purple": "Púrpura",
+    "pink": "Rosa",
+    "red": "Rojo",
+    "orange": "Naranja",
+    "yellow": "Amarillo",
+    "green": "Verde",
+    "graphite": "Grafito"
+  },
+  "settings": {
+    "title": "Configuración",
+    "tabs": {
+      "general": "General",
+      "backup": "Respaldo",
+      "profiles": "Perfiles",
+      "debug": "Depuración"
+    },
+    "reset_general": "Restablecer configuración general",
+    "reset_profiles": "Restablecer datos de perfil",
+    "factory_reset": "Restablecimiento de fábrica",
+    "reopen_onboarding": "Reabrir tutorial de introducción",
+    "reopen_onboarding_help": "Reabra el tutorial de introducción para revisar los pasos de configuración",
+    "reset_title": "Configuración restablecida",
+    "reset_message": "Configuración de la aplicación restaurada a valores predeterminados.",
+    "profiles_wiped_message": "Todos los datos del perfil han sido eliminados.",
+    "close_settings_tooltip": "Cerrar configuración",
+    "input": {
+      "title": "Configuración de entrada",
+      "activation_key": "Tecla de activación",
+      "deactivation_key": "Tecla de desactivación",
+      "none": "Ninguno",
+      "release_delay": "Retraso de liberación",
+      "release_delay_help": "Tiempo de espera después de soltar la tecla antes de desactivar la superposición",
+      "seconds": "s",
+      "test_config": "Probar configuración",
+      "always_active_help": "Modo siempre activo: La superposición aparece automáticamente cuando arrastra una ventana, no se requiere presionar ninguna tecla.",
+      "utility_key_help": "Mantenga presionada esta tecla mientras arrastra una ventana para activar la superposición de mosaicos.",
+      "test_always_active": "Arrastre cualquier ventana para probar el modo siempre activo",
+      "test_ok": "✓ La configuración está funcionando",
+      "test_waiting": "Esperando entrada...",
+      "test_drag_instruction": "Arrastre cualquier ventana para probar la superposición",
+      "test_press_instruction": "Presione y mantenga presionada la tecla de activación para probar",
+      "deactivation_help": "Presione esta tecla para ocultar temporalmente la superposición mientras el modo siempre activo está habilitado."
+    },
+    "color": {
+      "title": "Color y apariencia",
+      "accent": "Color de acento",
+      "preference": "Preferencia de color",
+      "help": "Elija un color de acento para la superposición de mosaicos y elementos de interfaz.",
+      "overlay_brightness": "Brillo de superposición",
+      "overlay_brightness_help": "Ajuste el brillo del fondo de la superposición de mosaicos",
+      "percent": "%",
+      "tile_opacity": "Opacidad de mosaico",
+      "tile_opacity_help": "Controle qué tan transparente o sólida aparece la superposición de mosaicos"
+    },
+    "language": {
+      "title": "Idioma y localización",
+      "label": "Idioma de visualización",
+      "help": "Cambie el idioma de la interfaz. Esta configuración se aplica inmediatamente."
+    },
+    "debug": {
+      "title": "Depuración y diagnóstico",
+      "basic": "Modo de depuración básico",
+      "basic_help": "Mostrar información básica de depuración en la barra de menú",
+      "advanced": "Modo de depuración avanzado",
+      "advanced_help": "Habilitar registro completo y consola de depuración",
+      "warning": "⚠️ El modo avanzado puede afectar el rendimiento"
+    },
+    "debug_modal": {
+      "title": "Activación del modo de depuración",
+      "message": "Para proporcionar una experiencia de depuración completa, recomendamos reiniciar la aplicación.",
+      "restart_now": "Reiniciar ahora",
+      "continue": "Continuar sin reiniciar",
+      "countdown_prefix": "Reinicio automático en ",
+      "countdown_suffix": " segundos"
+    }
+  },
+  "profiles": {
+    "title": "Perfiles",
+    "tip_rename": "Consejo: Haga doble clic en el nombre de un perfil para renombrarlo.",
+    "add": "Agregar perfil",
+    "add_auto": "Agregar perfil (mapeo automático)",
+    "add_help": "Haga clic para agregar (mantener deshabilitado durante la animación) – ⌘N para agregar instantáneamente",
+    "add_auto_help": "Crear un perfil desde las posiciones actuales de las ventanas – ⌥⌘N",
+    "add_preparing": "Preparando perfil…",
+    "empty_title": "Aún no hay perfiles",
+    "empty_message": "Haga clic en 'Agregar perfil' para crear su primer perfil o importar sus perfiles desde una copia de seguridad.",
+    "start_typing": "Comience a escribir...",
+    "utility_key": "Tecla de utilidad",
+    "utility_global": "Usar tecla de utilidad global ({0})",
+    "utility_override": "Anular tecla de utilidad: {0}",
+    "use_global": "Usar configuración global",
+    "deactivation_key": "Tecla de desactivación: {0}",
+    "deactivation_key_menu": "Tecla de desactivación",
+    "deactivation_inactive": "Este control solo se activa cuando el modo siempre activo está habilitado.",
+    "deactivation_choose": "Elija una tecla de desactivación para pausar la superposición bajo demanda.",
+    "deactivation_disabled_help": "La tecla de desactivación solo está disponible cuando el modo siempre activo está habilitado",
+    "no_deactivation": "Sin tecla de desactivación",
+    "accent_color": "Color de acento",
+    "accent_global": "Usar color de acento global ({0})",
+    "accent_override": "Anular color de acento: {0}",
+    "accent_global_fallback": "Usar color de acento global",
+    "duplicate": "Duplicar perfil",
+    "options": "Opciones de perfil",
+    "delete_instant": "Eliminar instantáneamente",
+    "delete_hold": "Mantenga presionado el botón del ratón para eliminar (o mantenga ⌘ y haga clic)",
+    "move_up": "Mover perfil hacia arriba",
+    "move_down": "Mover perfil hacia abajo",
+    "reorder_unavailable": "Reordenar no disponible",
+    "open_editor": "Abrir editor de perfiles",
+    "rename_hint": "- presione Enter para confirmar.",
+    "active": "Activo",
+    "no_tiles": "Sin mosaicos",
+    "tile_layout_preview": "Vista previa del diseño de mosaicos",
+    "disabled_alignment": "Deshabilitado debido a una alineación de pantalla diferente",
+    "monitor_connected_exact": "Conectado: coincide con '{0}'",
+    "monitor_connected_resolution": "Conectado: misma resolución (el nombre difiere)",
+    "monitor_missing": "No conectado: ninguna pantalla coincide por nombre o resolución",
+    "unavailable_title": "Perfiles no disponibles",
+    "unavailable_explanation": "Los perfiles pueden no estar disponibles si su disposición de monitores guardada no coincide precisamente con sus pantallas actuales, o si algunos monitores guardados faltan o han sido renombrados.",
+    "show": "Mostrar",
+    "hide": "Ocultar"
+  },
+  "profile_editor": {
+    "first_tile_hint": "Presione, arrastre y suelte el botón del ratón para crear su primer mosaico.",
+    "adjust_hint": "Arrastre esquinas/lados para ajustar el tamaño; mantenga ⌘ para precisión; presione ESC o el botón X para finalizar.",
+    "single_tile_resize": "Cambio de tamaño de mosaico único activo",
+    "tile_guiding_inactive": "Guía de mosaicos inactiva",
+    "close": "Cerrar editor de perfiles",
+    "no_tiles": "Sin mosaicos",
+    "tile_layout_preview": "Vista previa del diseño de mosaicos"
+  },
+  "backup": {
+    "title": "Copia de seguridad y restauración",
+    "export_title": "Exportar perfiles y configuración",
+    "export_button": "Exportar copia de seguridad...",
+    "export_description": "Cree una copia de seguridad JSON de todos los perfiles y configuraciones de la aplicación. Guarde este archivo en un lugar seguro.",
+    "export_success": "Copia de seguridad exportada",
+    "export_failed": "Exportación fallida",
+    "export_message": "Los datos del perfil se han respaldado correctamente.",
+    "import_title": "Importar copia de seguridad",
+    "import_button": "Importar copia de seguridad...",
+    "import_description": "Restaure sus perfiles y configuración desde un archivo de copia de seguridad exportado previamente (por ejemplo, tileswm-backup-AAAA-MM-DD-HH-mm-ss.json).",
+    "import_success": "Importación exitosa",
+    "import_failed": "Importación fallida",
+    "import_message": "Copia de seguridad restaurada correctamente (perfiles + configuración).",
+    "preview_title": "Vista previa de la copia de seguridad",
+    "raw_json": "JSON sin procesar",
+    "raw_json_description": "Carga útil de copia de seguridad sin procesar (perfiles + configuración) en JSON formateado",
+    "no_backup_data": "No hay datos de copia de seguridad disponibles",
+    "select_backup_file": "Seleccionar archivo de copia de seguridad de TilesWM",
+    "choose_backup_file": "Elija un archivo de copia de seguridad de TilesWM para restaurar"
+  },
+  "debug": {
+    "all_messages": "Todos los mensajes",
+    "auto_scroll": "Desplazamiento automático",
+    "filter": "Filtro:",
+    "filter_help": "Filtrar mensajes por fuente",
+    "insert_linebreak": "Insertar salto de línea",
+    "clear_console": "Limpiar consola",
+    "feedback_hub": "Centro de comentarios",
+    "feedback_hub_help": "Abrir el centro de comentarios en su navegador predeterminado",
+    "report_bug": "Informar un error",
+    "report_bug_help": "Abrir el formulario de informe de errores en su navegador predeterminado",
+    "request_feature": "Solicitar una función",
+    "request_feature_help": "Abrir el formulario de solicitud de funciones en su navegador predeterminado",
+    "ask_question": "Hacer una pregunta",
+    "ask_question_help": "Iniciar una nueva discusión de preguntas y respuestas en su navegador predeterminado",
+    "disabled_message": "La depuración avanzada está desactivada. Actívela en la configuración para capturar nuevos mensajes.",
+    "click_to_copy": "Haga clic para copiar el mensaje",
+    "copy_to_clipboard": "Copiar al portapapeles",
+    "copy_console": "Copiar consola",
+    "copy_console_help": "Copiar todos los mensajes actualmente visibles al portapapeles",
+    "export_log": "Exportar registro",
+    "export_log_help": "Guardar el registro completo de la sesión de depuración en el disco",
+    "debug_mode_title": "Activación del modo de depuración",
+    "debug_mode_description": "Para proporcionar una experiencia de depuración completa, recomendamos reiniciar la aplicación.",
+    "restart_now": "Reiniciar ahora",
+    "continue_without_restart": "Continuar sin reiniciar",
+    "auto_restart_in": "Reinicio automático en ",
+    "seconds": "segundos"
+  },
+  "about": {
+    "version": "Versión {0}",
+    "product_support": "Producto y soporte",
+    "product_homepage": "Página principal del producto",
+    "feedback_hub": "Centro de comentarios"
+  },
+  "onboarding": {
+    "welcome_title": "Bienvenido a Tiles – Su nuevo gestor de ventanas",
+    "welcome_subtitle": "Este recorrido rápido le guía a través de la configuración de TilesWM y el dominio de los controles esenciales.",
+    "language_picker_title": "Elija un idioma para empezar",
+    "language_picker_subtitle": "Puede cambiar esto en cualquier momento en Configuración",
+    "disable_animations": "Desactivar animaciones y efectos",
+    "do_not_show_again": "No mostrar de nuevo.",
+    "settings_hint": "Toque Configuración ▸ General para volver a visitar la incorporación cuando lo desee.",
+    "skip_button": "Omitir incorporación",
+    "utility_key_label": "Tecla de utilidad {0}",
+    "step_completed": "Paso {0} completado",
+    "step_active": "Paso {0} activo",
+    "step_locked": "Paso {0} bloqueado",
+    "permissions": {
+      "accessibility": {
+        "pending": "Habilitar accesibilidad",
+        "complete": "Accesibilidad concedida",
+        "button_enabled": "Accesibilidad habilitada",
+        "button_enable": "Habilitar accesibilidad",
+        "help": "TilesWM depende de la accesibilidad para organizar y administrar sus ventanas de manera receptiva."
+      },
+      "autostart": {
+        "pending": "Habilitar inicio automático",
+        "pending_approval": "Aprobar inicio automático en elementos de inicio de sesión",
+        "unavailable": "Inicio automático no disponible en esta versión de macOS",
+        "button_enable": "Habilitar inicio automático",
+        "button_open_login": "Abrir elementos de inicio de sesión",
+        "button_enabled": "Inicio automático habilitado",
+        "button_unavailable": "Inicio automático no disponible",
+        "complete": "Inicio automático habilitado",
+        "skipped": "Inicio automático omitido",
+        "help": "El inicio automático reinicia TilesWM justo después de iniciar sesión para que la organización en mosaico esté lista al instante."
+      },
+      "notifications": {
+        "pending": "Habilitar notificaciones",
+        "allow": "Permitir notificaciones",
+        "button_enable": "Habilitar notificaciones",
+        "button_enabled": "Notificaciones habilitadas",
+        "complete": "Notificaciones habilitadas",
+        "skipped": "Notificaciones omitidas",
+        "help": "Las notificaciones confirman los cambios de perfil para que siempre sepa qué diseño está activo."
+      }
+    },
+    "quick_step": {
+      "step1_title": "Permisos",
+      "step1_detail": "Otorgue los permisos necesarios para habilitar las funciones principales de TilesWM.",
+      "step2_title": "Primer perfil y mosaico",
+      "step2_detail": "Comience con los fundamentos. Una guía paso a paso lo guiará a través de cada parte: simplemente siga los puntos destacados.",
+      "open_profiles": "Abrir perfiles",
+      "what_learn": "Lo que aprenderá",
+      "learn1": "• Crear un perfil base",
+      "learn2": "• Editar el perfil que acaba de crear",
+      "learn3": "• Dibujar y personalizar mosaicos para adaptarlos a su flujo de trabajo",
+      "step3_title": "Pruebe la superposición",
+      "drag_prefix": "Simplemente arrastre esta ventana de incorporación: la superposición de mosaicos aparece automáticamente en ",
+      "hold_prefix": "Mantenga presionado ",
+      "drag_suffix": " mientras arrastra esta ventana de incorporación: suelte sobre un mosaico resaltado para ajustarlo en su lugar al instante.",
+      "drag_always_active": "Simplemente arrastre esta ventana de incorporación: la superposición de mosaicos aparece automáticamente en modo siempre activo.",
+      "hold_and_drag": "Mantenga presionado {0} mientras arrastra esta ventana de incorporación: suelte sobre un mosaico resaltado para ajustarlo en su lugar al instante."
+    },
+    "completion": {
+      "title": "Todo listo. Es hora de hacerlo tuyo.",
+      "description": "Gracias por agregar TilesWM a su conjunto de herramientas. Con la introducción completada, es hora de crear perfiles avanzados, ajustar la configuración a su gusto y experimentar el conjunto completo de funciones para desbloquear todo el potencial de TilesWM.",
+      "need_help_prefix": "¿Necesita ayuda? Visite",
+      "need_help_link": "www.tileswm.app",
+      "need_help_suffix": "para tutoriales, preguntas frecuentes y soporte experto.",
+      "join_prefix": "Únase a nuestro",
+      "join_link_title": "Centro de comentarios",
+      "join_link_url": "https://github.com/denissteinhorst/tileswm-feedback-hub",
+      "join_suffix": "para compartir ideas, conectarse con la comunidad y escuchar directamente del desarrollador.",
+      "start_exploring": "Comenzar a explorar",
+      "access_resources": "Acceda a estos recursos en cualquier momento desde el menú Tiles → Acerca de."
+    }
+  },
+  "keyboard_shortcuts": {
+    "title": "Atajos de teclado",
+    "previous_profile": "Perfil anterior",
+    "previous_profile_desc": "Use un atajo para saltar al perfil compatible anterior.",
+    "next_profile": "Siguiente perfil",
+    "next_profile_desc": "Configure un atajo para avanzar al siguiente perfil compatible.",
+    "listening": "Escuchando…",
+    "cancel": "Cancelar grabación",
+    "edit": "Editar atajo",
+    "remove": "Eliminar atajo",
+    "validation_modifiers": "El atajo debe incluir al menos una tecla modificadora (⌘, ⌥, ⌃, ⇧)",
+    "validation_reserved": "Este atajo está reservado por el sistema"
+  },
+  "wipe_modals": {
+    "reset_profiles": {
+      "title": "Restablecer todos los datos del perfil",
+      "message": "Esta acción eliminará permanentemente todos los datos de su perfil. ¡Esto no se puede deshacer!",
+      "confirm": "Sí, restablecer todo",
+      "countdown": "El botón de confirmación se habilitará en {0} segundos",
+      "ready": "Ahora puede confirmar la acción."
+    },
+    "wipe_database": {
+      "title": "Borrar base de datos",
+      "message": "Esto eliminará la configuración, los perfiles y los registros de depuración, y luego reconstruirá la base de datos con valores predeterminados. Asegúrese de tener una copia de seguridad antes de continuar.\n\nNota: Los permisos de accesibilidad (AX) no se pueden revocar mediante programación.",
+      "confirm": "Sí, borrar todo",
+      "countdown": "El borrado estará disponible en {0} segundos",
+      "ready": "El borrado de la base de datos ahora se puede confirmar."
+    }
+  },
+  "notifications": {
+    "profile_activated": "Perfil activado",
+    "profile_active_message": "{0} - está ahora activo."
+  },
+  "profile_compatibility": {
+    "display_count_mismatch": "Recuento de pantallas no coincide (el perfil espera {0}, encontrado {1})",
+    "no_matching_resolution": "Ninguna pantalla conectada coincide con la resolución {0} × {1} (dispositivo: {2})",
+    "arrangement_mismatch": "La posición o disposición de al menos una pantalla difiere"
+  },
+  "auto_mapping": {
+    "title": "Perfil rápido desde el diseño actual",
+    "description": "TilesWM escaneará todas las ventanas abiertas en este monitor y generará instantáneamente un perfil que las organiza exactamente como están ahora. ¡Perfecto para cuando ha configurado manualmente un diseño que le encanta!",
+    "generate": "Generar perfil",
+    "note": "Nota: El perfil generado utilizará aproximaciones rectangulares para coincidir con sus posiciones de ventana; ajuste los mosaicos en el editor si es necesario."
+  },
+  "errors": {
+    "opening_settings": "Error al abrir la ventana de configuración: {0}"
+  }
+}

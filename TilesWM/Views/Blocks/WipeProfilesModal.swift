@@ -79,7 +79,7 @@ private struct CountdownConfirmModal: View {
                     Button {
                         cancelAction()
                     } label: {
-                        Text("🟢Cancel")
+                        Text(LocalizationService.shared.string("common.buttons.cancel"))
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.bordered)
@@ -158,15 +158,15 @@ struct WipeProfilesModal: View {
             showModal: $showModal,
             iconName: "exclamationmark.triangle",
             iconColor: .red,
-            title: "🟢Reset All Profile Data",
-            message: "🟢This action will permanently delete all your profile data. This cannot be undone!",
-            confirmButtonTitle: "🟢Yes, reset everything",
+            title: LocalizationService.shared.string("wipe_modals.reset_profiles.title"),
+            message: LocalizationService.shared.string("wipe_modals.reset_profiles.message"),
+            confirmButtonTitle: LocalizationService.shared.string("wipe_modals.reset_profiles.confirm"),
             confirmTint: .red,
             confirmDelay: 3,
             countdownMessage: { countdown in
-                "🟢Confirm button will be enabled in \(countdown) 🟢seconds"
+                LocalizationService.shared.string("wipe_modals.reset_profiles.countdown", "\(countdown)")
             },
-            readyMessage: "🟢You can now confirm the action.",
+            readyMessage: LocalizationService.shared.string("wipe_modals.reset_profiles.ready"),
             onConfirm: onConfirm
         )
     }
@@ -182,15 +182,15 @@ struct WipeDatabaseModal: View {
             showModal: $showModal,
             iconName: "externaldrive.badge.exclamationmark",
             iconColor: .red,
-            title: "🟢Wipe Database",
-            message: "🟢This will delete settings, profiles, and debug logs, then rebuild the database with default values. Make sure you have a backup before continuing.\n\nNote: Accessibility (AX) permissions cannot be revoked programmatically.",
-            confirmButtonTitle: "🟢Yes, wipe everything",
+            title: LocalizationService.shared.string("wipe_modals.wipe_database.title"),
+            message: LocalizationService.shared.string("wipe_modals.wipe_database.message"),
+            confirmButtonTitle: LocalizationService.shared.string("wipe_modals.wipe_database.confirm"),
             confirmTint: .red,
             confirmDelay: 4,
             countdownMessage: { countdown in
-                "🟢Wipe will be available in \(countdown) 🟢seconds"
+                LocalizationService.shared.string("wipe_modals.wipe_database.countdown", "\(countdown)")
             },
-            readyMessage: "🟢Database wipe can now be confirmed.",
+            readyMessage: LocalizationService.shared.string("wipe_modals.wipe_database.ready"),
             onConfirm: onConfirm,
             onCancel: onCancel
         )

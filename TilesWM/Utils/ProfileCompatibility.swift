@@ -77,7 +77,7 @@ func isProfileOrientationCompatible(_ profile: Profile) -> (compatible: Bool, re
 
     // Enforce exact monitor count match
     if screens.count != profile.monitors.count {
-        return (false, "🟢Disabled: requires \(profile.monitors.count) display(s), found \(screens.count)")
+        return (false, LocalizationService.shared.string("profile_compatibility.display_count_mismatch", "\(profile.monitors.count)", "\(screens.count)"))
     }
 
     // Prepare saved rects and candidate screens by resolution
@@ -88,7 +88,7 @@ func isProfileOrientationCompatible(_ profile: Profile) -> (compatible: Bool, re
     // Early feasibility check: every monitor must have at least one resolution-matching screen
     for m in profile.monitors {
         if !screens.contains(where: { resolutionMatches(screen: $0, monitor: m, eps: epsilon) }) {
-            return (false, "🟢Disabled: no connected display matches saved resolution (\(Int(m.totalWidth))×\(Int(m.totalHeight))) for ‘\(m.device)’")
+            return (false, LocalizationService.shared.string("profile_compatibility.no_matching_resolution", "\(Int(m.totalWidth))", "\(Int(m.totalHeight))", m.device))
         }
     }
 
@@ -129,7 +129,7 @@ func isProfileOrientationCompatible(_ profile: Profile) -> (compatible: Bool, re
     }
 
     let ok = dfs(0)
-    return ok ? (true, nil) : (false, "🟢Disabled due to different arrangement among connected displays")
+    return ok ? (true, nil) : (false, LocalizationService.shared.string("profile_compatibility.arrangement_mismatch"))
 }
 
 // Optional helper to classify a monitor against current setup; useful for UI

@@ -216,7 +216,7 @@ final class ProfileListViewController: ObservableObject {
 
         let isFirstProfile = store.profiles.isEmpty
         let newProfile = Profile(
-            name: "🟢Start typing...",
+            name: LocalizationService.shared.string("profiles.start_typing"),
             monitors: getConnectedScreens(),
             isActive: isFirstProfile
         )

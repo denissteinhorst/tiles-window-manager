@@ -49,21 +49,21 @@ struct Theme {
         static let settings = WindowConfig(
             width: 800,
             height: 800,
-            title: "🟢Settings",
+            title: LocalizationService.shared.string("window.settings"),
             identifier: NSUserInterfaceItemIdentifier("TilesWMSettingsWindow")
         )
 
         static let about = WindowConfig(
             width: 320,
             height: 320,
-            title: "🟢About",
+            title: LocalizationService.shared.string("window.about"),
             identifier: NSUserInterfaceItemIdentifier("TilesWMAboutWindow")
         )
 
         static let onboarding = WindowConfig(
             width: 920,
             height: 580,
-            title: "🟢TilesWM: Onboarding",
+            title: LocalizationService.shared.string("window.onboarding"),
             identifier: NSUserInterfaceItemIdentifier("TilesWMOnboardingWindow")
         )
     }

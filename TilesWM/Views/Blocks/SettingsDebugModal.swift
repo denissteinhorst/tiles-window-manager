@@ -25,10 +25,10 @@ struct SettingsDebugModal: View {
                     .font(.system(size: 40))
                     .foregroundColor(ColorStore.shared.accentColor)
 
-                Text("🟢Debug-Mode Activation")
+                Text(LocalizationService.shared.string("settings.debug_modal.title"))
                     .font(.headline)
 
-                Text("🟢In order to provide a comprehensive debugging experience, we recommend restarting the application.")
+                Text(LocalizationService.shared.string("settings.debug_modal.message"))
                     .multilineTextAlignment(.center)
                     .foregroundColor(.secondary)
                     .padding(.horizontal, 20)
@@ -44,7 +44,7 @@ struct SettingsDebugModal: View {
                         countdownTimer?.cancel()
                         restartApplication()
                     } label: {
-                        Text("🟢Restart Now")
+                        Text(LocalizationService.shared.string("settings.debug_modal.restart_now"))
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
@@ -62,7 +62,7 @@ struct SettingsDebugModal: View {
                         showModal = false
                         countdownTimer?.cancel()
                     } label: {
-                        Text("🟢Continue without restart")
+                        Text(LocalizationService.shared.string("settings.debug_modal.continue"))
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.bordered)
@@ -82,7 +82,7 @@ struct SettingsDebugModal: View {
                             group: "Informal"
                         )
                     } label: {
-                        Text("🟢Cancel")
+                        Text(LocalizationService.shared.string("common.buttons.cancel"))
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.bordered)
@@ -94,9 +94,9 @@ struct SettingsDebugModal: View {
                 Divider()
 
                 HStack(spacing: 0) {
-                    Text("🟢Automatically restarting in ")
+                    Text(LocalizationService.shared.string("settings.debug_modal.countdown_prefix"))
                     Text("\(countdownSeconds)")
-                    Text("🟢seconds")
+                    Text(LocalizationService.shared.string("settings.debug_modal.countdown_suffix"))
                 }
                 .foregroundColor(.secondary)
                 .font(.caption)

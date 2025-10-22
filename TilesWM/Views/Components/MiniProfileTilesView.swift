@@ -82,7 +82,7 @@ struct MiniProfileTilesView: View {
                     RoundedRectangle(cornerRadius: 4)
                         .stroke(Color.secondary.opacity(0.35), style: StrokeStyle(lineWidth: 1, dash: [4,3]))
                         .overlay(
-                            Text("🟢No Tiles")
+                            Text(LocalizationService.shared.string("profiles.no_tiles"))
                                 .font(.system(size: 8, weight: .regular, design: .monospaced))
                                 .foregroundColor(.secondary.opacity(0.6))
                         )
@@ -123,7 +123,7 @@ struct MiniProfileTilesView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("🟢Tile layout preview"))
+        .accessibilityLabel(Text(LocalizationService.shared.string("profiles.tile_layout_preview")))
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             isAppActive = true
         }

@@ -42,7 +42,6 @@ struct OnboardingQuickStepper: View {
 
     private var utilityKeyName: String {
         utilityKey.displayName
-            .replacingOccurrences(of: "🟢", with: "")
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
@@ -74,8 +73,8 @@ struct OnboardingQuickStepper: View {
         return HStack(alignment: .top, spacing: spacing) {
             OnboardingQuickStepBox(
                 index: 1,
-                title: "🟢Essential setup",
-                detail: "🟢Give TilesWM the essentials so it can manage windows, start with macOS, and keep you informed.",
+                title: LocalizationService.shared.string("onboarding.quick_step.step1_title"),
+                detail: LocalizationService.shared.string("onboarding.quick_step.step1_detail"),
                 accent: accent,
                 isActive: isFocused && activeStep == 1,
                 isComplete: step1Complete,
@@ -98,8 +97,8 @@ struct OnboardingQuickStepper: View {
 
             OnboardingQuickStepBox(
                 index: 2,
-                title: "🟢First Profile & Tile",
-                detail: "🟢Get started with the fundamentals. A step-by-step guide walks you through every part—just follow the highlights.",
+                title: LocalizationService.shared.string("onboarding.quick_step.step2_title"),
+                detail: LocalizationService.shared.string("onboarding.quick_step.step2_detail"),
                 accent: accent,
                 isActive: isFocused && activeStep == 2,
                 isComplete: step2Complete,
@@ -107,19 +106,19 @@ struct OnboardingQuickStepper: View {
                 isInactive: !step2Unlocked,
                 animationsDisabled: effectiveAnimationsDisabled,
                 disabled: !step2Unlocked,
-                primaryButtonTitle: "🟢Open Profiles",
+                primaryButtonTitle: LocalizationService.shared.string("onboarding.quick_step.open_profiles"),
                 primaryAction: onOpenProfiles,
                 accessoryHeader: AnyView(
-                    Text("🟢What you’ll learn")
+                    Text(LocalizationService.shared.string("onboarding.quick_step.what_learn"))
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.secondary)
                         .padding(.top, 8)
                 ),
                 accessoryBody: AnyView(
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("🟢• Create a base profile")
-                        Text("🟢• Edit the profile you just made")
-                        Text("🟢• Draw and customize tiles to fit your workflow")
+                        Text(LocalizationService.shared.string("onboarding.quick_step.learn1"))
+                        Text(LocalizationService.shared.string("onboarding.quick_step.learn2"))
+                        Text(LocalizationService.shared.string("onboarding.quick_step.learn3"))
                     }
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
@@ -140,7 +139,7 @@ struct OnboardingQuickStepper: View {
 
             OnboardingQuickStepBox(
                 index: 3,
-                title: "🟢Try it out",
+                title: LocalizationService.shared.string("onboarding.quick_step.step3_title"),
                 detail: step3Detail,
                 detailRichContent: AnyView(
                     step3InstructionText
@@ -221,7 +220,7 @@ private extension OnboardingQuickStepper {
         let baseFont = Font.system(size: 13)
 
         if utilityKey.isAlwaysActive {
-            let prefix = Text("🟢Just drag this onboarding window — the tile overlay appears automatically in ")
+            let prefix = Text(LocalizationService.shared.string("onboarding.quick_step.drag_prefix"))
                 .font(baseFont)
                 .foregroundColor(Color.secondary)
             let modeHighlight = Text("Always Active-Mode")
@@ -233,7 +232,7 @@ private extension OnboardingQuickStepper {
             return prefix + modeHighlight + suffix
         }
 
-        let prefix = Text("🟢Hold the ")
+        let prefix = Text(LocalizationService.shared.string("onboarding.quick_step.hold_prefix"))
             .font(baseFont)
             .foregroundColor(Color.secondary)
 
@@ -241,7 +240,7 @@ private extension OnboardingQuickStepper {
             .font(.system(size: 13, weight: .semibold))
             .foregroundColor(accent)
 
-        let suffix = Text("🟢 while dragging this onboarding window — release over a highlighted tile to snap it into place instantly.")
+        let suffix = Text(LocalizationService.shared.string("onboarding.quick_step.drag_suffix"))
             .font(baseFont)
             .foregroundColor(Color.secondary)
 
@@ -250,8 +249,8 @@ private extension OnboardingQuickStepper {
 
     var step3InstructionString: String {
         if utilityKey.isAlwaysActive {
-            return "🟢Just drag this onboarding window — the tile overlay appears automatically in Always Active-Mode."
+            return LocalizationService.shared.string("onboarding.quick_step.drag_always_active")
         }
-        return "🟢Hold the \(utilityKeyInstructionLabel) while dragging this onboarding window — release over a highlighted tile to snap it into place instantly."
+        return LocalizationService.shared.string("onboarding.quick_step.hold_and_drag", utilityKeyInstructionLabel)
     }
 }

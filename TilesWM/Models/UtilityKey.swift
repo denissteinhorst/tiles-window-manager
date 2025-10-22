@@ -51,20 +51,20 @@ enum UtilityKey: String, Codable, Equatable, CaseIterable, Identifiable, CustomS
 
     var displayName: String {
         switch self {
-        case .alwaysActiveMode: return "🟢Always Active-Mode"
-        case .leftShift: return "🟢Left Shift"
-        case .rightShift: return "🟢Right Shift"
-        case .leftControl: return "🟢Left Control"
-        case .rightControl: return "🟢Right Control"
-        case .leftOption: return "🟢Left Option"
-        case .rightOption: return "🟢Right Option"
-        case .leftCommand: return "🟢Left Command"
-        case .rightCommand: return "🟢Right Command"
-        case .fn: return "🟢Fn"
-        case .rightMouseButton: return "🟢Right Mouse Button"
-        case .centerMouseButton: return "🟢Middle Mouse Button"
-        case .mouseButton4: return "🟢Mouse Button 4"
-        case .mouseButton5: return "🟢Mouse Button 5"
+        case .alwaysActiveMode: return LocalizationService.shared.string("utility_keys.always_active_mode")
+        case .leftShift: return LocalizationService.shared.string("utility_keys.left_shift")
+        case .rightShift: return LocalizationService.shared.string("utility_keys.right_shift")
+        case .leftControl: return LocalizationService.shared.string("utility_keys.left_control")
+        case .rightControl: return LocalizationService.shared.string("utility_keys.right_control")
+        case .leftOption: return LocalizationService.shared.string("utility_keys.left_option")
+        case .rightOption: return LocalizationService.shared.string("utility_keys.right_option")
+        case .leftCommand: return LocalizationService.shared.string("utility_keys.left_command")
+        case .rightCommand: return LocalizationService.shared.string("utility_keys.right_command")
+        case .fn: return LocalizationService.shared.string("utility_keys.fn")
+        case .rightMouseButton: return LocalizationService.shared.string("utility_keys.right_mouse_button")
+        case .centerMouseButton: return LocalizationService.shared.string("utility_keys.center_mouse_button")
+        case .mouseButton4: return LocalizationService.shared.string("utility_keys.mouse_button_4")
+        case .mouseButton5: return LocalizationService.shared.string("utility_keys.mouse_button_5")
         }
     }
 
@@ -83,58 +83,18 @@ extension UtilityKey {
         allCases.filter { !$0.isAlwaysActive }
     }
 
-    // Legacy persisted values (pre-emoji prefix) mapped to current cases.
-    private static let legacyRawValueMap: [String: UtilityKey] = [
-        // Original non-emoji values (oldest)
-        "Always Active-Mode": .alwaysActiveMode,
-        "Always Active Mode": .alwaysActiveMode,
-        "Left Shift": .leftShift,
-        "Right Shift": .rightShift,
-        "Left Control": .leftControl,
-        "Right Control": .rightControl,
-        "Left Option": .leftOption,
-        "Right Option": .rightOption,
-        "Left Command": .leftCommand,
-        "Right Command": .rightCommand,
-        "Fn": .fn,
-        "Right Mouse Button": .rightMouseButton,
-        "Middle Mouse Button": .centerMouseButton,
-        "Mouse Button 4": .mouseButton4,
-        "Mouse Button 5": .mouseButton5,
-        // Emoji-prefixed values (previous version)
-        "🟢Always Active-Mode": .alwaysActiveMode,
-        "🟢Left Shift": .leftShift,
-        "🟢Right Shift": .rightShift,
-        "🟢Left Control": .leftControl,
-        "🟢Right Control": .rightControl,
-        "🟢Left Option": .leftOption,
-        "🟢Right Option": .rightOption,
-        "🟢Left Command": .leftCommand,
-        "🟢Right Command": .rightCommand,
-        "🟢Fn": .fn,
-        "🟢Right Mouse Button": .rightMouseButton,
-        "🟢Middle Mouse Button": .centerMouseButton,
-        "🟢Mouse Button 4": .mouseButton4,
-        "🟢Mouse Button 5": .mouseButton5
-    ]
-
-    static func fromPersistedString(_ value: String?) -> UtilityKey? {
-        guard let value else { return nil }
-        if let exact = UtilityKey(rawValue: value) { return exact }
-        return legacyRawValueMap[value]
-    }
+    // MARK: - Codable Implementation
 
     init(from decoder: Decoder) throws {
         let container = try decoder.singleValueContainer()
         let raw = try container.decode(String.self)
-        if let resolved = UtilityKey.fromPersistedString(raw) {
-            self = resolved
-            return
+        guard let utilityKey = UtilityKey(rawValue: raw) else {
+            throw DecodingError.dataCorruptedError(
+                in: container,
+                debugDescription: "Unknown UtilityKey raw value: \(raw)"
+            )
         }
-        throw DecodingError.dataCorruptedError(
-            in: container,
-            debugDescription: "Unknown UtilityKey raw value: \(raw)"
-        )
+        self = utilityKey
     }
 
     func encode(to encoder: Encoder) throws {

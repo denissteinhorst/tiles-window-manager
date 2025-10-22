@@ -9,11 +9,11 @@ struct OnboardingLangSwitch: View {
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("🟢Pick a language to get started")
+                Text(LocalizationService.shared.string("onboarding.language_picker_title"))
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.primary)
 
-                Text("🟢You can change this anytime in Settings")
+                Text(LocalizationService.shared.string("onboarding.language_picker_subtitle"))
                     .font(.system(size: 12, weight: .regular))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.leading)
@@ -25,7 +25,7 @@ struct OnboardingLangSwitch: View {
             .layoutPriority(1)
 
             selectBox(
-                title: "🟢Language",
+                title: LocalizationService.shared.string("settings.language.title"),
                 items: Language.allCases,
                 selectedItem: selectedLanguage
             ) { language in

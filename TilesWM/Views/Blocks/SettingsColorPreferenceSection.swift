@@ -51,18 +51,18 @@ struct SettingsColorPreferenceSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("🟢Color Preferences")
+            Text(LocalizationService.shared.string("settings.color.title"))
                 .font(.system(size: 13, weight: .semibold))
 
             GroupBox {
                 VStack(alignment: .leading, spacing: 12) {
                     VStack(alignment: .leading, spacing: 0) {
                         HStack(alignment: .firstTextBaseline, spacing: 12) {
-                            Text("🟢Accent Color")
+                            Text(LocalizationService.shared.string("settings.color.accent"))
                                 .font(Theme.Typography.sectionTitle)
                             Spacer()
                             selectBox(
-                                title: "🟢Color Preference",
+                                title: LocalizationService.shared.string("settings.color.preference"),
                                 items: AccentColorPreference.allCases,
                                 selectedItem: selectedPreference
                             ) { newPref in
@@ -72,7 +72,7 @@ struct SettingsColorPreferenceSection: View {
                             .frame(width: 220)
                         }
 
-                        Text("🟢Choose a custom accent color for this profile. 'System' follows macOS settings.")
+                        Text(LocalizationService.shared.string("settings.color.help"))
                             .font(Theme.Typography.sectionBody)
                             .foregroundColor(.gray)
                             .frame(maxWidth: 500, alignment: .leading)
@@ -85,9 +85,9 @@ struct SettingsColorPreferenceSection: View {
                     VStack(alignment: .leading, spacing: 16) {
                         HStack(alignment: .top, spacing: 16) {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("🟢Editor Overlay Brightness")
+                                Text(LocalizationService.shared.string("settings.color.overlay_brightness"))
                                     .font(Theme.Typography.sectionTitle)
-                                Text("🟢Adjust the transparency of the editor overlay background. Higher values are brighter / more opaque.")
+                                Text(LocalizationService.shared.string("settings.color.overlay_brightness_help"))
                                     .font(Theme.Typography.sectionBody)
                                     .foregroundColor(.gray)
                                     .frame(maxWidth: 500, alignment: .leading)
@@ -109,7 +109,7 @@ struct SettingsColorPreferenceSection: View {
                                     leadingIcon: "circle.dotted",
                                     trailingIcon: "circle.inset.filled",
                                     format: "%.2f",
-                                    unit: "🟢percent"
+                                    unit: LocalizationService.shared.string("settings.color.percent")
                                 )
                                 .frame(width: 250)
                             }
@@ -118,9 +118,9 @@ struct SettingsColorPreferenceSection: View {
 
                         HStack(alignment: .top, spacing: 16) {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("🟢Tile Highlight Opacity")
+                                Text(LocalizationService.shared.string("settings.color.tile_opacity"))
                                     .font(Theme.Typography.sectionTitle)
-                                Text("🟢Range 0.05–1.00. At 0.05: strokes 5%, highlighted strokes 10%, fill 7.5%. At 1.00 everything 100%.")
+                                Text(LocalizationService.shared.string("settings.color.tile_opacity_help"))
                                     .font(Theme.Typography.sectionBody)
                                     .foregroundColor(.gray)
                                     .frame(maxWidth: 500, alignment: .leading)
@@ -142,7 +142,7 @@ struct SettingsColorPreferenceSection: View {
                                     leadingIcon: "circle.dotted",
                                     trailingIcon: "circle.inset.filled",
                                     format: "%.2f",
-                                    unit: "🟢percent"
+                                    unit: LocalizationService.shared.string("settings.color.percent")
                                 )
                                 .frame(width: 250)
                             }

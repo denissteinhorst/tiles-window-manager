@@ -1,0 +1,379 @@
+{
+  "common": {
+    "buttons": {
+      "ok": "OK",
+      "cancel": "Abbrechen",
+      "save": "Speichern",
+      "delete": "Löschen",
+      "close": "Schließen",
+      "export": "Exportieren",
+      "import": "Importieren",
+      "skip": "Überspringen"
+    },
+    "actions": {
+      "quit": "TilesWM beenden",
+      "restart": "Jetzt neu starten",
+      "continue": "Ohne Neustart fortfahren"
+    },
+    "status": {
+      "active": "Aktiv",
+      "connected": "Verbunden",
+      "disconnected": "Nicht verbunden",
+      "listening": "Warte auf Eingabe…",
+      "preparing": "Bereite Profil vor…",
+      "success": "Erfolg",
+      "error": "Fehler"
+    }
+  },
+  "window": {
+    "settings": "Einstellungen",
+    "about": "Über",
+    "onboarding": "TilesWM: Einführung"
+  },
+  "menu": {
+    "no_authorization": "Keine Berechtigung zum Verschieben von Fenstern",
+    "authorize": "Autorisieren",
+    "quick_edit_profile": "Aktives Profil schnell bearbeiten",
+    "edit_current_profile": "Aktuelles Profil bearbeiten",
+    "settings": "Einstellungen",
+    "about": "Über",
+    "quit": "TilesWM beenden",
+    "enable_autostart": "Autostart aktivieren",
+    "enable_notifications": "Benachrichtigungen aktivieren",
+    "profiles": "Profile",
+    "no_monitors_configured": "Keine Monitore konfiguriert",
+    "open_website": "TilesWM-Website öffnen"
+  },
+  "utility_keys": {
+    "always_active_mode": "Immer-Aktiv-Modus",
+    "left_shift": "Linke Umschalttaste",
+    "right_shift": "Rechte Umschalttaste",
+    "left_control": "Linke Steuerungstaste",
+    "right_control": "Rechte Steuerungstaste",
+    "left_option": "Linke Wahltaste",
+    "right_option": "Rechte Wahltaste",
+    "left_command": "Linke Befehlstaste",
+    "right_command": "Rechte Befehlstaste",
+    "fn": "Fn",
+    "right_mouse_button": "Rechte Maustaste",
+    "center_mouse_button": "Mittlere Maustaste",
+    "mouse_button_4": "Maustaste 4",
+    "mouse_button_5": "Maustaste 5"
+  },
+  "languages": {
+    "english": "English",
+    "german": "Deutsch",
+    "spanish": "Español"
+  },
+  "accent_colors": {
+    "system": "System",
+    "blue": "Blau",
+    "purple": "Lila",
+    "pink": "Rosa",
+    "red": "Rot",
+    "orange": "Orange",
+    "yellow": "Gelb",
+    "green": "Grün",
+    "graphite": "Graphit"
+  },
+  "settings": {
+    "title": "Einstellungen",
+    "tabs": {
+      "general": "Allgemein",
+      "backup": "Backup",
+      "profiles": "Profile",
+      "debug": "Debug"
+    },
+    "reset_general": "Allgemeine Einstellungen zurücksetzen",
+    "reset_profiles": "Profildaten zurücksetzen",
+    "factory_reset": "Werkseinstellungen",
+    "reopen_onboarding": "Einführung erneut öffnen",
+    "reopen_onboarding_help": "Öffnen Sie das Einführungs-Tutorial erneut, um die Setup-Schritte zu überprüfen",
+    "reset_title": "Einstellungen zurückgesetzt",
+    "reset_message": "Anwendungseinstellungen auf Standardwerte wiederhergestellt.",
+    "profiles_wiped_message": "Alle Profildaten wurden gelöscht.",
+    "close_settings_tooltip": "Einstellungen schließen",
+    "input": {
+      "title": "Eingabekonfiguration",
+      "activation_key": "Aktivierungstaste",
+      "deactivation_key": "Deaktivierungstaste",
+      "none": "Keine",
+      "release_delay": "Freigabeverzögerung",
+      "release_delay_help": "Zeit, die nach dem Loslassen der Taste gewartet wird, bevor das Overlay deaktiviert wird",
+      "seconds": "s",
+      "test_config": "Konfiguration testen",
+      "always_active_help": "Immer-Aktiv-Modus: Das Overlay erscheint automatisch, wenn Sie ein Fenster ziehen – keine Tastenbetätigung erforderlich.",
+      "utility_key_help": "Halten Sie diese Taste gedrückt, während Sie ein Fenster ziehen, um das Kachel-Overlay zu aktivieren.",
+      "test_always_active": "Ziehen Sie ein beliebiges Fenster, um den Immer-Aktiv-Modus zu testen",
+      "test_ok": "✓ Konfiguration funktioniert",
+      "test_waiting": "Warte auf Eingabe...",
+      "test_drag_instruction": "Ziehen Sie ein beliebiges Fenster, um das Overlay zu testen",
+      "test_press_instruction": "Drücken und halten Sie die Aktivierungstaste zum Testen",
+      "deactivation_help": "Drücken Sie diese Taste, um das Overlay vorübergehend auszublenden, während der Immer-Aktiv-Modus aktiviert ist."
+    },
+    "color": {
+      "title": "Farbe & Darstellung",
+      "accent": "Akzentfarbe",
+      "preference": "Farbpräferenz",
+      "help": "Wählen Sie eine Akzentfarbe für das Kachel-Overlay und UI-Elemente.",
+      "overlay_brightness": "Overlay-Helligkeit",
+      "overlay_brightness_help": "Passen Sie die Helligkeit des Kachel-Overlay-Hintergrunds an",
+      "percent": "%",
+      "tile_opacity": "Kachel-Deckkraft",
+      "tile_opacity_help": "Steuern Sie, wie transparent oder undurchsichtig das Kachel-Overlay erscheint"
+    },
+    "language": {
+      "title": "Sprache & Lokalisierung",
+      "label": "Anzeigesprache",
+      "help": "Ändern Sie die Oberflächensprache. Diese Einstellung wird sofort angewendet."
+    },
+    "debug": {
+      "title": "Debug & Diagnose",
+      "basic": "Basis-Debug-Modus",
+      "basic_help": "Zeige grundlegende Debug-Informationen in der Menüleiste",
+      "advanced": "Erweiterter Debug-Modus",
+      "advanced_help": "Umfassendes Logging und Debug-Konsole aktivieren",
+      "warning": "⚠️ Erweiterter Modus kann die Leistung beeinträchtigen"
+    },
+    "debug_modal": {
+      "title": "Debug-Modus-Aktivierung",
+      "message": "Um eine umfassende Debug-Erfahrung zu bieten, empfehlen wir einen Neustart der Anwendung.",
+      "restart_now": "Jetzt neu starten",
+      "continue": "Ohne Neustart fortfahren",
+      "countdown_prefix": "Automatischer Neustart in ",
+      "countdown_suffix": " Sekunden"
+    }
+  },
+  "profiles": {
+    "title": "Profile",
+    "tip_rename": "Tipp: Doppelklicken Sie auf einen Profilnamen, um ihn umzubenennen.",
+    "add": "Profil hinzufügen",
+    "add_auto": "Profil hinzufügen (Auto-Zuordnung)",
+    "add_help": "Klicken zum Hinzufügen (Halten während Animation deaktiviert) – ⌘N zum sofortigen Hinzufügen",
+    "add_auto_help": "Profil aus aktuellen Fensterpositionen erstellen – ⌥⌘N",
+    "add_preparing": "Bereite Profil vor…",
+    "empty_title": "Noch keine Profile",
+    "empty_message": "Klicken Sie auf 'Profil hinzufügen', um Ihr erstes Profil zu erstellen, oder importieren Sie Ihre Profile aus einem Backup.",
+    "start_typing": "Beginnen Sie zu tippen...",
+    "utility_key": "Hilfstaste",
+    "utility_global": "Globale Hilfstaste verwenden ({0})",
+    "utility_override": "Hilfstaste überschreiben: {0}",
+    "use_global": "Globale Einstellung verwenden",
+    "deactivation_key": "Deaktivierungstaste: {0}",
+    "deactivation_key_menu": "Deaktivierungstaste",
+    "deactivation_inactive": "Dieses Steuerelement wird nur aktiv, wenn der Immer-Aktiv-Modus aktiviert ist.",
+    "deactivation_choose": "Wählen Sie eine Deaktivierungstaste, um das Overlay bei Bedarf anzuhalten.",
+    "deactivation_disabled_help": "Deaktivierungstaste ist nur verfügbar, wenn der Immer-Aktiv-Modus aktiviert ist",
+    "no_deactivation": "Keine Deaktivierungstaste",
+    "accent_color": "Akzentfarbe",
+    "accent_global": "Globale Akzentfarbe verwenden ({0})",
+    "accent_override": "Akzentfarbe überschreiben: {0}",
+    "accent_global_fallback": "Globale Akzentfarbe verwenden",
+    "duplicate": "Profil duplizieren",
+    "options": "Profiloptionen",
+    "delete_instant": "Sofort löschen",
+    "delete_hold": "Maustaste gedrückt halten zum Löschen (oder ⌘ gedrückt halten und klicken)",
+    "move_up": "Profil nach oben verschieben",
+    "move_down": "Profil nach unten verschieben",
+    "reorder_unavailable": "Neuordnung nicht verfügbar",
+    "open_editor": "Profileditor öffnen",
+    "rename_hint": "- Eingabetaste drücken zum Bestätigen.",
+    "active": "Aktiv",
+    "no_tiles": "Keine Kacheln",
+    "tile_layout_preview": "Kachellayout-Vorschau",
+    "disabled_alignment": "Deaktiviert aufgrund unterschiedlicher Display-Ausrichtung",
+    "monitor_connected_exact": "Verbunden: stimmt mit '{0}' überein",
+    "monitor_connected_resolution": "Verbunden: gleiche Auflösung (Name unterscheidet sich)",
+    "monitor_missing": "Nicht verbunden: kein Display stimmt nach Name oder Auflösung überein",
+    "unavailable_title": "Nicht verfügbare Profile",
+    "unavailable_explanation": "Profile können nicht verfügbar sein, wenn ihre gespeicherte Monitoranordnung nicht genau mit Ihren aktuellen Displays übereinstimmt oder einige gespeicherte Monitore fehlen oder umbenannt wurden.",
+    "show": "Anzeigen",
+    "hide": "Ausblenden"
+  },
+  "profile_editor": {
+    "first_tile_hint": "Drücken, ziehen und loslassen Sie die Maustaste, um Ihre erste Kachel zu erstellen.",
+    "adjust_hint": "Ziehen Sie Ecken/Seiten, um die Größe anzupassen; halten Sie ⌘ für Präzision; drücken Sie ESC oder die X-Taste zum Beenden.",
+    "single_tile_resize": "Einzelkachel-Größenänderung aktiv",
+    "tile_guiding_inactive": "Kachelführung inaktiv",
+    "close": "Profileditor schließen",
+    "no_tiles": "Keine Kacheln",
+    "tile_layout_preview": "Kachellayout-Vorschau"
+  },
+  "backup": {
+    "title": "Sichern und Wiederherstellen",
+    "export_title": "Profile & Einstellungen exportieren",
+    "export_button": "Backup exportieren...",
+    "export_description": "Erstellen Sie ein JSON-Backup aller Profile und Anwendungseinstellungen. Bewahren Sie diese Datei an einem sicheren Ort auf.",
+    "export_success": "Backup exportiert",
+    "export_failed": "Export fehlgeschlagen",
+    "export_message": "Profildaten wurden erfolgreich gesichert.",
+    "import_title": "Backup importieren",
+    "import_button": "Backup importieren...",
+    "import_description": "Stellen Sie Ihre Profile und Einstellungen aus einer zuvor exportierten Backup-Datei wieder her (z. B. tileswm-backup-JJJJ-MM-TT-HH-mm-ss.json).",
+    "import_success": "Import erfolgreich",
+    "import_failed": "Import fehlgeschlagen",
+    "import_message": "Backup erfolgreich wiederhergestellt (Profile + Einstellungen).",
+    "preview_title": "Backup-Vorschau",
+    "raw_json": "Rohdaten JSON",
+    "raw_json_description": "Rohdaten-Backup-Payload (Profile + Einstellungen) in formatiertem JSON",
+    "no_backup_data": "Keine Backup-Daten verfügbar",
+    "select_backup_file": "TilesWM-Backup-Datei auswählen",
+    "choose_backup_file": "Wählen Sie eine TilesWM-Backup-Datei zur Wiederherstellung"
+  },
+  "debug": {
+    "all_messages": "Alle Nachrichten",
+    "auto_scroll": "Auto-Scroll",
+    "filter": "Filter:",
+    "filter_help": "Nachrichten nach Quelle filtern",
+    "insert_linebreak": "Zeilenumbruch einfügen",
+    "clear_console": "Konsole leeren",
+    "feedback_hub": "Feedback-Hub",
+    "feedback_hub_help": "Feedback-Hub im Standardbrowser öffnen",
+    "report_bug": "Fehler melden",
+    "report_bug_help": "Fehlermeldeformular im Standardbrowser öffnen",
+    "request_feature": "Funktion anfordern",
+    "request_feature_help": "Feature-Anforderungsformular im Standardbrowser öffnen",
+    "ask_question": "Frage stellen",
+    "ask_question_help": "Neue Q&A-Diskussion im Standardbrowser starten",
+    "disabled_message": "Erweiterte Fehlersuche ist deaktiviert. Aktivieren Sie sie in den Einstellungen, um neue Nachrichten zu erfassen.",
+    "click_to_copy": "Klicken zum Kopieren der Nachricht",
+    "copy_to_clipboard": "In Zwischenablage kopieren",
+    "copy_console": "Konsole kopieren",
+    "copy_console_help": "Alle aktuell sichtbaren Nachrichten in die Zwischenablage kopieren",
+    "export_log": "Protokoll exportieren",
+    "export_log_help": "Das vollständige Debug-Sitzungsprotokoll auf Festplatte speichern",
+    "debug_mode_title": "Debug-Modus-Aktivierung",
+    "debug_mode_description": "Um eine umfassende Debugging-Erfahrung zu bieten, empfehlen wir einen Neustart der Anwendung.",
+    "restart_now": "Jetzt neu starten",
+    "continue_without_restart": "Ohne Neustart fortfahren",
+    "auto_restart_in": "Automatischer Neustart in ",
+    "seconds": "Sekunden"
+  },
+  "about": {
+    "version": "Version {0}",
+    "product_support": "Produkt & Support",
+    "product_homepage": "Produkt-Homepage",
+    "feedback_hub": "Feedback-Hub"
+  },
+  "onboarding": {
+    "welcome_title": "Willkommen bei Tiles – Ihr neuer Fenstermanager",
+    "welcome_subtitle": "Diese kurze Tour führt Sie durch die Einrichtung von TilesWM und die wichtigsten Steuerelemente.",
+    "language_picker_title": "Wählen Sie eine Sprache für den Einstieg",
+    "language_picker_subtitle": "Sie können dies jederzeit in den Einstellungen ändern",
+    "disable_animations": "Animationen & Effekte deaktivieren",
+    "do_not_show_again": "Nicht erneut anzeigen.",
+    "settings_hint": "Tippen Sie auf Einstellungen ▸ Allgemein, um das Onboarding jederzeit erneut zu besuchen.",
+    "skip_button": "Onboarding überspringen",
+    "utility_key_label": "Hilfstaste {0}",
+    "step_completed": "Schritt {0} abgeschlossen",
+    "step_active": "Schritt {0} aktiv",
+    "step_locked": "Schritt {0} gesperrt",
+    "permissions": {
+      "accessibility": {
+        "pending": "Bedienungshilfen aktivieren",
+        "complete": "Bedienungshilfen erteilt",
+        "button_enabled": "Bedienungshilfen aktiviert",
+        "button_enable": "Bedienungshilfen aktivieren",
+        "help": "TilesWM benötigt Bedienungshilfen, um Ihre Fenster responsiv anzuordnen und zu verwalten."
+      },
+      "autostart": {
+        "pending": "Autostart aktivieren",
+        "pending_approval": "Autostart in Anmeldeobjekten genehmigen",
+        "unavailable": "Autostart in dieser macOS-Version nicht verfügbar",
+        "button_enable": "Autostart aktivieren",
+        "button_open_login": "Anmeldeobjekte öffnen",
+        "button_enabled": "Autostart aktiviert",
+        "button_unavailable": "Autostart nicht verfügbar",
+        "complete": "Autostart aktiviert",
+        "skipped": "Autostart übersprungen",
+        "help": "Autostart startet TilesWM direkt nach der Anmeldung neu, sodass das Kachelsystem sofort bereit ist."
+      },
+      "notifications": {
+        "pending": "Mitteilungen aktivieren",
+        "allow": "Mitteilungen erlauben",
+        "button_enable": "Mitteilungen aktivieren",
+        "button_enabled": "Mitteilungen aktiviert",
+        "complete": "Mitteilungen aktiviert",
+        "skipped": "Mitteilungen übersprungen",
+        "help": "Mitteilungen bestätigen Profilwechsel, damit Sie immer wissen, welches Layout aktiv ist."
+      }
+    },
+    "quick_step": {
+      "step1_title": "Berechtigungen",
+      "step1_detail": "Erteilen Sie die erforderlichen Berechtigungen, um die Kernfunktionen von TilesWM zu aktivieren.",
+      "step2_title": "Erstes Profil & Kachel",
+      "step2_detail": "Beginnen Sie mit den Grundlagen. Eine Schritt-für-Schritt-Anleitung führt Sie durch jeden Teil – folgen Sie einfach den Hervorhebungen.",
+      "open_profiles": "Profile öffnen",
+      "what_learn": "Was Sie lernen werden",
+      "learn1": "• Ein Basisprofil erstellen",
+      "learn2": "• Das gerade erstellte Profil bearbeiten",
+      "learn3": "• Kacheln zeichnen und an Ihren Workflow anpassen",
+      "step3_title": "Overlay ausprobieren",
+      "drag_prefix": "Ziehen Sie einfach dieses Onboarding-Fenster — das Kachel-Overlay erscheint automatisch im ",
+      "hold_prefix": "Halten Sie die ",
+      "drag_suffix": " während Sie dieses Onboarding-Fenster ziehen — lassen Sie über einer hervorgehobenen Kachel los, um es sofort einzurasten.",
+      "drag_always_active": "Ziehen Sie einfach dieses Onboarding-Fenster — das Kachel-Overlay erscheint automatisch im Immer-Aktiv-Modus.",
+      "hold_and_drag": "Halten Sie {0} während Sie dieses Onboarding-Fenster ziehen — lassen Sie über einer hervorgehobenen Kachel los, um es sofort einzurasten."
+    },
+    "completion": {
+      "title": "Sie sind startklar. Zeit, es zu Ihrem eigenen zu machen.",
+      "description": "Vielen Dank, dass Sie TilesWM zu Ihrem Toolkit hinzugefügt haben. Mit der Einführung hinter sich ist es Zeit, erweiterte Profile zu erstellen, die Einstellungen nach Ihren Wünschen anzupassen und das vollständige Funktionsset zu erleben, um das volle Potenzial von TilesWM freizuschalten.",
+      "need_help_prefix": "Brauchen Sie Hilfe? Besuchen Sie",
+      "need_help_link": "www.tileswm.app",
+      "need_help_suffix": "für Tutorials, FAQs und Expertenunterstützung.",
+      "join_prefix": "Treten Sie unserem",
+      "join_link_title": "Feedback-Hub",
+      "join_link_url": "https://github.com/denissteinhorst/tileswm-feedback-hub",
+      "join_suffix": "bei, um Ideen zu teilen, sich mit der Community zu verbinden und direkt vom Entwickler zu hören.",
+      "start_exploring": "Beginnen Sie zu erkunden",
+      "access_resources": "Sie können jederzeit über das Tiles-Menü → Über auf diese Ressourcen zugreifen."
+    }
+  },
+  "keyboard_shortcuts": {
+    "title": "Tastaturkürzel",
+    "previous_profile": "Vorheriges Profil",
+    "previous_profile_desc": "Verwenden Sie ein Tastaturkürzel, um zum vorherigen kompatiblen Profil zu springen.",
+    "next_profile": "Nächstes Profil",
+    "next_profile_desc": "Legen Sie ein Tastaturkürzel fest, um zum nächsten kompatiblen Profil zu wechseln.",
+    "listening": "Warte auf Eingabe…",
+    "cancel": "Aufnahme abbrechen",
+    "edit": "Tastaturkürzel bearbeiten",
+    "remove": "Tastaturkürzel entfernen",
+    "validation_modifiers": "Tastaturkürzel muss mindestens eine Modifikatortaste enthalten (⌘, ⌥, ⌃, ⇧)",
+    "validation_reserved": "Dieses Tastaturkürzel ist vom System reserviert"
+  },
+  "wipe_modals": {
+    "reset_profiles": {
+      "title": "Alle Profildaten zurücksetzen",
+      "message": "Diese Aktion löscht dauerhaft alle Ihre Profildaten. Dies kann nicht rückgängig gemacht werden!",
+      "confirm": "Ja, alles zurücksetzen",
+      "countdown": "Bestätigungsschaltfläche wird in {0} Sekunden aktiviert",
+      "ready": "Sie können die Aktion jetzt bestätigen."
+    },
+    "wipe_database": {
+      "title": "Datenbank löschen",
+      "message": "Dies löscht Einstellungen, Profile und Debug-Protokolle und baut dann die Datenbank mit Standardwerten neu auf. Stellen Sie sicher, dass Sie ein Backup haben, bevor Sie fortfahren.\n\nHinweis: Bedienungshilfen-Berechtigungen können nicht programmgesteuert widerrufen werden.",
+      "confirm": "Ja, alles löschen",
+      "countdown": "Löschen wird in {0} Sekunden verfügbar sein",
+      "ready": "Datenbanklöschung kann jetzt bestätigt werden."
+    }
+  },
+  "notifications": {
+    "profile_activated": "Profil aktiviert",
+    "profile_active_message": "{0} - ist jetzt aktiv."
+  },
+  "profile_compatibility": {
+    "display_count_mismatch": "Anzahl der Displays stimmt nicht überein (Profil erwartet {0}, gefunden {1})",
+    "no_matching_resolution": "Kein angeschlossenes Display entspricht der Auflösung {0} × {1} (Gerät: {2})",
+    "arrangement_mismatch": "Die Position oder Anordnung mindestens eines Displays unterscheidet sich"
+  },
+  "auto_mapping": {
+    "title": "Schnellprofil aus aktuellem Layout",
+    "description": "TilesWM scannt alle geöffneten Fenster auf diesem Monitor und generiert sofort ein Profil, das sie genau so anordnet, wie sie jetzt sind. Perfekt, wenn Sie manuell ein Layout eingerichtet haben, das Ihnen gefällt!",
+    "generate": "Profil generieren",
+    "note": "Hinweis: Das generierte Profil verwendet rechteckige Annäherungen, um Ihre Fensterpositionen anzupassen; verfeinern Sie Kacheln im Editor bei Bedarf."
+  },
+  "errors": {
+    "opening_settings": "Fehler beim Öffnen des Einstellungsfensters: {0}"
+  }
+}

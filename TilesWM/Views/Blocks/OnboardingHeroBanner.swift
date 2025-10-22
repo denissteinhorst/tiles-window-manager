@@ -17,12 +17,12 @@ struct OnboardingHeroBanner: View {
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
-                Text("🟢Welcome to Tiles – Your New Window Manager")
+                Text(LocalizationService.shared.string("onboarding.welcome_title"))
                     .font(.system(size: 24, weight: .bold, design: .rounded))
                     .padding(.top, 22)
                     .padding(.leading, 28)
 
-                Text("🟢This quick tour walks you through setting up TilesWM and mastering the essential controls.")
+                Text(LocalizationService.shared.string("onboarding.welcome_subtitle"))
                     .font(.system(size: 14, weight: .light))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

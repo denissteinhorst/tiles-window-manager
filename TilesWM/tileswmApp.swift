@@ -21,6 +21,14 @@ struct tileswmApp: App {
     private let windowManager = AppWindowManager()
 
     init() {
+        // Initialize localization service with user's preferred language
+        let savedLanguage = GlobalStore.shared.settings.displayLanguage
+        LocalizationService.shared.setLanguage(savedLanguage)
+
+        // Now that both services are initialized, enable cross-communication
+        LocalizationService.enableDebugLogging()
+        DebugStore.shared.initializeMessageSources()
+
         // Initialize helper to keep permission state in sync (no auto-prompt)
         _ = AccessibilityHelper.shared
         DispatchQueue.global(qos: .userInitiated).async {
@@ -45,7 +53,7 @@ class AppWindowManager {
         do {
             try SettingsViewController.shared.showWindow()
         } catch {
-            print("🟢Error opening settings window: \(error)")
+            print(LocalizationService.shared.string("errors.opening_settings", error.localizedDescription))
 
             // Fallback approach - find and activate settings window directly
             for window in NSApplication.shared.windows {

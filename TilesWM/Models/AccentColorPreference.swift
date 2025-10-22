@@ -15,18 +15,18 @@ enum AccentColorPreference: String, Codable, CaseIterable, Identifiable, CustomS
 
     var id: String { rawValue }
 
-    /// User visible (still prefixed with 🟢 for later localization targeting as requested)
+    /// User visible localized description
     var description: String {
         switch self {
-        case .system: return "🟢System"
-        case .blue: return "🟢Blue"
-        case .purple: return "🟢Purple"
-        case .pink: return "🟢Pink"
-        case .red: return "🟢Red"
-        case .orange: return "🟢Orange"
-        case .yellow: return "🟢Yellow"
-        case .green: return "🟢Green"
-        case .graphite: return "🟢Graphite"
+        case .system: return LocalizationService.shared.string("accent_colors.system")
+        case .blue: return LocalizationService.shared.string("accent_colors.blue")
+        case .purple: return LocalizationService.shared.string("accent_colors.purple")
+        case .pink: return LocalizationService.shared.string("accent_colors.pink")
+        case .red: return LocalizationService.shared.string("accent_colors.red")
+        case .orange: return LocalizationService.shared.string("accent_colors.orange")
+        case .yellow: return LocalizationService.shared.string("accent_colors.yellow")
+        case .green: return LocalizationService.shared.string("accent_colors.green")
+        case .graphite: return LocalizationService.shared.string("accent_colors.graphite")
         }
     }
 

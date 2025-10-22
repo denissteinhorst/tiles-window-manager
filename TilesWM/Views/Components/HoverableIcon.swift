@@ -21,6 +21,6 @@ struct HoverableIcon: View {
             }
             .instantTooltip(tooltip)
             .contentShape(Rectangle())
-            .accessibilityLabel(Text(tooltip.replacingOccurrences(of: "🟢", with: "")))
+            .accessibilityLabel(Text(tooltip))
     }
 }

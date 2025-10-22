@@ -160,10 +160,10 @@ struct ProfileEditorView: View {
                             let displayText: String = {
                                 guard onboardingEnabled else { return profile.name }
                                 if tileCount == 0 {
-                                    return "🟢Press, drag, and release the mouse button to create your first tile."
+                                    return LocalizationService.shared.string("profile_editor.first_tile_hint")
                                 } else {
                                     // Persist while the window is open as long as there is at least one tile.
-                                    return "🟢Drag corners/sides to adjust size; hold ⌘ for precision; press ESC or the X-button to finish."
+                                    return LocalizationService.shared.string("profile_editor.adjust_hint")
                                 }
                             }()
 
@@ -293,7 +293,7 @@ struct ProfileEditorView: View {
                             }
                         }
                     }
-                    .help("🟢Close Settings")
+                    .help(LocalizationService.shared.string("profile_editor.close"))
                     .contentShape(Rectangle())
             }
             Spacer()

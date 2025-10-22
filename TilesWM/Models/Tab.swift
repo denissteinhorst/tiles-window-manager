@@ -8,10 +8,10 @@ enum SettingsTab: String {
 
     var title: String {
         switch self {
-        case .general: return "🟢General"
-        case .backup: return "🟢Backup"
-        case .profiles: return "🟢Profiles"
-        case .debug: return "🟢Debug"
+        case .general: return LocalizationService.shared.string("settings.tabs.general")
+        case .backup: return LocalizationService.shared.string("settings.tabs.backup")
+        case .profiles: return LocalizationService.shared.string("settings.tabs.profiles")
+        case .debug: return LocalizationService.shared.string("settings.tabs.debug")
         }
     }
 }

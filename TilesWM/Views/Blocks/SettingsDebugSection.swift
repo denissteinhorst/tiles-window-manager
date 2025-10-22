@@ -14,14 +14,14 @@ struct SettingsDebugSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("🟢Developer Mode")
+            Text(LocalizationService.shared.string("settings.debug.title"))
                 .font(.system(size: 13, weight: .semibold))
 
             GroupBox {
                 VStack(alignment: .leading, spacing: 8) {
                     VStack(alignment: .leading, spacing: 0) {
                         HStack(alignment: .center) {
-                            Text("🟢Basic Debugging")
+                            Text(LocalizationService.shared.string("settings.debug.basic"))
                                 .font(Theme.Typography.sectionTitle)
                             Spacer()
                             Toggle("", isOn: Binding(
@@ -39,7 +39,7 @@ struct SettingsDebugSection: View {
                                 }
                             }
                         }
-                        Text("🟢Enable basic debugging features. Turn this on to access Advanced Debugging options below.")
+                        Text(LocalizationService.shared.string("settings.debug.basic_help"))
                             .font(Theme.Typography.sectionBody)
                             .foregroundColor(.gray)
                             .fixedSize(horizontal: false, vertical: true)
@@ -52,7 +52,7 @@ struct SettingsDebugSection: View {
 
                         VStack(alignment: .leading, spacing: 8) {
                             HStack(alignment: .center) {
-                                Text("🟢Advanced Debugging Mode")
+                                Text(LocalizationService.shared.string("settings.debug.advanced"))
                                     .font(Theme.Typography.sectionTitle)
                                 Spacer()
                                 Toggle("", isOn: Binding(
@@ -66,7 +66,7 @@ struct SettingsDebugSection: View {
                                 .accentColor(.red)
                                 .labelsHidden()
                             }
-                            Text("🟢By default, the Debug Tab displays only live events. Enable Advanced Debugging to retrieve a comprehensive log of all functions.")
+                            Text(LocalizationService.shared.string("settings.debug.advanced_help"))
                                 .font(Theme.Typography.sectionBody)
                                 .foregroundColor(.gray)
                                 .frame(maxWidth: 500, alignment: .leading)
@@ -79,7 +79,7 @@ struct SettingsDebugSection: View {
                             HStack(alignment: .top, spacing: 8) {
                                 Image(systemName: "exclamationmark.triangle.fill")
                                     .foregroundColor(.yellow)
-                                Text("🟢Please note that this mode should only be activated in critical situations. Due to its high system memory usage, disable it once you have acquired the necessary information.")
+                                Text(LocalizationService.shared.string("settings.debug.warning"))
                                     .font(Theme.Typography.sectionBody)
                                     .foregroundColor(.gray)
                                     .fixedSize(horizontal: false, vertical: true)

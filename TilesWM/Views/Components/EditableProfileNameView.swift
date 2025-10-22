@@ -8,7 +8,9 @@ struct EditableProfileNameView: View {
     let onSubmit: () -> Void
     let onCancel: () -> Void
 
-    private let hintText = "🟢- press Enter to confirm."
+    private var hintText: String {
+        LocalizationService.shared.string("profiles.rename_hint")
+    }
     private let extraRightGlowPadding: CGFloat = 6
 
     private func measuredTextWidth(_ value: String) -> CGFloat {

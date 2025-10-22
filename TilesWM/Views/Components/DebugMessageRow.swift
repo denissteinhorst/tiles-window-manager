@@ -56,7 +56,7 @@ struct DebugMessageRow: View {
         .onTapGesture {
             copyToClipboard("\(message.message)")
         }
-        .help("🟢Click to copy message")
+        .help(LocalizationService.shared.string("debug.click_to_copy"))
         .onHover { isHovered in
             if isHovered {
                 NSCursor.pointingHand.push()

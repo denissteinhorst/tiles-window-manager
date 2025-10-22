@@ -264,7 +264,7 @@ struct OnboardingQuickStepBox: View {
                             .fill(Color.green)
                     )
                     .shadow(color: Color.green.opacity(0.5), radius: 10, x: 0, y: 8)
-                    .accessibilityLabel(Text("🟢Step \(index) completed"))
+                    .accessibilityLabel(Text(LocalizationService.shared.string("onboarding.step_completed", "\(index)")))
             } else {
                 Text("\(index)")
                     .font(.system(size: 16, weight: .bold, design: .rounded))
@@ -275,7 +275,7 @@ struct OnboardingQuickStepBox: View {
                             .fill(stepGradient)
                     )
                     .shadow(color: (isUnlocked ? accent : Color.gray).opacity(0.5), radius: 10, x: 0, y: 8)
-                    .accessibilityLabel(Text(isUnlocked ? "🟢Step \(index) active" : "🟢Step \(index) locked"))
+                    .accessibilityLabel(Text(isUnlocked ? LocalizationService.shared.string("onboarding.step_active", "\(index)") : LocalizationService.shared.string("onboarding.step_locked", "\(index)")))
             }
         }
 
@@ -333,11 +333,11 @@ struct OnboardingQuickStepBox: View {
     }
 
     private var sanitizedTitle: String {
-        title.replacingOccurrences(of: "🟢", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+        title.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private var sanitizedDetail: String {
-        detail.replacingOccurrences(of: "🟢", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+        detail.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
 
@@ -370,7 +370,7 @@ private extension OnboardingQuickStepBox {
                         .accessibilityHidden(true)
 
                     // Fit the title in 1 line if possible, scale down as needed
-                    Text(label.replacingOccurrences(of: "🟢", with: "").trimmingCharacters(in: .whitespacesAndNewlines))
+                    Text(label.trimmingCharacters(in: .whitespacesAndNewlines))
                         .font(.system(size: max(9, size * 0.18), weight: .semibold))
                         .foregroundStyle(Color.white)
                         .lineLimit(1)

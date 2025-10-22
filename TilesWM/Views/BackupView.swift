@@ -25,7 +25,7 @@ struct BackupView: View {
             VStack(spacing: 16) {
                 // Group the top section and measure combined height once
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("🟢Backup and Restore")
+                    Text(LocalizationService.shared.string("backup.title"))
                         .font(.system(size: 13, weight: .semibold))
                     backupAndRestoreSection
                 }
@@ -45,7 +45,7 @@ struct BackupView: View {
         }
         .onAppear { updatePreviewJSON() }
         .alert(alertTitle, isPresented: $showAlert) {
-            Button("🟢OK", role: .cancel) { }
+            Button(LocalizationService.shared.string("common.buttons.ok"), role: .cancel) { }
         } message: {
             Text(alertMessage)
         }
@@ -58,12 +58,12 @@ struct BackupView: View {
                 // Export row
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text("🟢Export Profiles & Settings")
+                        Text(LocalizationService.shared.string("backup.export_title"))
                             .font(Theme.Typography.sectionTitle)
                         Spacer()
-                        Button("🟢Export Backup...") {
+                        Button(LocalizationService.shared.string("backup.export_button")) {
                             BackupService.shared.backup(profiles: profileController.profiles) { success, message in
-                                alertTitle = success ? "🟢Backup Exported" : "🟢Export Failed"
+                                alertTitle = success ? LocalizationService.shared.string("backup.export_success") : LocalizationService.shared.string("backup.export_failed")
                                 alertMessage = message
                                 showAlert = true
                                 if success { updatePreviewJSON() }
@@ -71,7 +71,7 @@ struct BackupView: View {
                         }
                         .onHoverShowPointer()
                     }
-                    Text("🟢Create a JSON backup of all profiles and application settings. Keep this file in a safe place.")
+                    Text(LocalizationService.shared.string("backup.export_description"))
                         .font(Theme.Typography.sectionBody)
                         .foregroundColor(.gray)
                         .frame(maxWidth: 500, alignment: .leading)
@@ -84,13 +84,13 @@ struct BackupView: View {
                 // Import row
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text("🟢Import Backup")
+                        Text(LocalizationService.shared.string("backup.import_title"))
                             .font(Theme.Typography.sectionTitle)
                         Spacer()
-                        Button("🟢Import Backup...") { handleRestore() }
+                        Button(LocalizationService.shared.string("backup.import_button")) { handleRestore() }
                             .onHoverShowPointer()
                     }
-                    Text("🟢Restore your profiles and settings from a previously exported backup file (e.g., tileswm-backup-YYYY-MM-DD-HH-mm-ss.json).")
+                    Text(LocalizationService.shared.string("backup.import_description"))
                         .font(Theme.Typography.sectionBody)
                         .foregroundColor(.gray)
                         .frame(maxWidth: 500, alignment: .leading)
@@ -108,17 +108,17 @@ struct BackupView: View {
 
     private func jsonSection(height: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("🟢Backup Preview")
+            Text(LocalizationService.shared.string("backup.preview_title"))
                 .font(.system(size: 13, weight: .semibold))
 
             GroupBox {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text("🟢Raw JSON")
+                        Text(LocalizationService.shared.string("backup.raw_json"))
                             .font(Theme.Typography.sectionTitle)
                         Spacer()
                     }
-                    Text("🟢Raw backup payload (profiles + settings) in formatted JSON")
+                    Text(LocalizationService.shared.string("backup.raw_json_description"))
                         .font(Theme.Typography.sectionBody)
                         .foregroundColor(.gray)
                         .frame(maxWidth: 500, alignment: .leading)
@@ -143,7 +143,7 @@ struct BackupView: View {
                             .frame(minHeight: height)
                             .animation(.none, value: height)
                         } else {
-                            Text("🟢No backup data available")
+                            Text(LocalizationService.shared.string("backup.no_backup_data"))
                                 .foregroundColor(.secondary)
                         }
                     }
@@ -161,11 +161,11 @@ struct BackupView: View {
         BackupService.shared.restore { result in
             switch result {
             case .success:
-                alertTitle = "🟢Import Successful"
-                alertMessage = "🟢Backup restored successfully (profiles + settings)."
+                alertTitle = LocalizationService.shared.string("backup.import_success")
+                alertMessage = LocalizationService.shared.string("backup.import_message")
                 updatePreviewJSON()
             case .failure(let error):
-                alertTitle = "🟢Import Failed"
+                alertTitle = LocalizationService.shared.string("backup.import_failed")
                 alertMessage = error.localizedDescription
             }
             showAlert = true

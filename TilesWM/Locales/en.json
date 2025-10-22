@@ -1,0 +1,379 @@
+{
+  "common": {
+    "buttons": {
+      "ok": "OK",
+      "cancel": "Cancel",
+      "save": "Save",
+      "delete": "Delete",
+      "close": "Close",
+      "export": "Export",
+      "import": "Import",
+      "skip": "Skip"
+    },
+    "actions": {
+      "quit": "Quit TilesWM",
+      "restart": "Restart Now",
+      "continue": "Continue without restart"
+    },
+    "status": {
+      "active": "Active",
+      "connected": "Connected",
+      "disconnected": "Not connected",
+      "listening": "Listening…",
+      "preparing": "Preparing to add profile…",
+      "success": "Success",
+      "error": "Error"
+    }
+  },
+  "window": {
+    "settings": "Settings",
+    "about": "About",
+    "onboarding": "TilesWM: Onboarding"
+  },
+  "menu": {
+    "no_authorization": "No Authorization to move Windows",
+    "authorize": "Authorize",
+    "quick_edit_profile": "Quick-Edit active Profile",
+    "edit_current_profile": "Edit current Profile",
+    "settings": "Settings",
+    "about": "About",
+    "quit": "Quit TilesWM",
+    "enable_autostart": "Enable Autostart",
+    "enable_notifications": "Enable Notifications",
+    "profiles": "Profiles",
+    "no_monitors_configured": "No monitors configured",
+    "open_website": "Open TilesWM website"
+  },
+  "utility_keys": {
+    "always_active_mode": "Always Active-Mode",
+    "left_shift": "Left Shift",
+    "right_shift": "Right Shift",
+    "left_control": "Left Control",
+    "right_control": "Right Control",
+    "left_option": "Left Option",
+    "right_option": "Right Option",
+    "left_command": "Left Command",
+    "right_command": "Right Command",
+    "fn": "Fn",
+    "right_mouse_button": "Right Mouse Button",
+    "center_mouse_button": "Middle Mouse Button",
+    "mouse_button_4": "Mouse Button 4",
+    "mouse_button_5": "Mouse Button 5"
+  },
+  "languages": {
+    "english": "English",
+    "german": "Deutsch",
+    "spanish": "Español"
+  },
+  "accent_colors": {
+    "system": "System",
+    "blue": "Blue",
+    "purple": "Purple",
+    "pink": "Pink",
+    "red": "Red",
+    "orange": "Orange",
+    "yellow": "Yellow",
+    "green": "Green",
+    "graphite": "Graphite"
+  },
+  "settings": {
+    "title": "Settings",
+    "tabs": {
+      "general": "General",
+      "backup": "Backup",
+      "profiles": "Profiles",
+      "debug": "Debug"
+    },
+    "reset_general": "Reset General Settings",
+    "reset_profiles": "Reset Profile Data",
+    "factory_reset": "Factory Reset",
+    "reopen_onboarding": "Reopen onboarding tutorial",
+    "reopen_onboarding_help": "Reopen the onboarding tutorial to review setup steps",
+    "reset_title": "Settings Reset",
+    "reset_message": "Application settings restored to defaults.",
+    "profiles_wiped_message": "All profile data has been wiped.",
+    "close_settings_tooltip": "Close Settings",
+    "input": {
+      "title": "Input Configuration",
+      "activation_key": "Activation Key",
+      "deactivation_key": "Deactivation Key",
+      "none": "None",
+      "release_delay": "Release Delay",
+      "release_delay_help": "Time to wait after key release before deactivating overlay",
+      "seconds": "s",
+      "test_config": "Test Configuration",
+      "always_active_help": "Always Active-Mode: The overlay appears automatically whenever you drag a window—no key press required.",
+      "utility_key_help": "Hold this key while dragging a window to activate the tile overlay.",
+      "test_always_active": "Drag any window to test Always Active-Mode",
+      "test_ok": "✓ Configuration is working",
+      "test_waiting": "Waiting for input...",
+      "test_drag_instruction": "Drag any window to test the overlay",
+      "test_press_instruction": "Press and hold the activation key to test",
+      "deactivation_help": "Press this key to temporarily hide the overlay while Always Active-Mode is enabled."
+    },
+    "color": {
+      "title": "Color & Appearance",
+      "accent": "Accent Color",
+      "preference": "Color Preference",
+      "help": "Choose an accent color for the tile overlay and UI elements.",
+      "overlay_brightness": "Overlay Brightness",
+      "overlay_brightness_help": "Adjust the brightness of the tile overlay background",
+      "percent": "%",
+      "tile_opacity": "Tile Opacity",
+      "tile_opacity_help": "Control how transparent or solid the tile overlay appears"
+    },
+    "language": {
+      "title": "Language & Localization",
+      "label": "Display Language",
+      "help": "Change the interface language. This setting applies immediately."
+    },
+    "debug": {
+      "title": "Debug & Diagnostics",
+      "basic": "Basic Debug Mode",
+      "basic_help": "Show basic debugging information in the menu bar",
+      "advanced": "Advanced Debug Mode",
+      "advanced_help": "Enable comprehensive logging and debug console",
+      "warning": "⚠️ Advanced mode may impact performance"
+    },
+    "debug_modal": {
+      "title": "Debug-Mode Activation",
+      "message": "In order to provide a comprehensive debugging experience, we recommend restarting the application.",
+      "restart_now": "Restart Now",
+      "continue": "Continue without restart",
+      "countdown_prefix": "Automatically restarting in ",
+      "countdown_suffix": " seconds"
+    }
+  },
+  "profiles": {
+    "title": "Profiles",
+    "tip_rename": "Tip: Double click a profile name to rename it.",
+    "add": "Add Profile",
+    "add_auto": "Add Profile (Auto Mapping)",
+    "add_help": "Click to add (hold disabled while animating) – ⌘N for instant add",
+    "add_auto_help": "Create a profile from current window positions – ⌥⌘N",
+    "add_preparing": "Preparing to add profile…",
+    "empty_title": "No profiles yet",
+    "empty_message": "Click 'Add Profile' to create your first profile or import your profiles from a Backup.",
+    "start_typing": "Start typing...",
+    "utility_key": "Utility Key",
+    "utility_global": "Use global utility key ({0})",
+    "utility_override": "Override utility key: {0}",
+    "use_global": "Use Global Setting",
+    "deactivation_key": "Deactivation-Key: {0}",
+    "deactivation_key_menu": "Deactivation Key",
+    "deactivation_inactive": "This control only becomes active when Always Active-Mode is turned on.",
+    "deactivation_choose": "Choose a Deactivation-Key to pause the overlay on demand.",
+    "deactivation_disabled_help": "Deactivation Key is only available when Always Active-Mode is enabled",
+    "no_deactivation": "No Deactivation Key",
+    "accent_color": "Accent Color",
+    "accent_global": "Use global accent color ({0})",
+    "accent_override": "Override accent color: {0}",
+    "accent_global_fallback": "Use global accent color",
+    "duplicate": "Duplicate Profile",
+    "options": "Profile Options",
+    "delete_instant": "Delete instantly",
+    "delete_hold": "Hold mouse button to delete (or hold ⌘ and click)",
+    "move_up": "Move profile up",
+    "move_down": "Move profile down",
+    "reorder_unavailable": "Reorder not available",
+    "open_editor": "Open Profile Editor",
+    "rename_hint": "- press Enter to confirm.",
+    "active": "Active",
+    "no_tiles": "No Tiles",
+    "tile_layout_preview": "Tile layout preview",
+    "disabled_alignment": "Disabled due to different display alignment",
+    "monitor_connected_exact": "Connected: matches '{0}'",
+    "monitor_connected_resolution": "Connected: same resolution (name differs)",
+    "monitor_missing": "Not connected: no display matches by name or resolution",
+    "unavailable_title": "Unavailable Profiles",
+    "unavailable_explanation": "Profiles may be unavailable if their saved monitor arrangement doesn't precisely match your current displays, or if some saved monitors are missing or renamed.",
+    "show": "Show",
+    "hide": "Hide"
+  },
+  "profile_editor": {
+    "first_tile_hint": "Press, drag, and release the mouse button to create your first tile.",
+    "adjust_hint": "Drag corners/sides to adjust size; hold ⌘ for precision; press ESC or the X-button to finish.",
+    "single_tile_resize": "Single-tile resize active",
+    "tile_guiding_inactive": "Tile guiding inactive",
+    "close": "Close Profile Editor",
+    "no_tiles": "No Tiles",
+    "tile_layout_preview": "Tile layout preview"
+  },
+  "backup": {
+    "title": "Backup and Restore",
+    "export_title": "Export Profiles & Settings",
+    "export_button": "Export Backup...",
+    "export_description": "Create a JSON backup of all profiles and application settings. Keep this file in a safe place.",
+    "export_success": "Backup Exported",
+    "export_failed": "Export Failed",
+    "export_message": "Profile data has been backed up successfully.",
+    "import_title": "Import Backup",
+    "import_button": "Import Backup...",
+    "import_description": "Restore your profiles and settings from a previously exported backup file (e.g., tileswm-backup-YYYY-MM-DD-HH-mm-ss.json).",
+    "import_success": "Import Successful",
+    "import_failed": "Import Failed",
+    "import_message": "Backup restored successfully (profiles + settings).",
+    "preview_title": "Backup Preview",
+    "raw_json": "Raw JSON",
+    "raw_json_description": "Raw backup payload (profiles + settings) in formatted JSON",
+    "no_backup_data": "No backup data available",
+    "select_backup_file": "Select TilesWM Backup File",
+    "choose_backup_file": "Choose a TilesWM backup file to restore"
+  },
+  "debug": {
+    "all_messages": "All Messages",
+    "auto_scroll": "Auto-Scroll",
+    "filter": "Filter:",
+    "filter_help": "Filter messages by source",
+    "insert_linebreak": "Insert Linebreak",
+    "clear_console": "Clear Console",
+    "feedback_hub": "Feedback-Hub",
+    "feedback_hub_help": "Open the Feedback-Hub in your default browser",
+    "report_bug": "Report a Bug",
+    "report_bug_help": "Open the bug report form in your default browser",
+    "request_feature": "Request a Feature",
+    "request_feature_help": "Open the feature request form in your default browser",
+    "ask_question": "Ask a Question",
+    "ask_question_help": "Start a new Q&A discussion in your default browser",
+    "disabled_message": "Advanced Debugging is disabled. Enable it in settings to capture new messages.",
+    "click_to_copy": "Click to copy message",
+    "copy_to_clipboard": "Copy to clipboard",
+    "copy_console": "Copy Console",
+    "copy_console_help": "Copy all currently visible messages to clipboard",
+    "export_log": "Export Log",
+    "export_log_help": "Save the full debug session log to disk",
+    "debug_mode_title": "Debug-Mode Activation",
+    "debug_mode_description": "In order to provide a comprehensive debugging experience, we recommend restarting the application.",
+    "restart_now": "Restart Now",
+    "continue_without_restart": "Continue without restart",
+    "auto_restart_in": "Automatically restarting in ",
+    "seconds": "seconds"
+  },
+  "about": {
+    "version": "Version {0}",
+    "product_support": "Product & Support",
+    "product_homepage": "Product Homepage",
+    "feedback_hub": "Feedback Hub"
+  },
+  "onboarding": {
+    "welcome_title": "Welcome to Tiles – Your New Window Manager",
+    "welcome_subtitle": "This quick tour walks you through setting up TilesWM and mastering the essential controls.",
+    "language_picker_title": "Pick a language to get started",
+    "language_picker_subtitle": "You can change this anytime in Settings",
+    "disable_animations": "Disable Animations & Effects",
+    "do_not_show_again": "Do not show again.",
+    "settings_hint": "Tap Settings ▸ General to revisit the onboarding whenever you want.",
+    "skip_button": "Skip Onboarding",
+    "utility_key_label": "Utility key {0}",
+    "step_completed": "Step {0} completed",
+    "step_active": "Step {0} active",
+    "step_locked": "Step {0} locked",
+    "permissions": {
+      "accessibility": {
+        "pending": "Enable Accessibility",
+        "complete": "Accessibility granted",
+        "button_enabled": "Accessibility Enabled",
+        "button_enable": "Enable Accessibility",
+        "help": "TilesWM relies on Accessibility to arrange and manage your windows responsively."
+      },
+      "autostart": {
+        "pending": "Enable Autostart",
+        "pending_approval": "Approve Autostart in Login Items",
+        "unavailable": "Autostart unavailable on this macOS version",
+        "button_enable": "Enable Autostart",
+        "button_open_login": "Open Login Items",
+        "button_enabled": "Autostart Enabled",
+        "button_unavailable": "Autostart Unavailable",
+        "complete": "Autostart enabled",
+        "skipped": "Autostart skipped",
+        "help": "Autostart relaunches TilesWM right after you log in so tiling is ready instantly."
+      },
+      "notifications": {
+        "pending": "Enable Notifications",
+        "allow": "Allow notifications",
+        "button_enable": "Enable Notifications",
+        "button_enabled": "Notifications Enabled",
+        "complete": "Notifications enabled",
+        "skipped": "Notifications skipped",
+        "help": "Notifications confirm profile switches so you always know which layout is active."
+      }
+    },
+    "quick_step": {
+      "step1_title": "Permissions",
+      "step1_detail": "Grant the required permissions to enable TilesWM's core features.",
+      "step2_title": "First Profile & Tile",
+      "step2_detail": "Get started with the fundamentals. A step-by-step guide walks you through every part—just follow the highlights.",
+      "open_profiles": "Open Profiles",
+      "what_learn": "What you'll learn",
+      "learn1": "• Create a base profile",
+      "learn2": "• Edit the profile you just made",
+      "learn3": "• Draw and customize tiles to fit your workflow",
+      "step3_title": "Try the Overlay",
+      "drag_prefix": "Just drag this onboarding window — the tile overlay appears automatically in ",
+      "hold_prefix": "Hold the ",
+      "drag_suffix": " while dragging this onboarding window — release over a highlighted tile to snap it into place instantly.",
+      "drag_always_active": "Just drag this onboarding window — the tile overlay appears automatically in Always Active-Mode.",
+      "hold_and_drag": "Hold the {0} while dragging this onboarding window — release over a highlighted tile to snap it into place instantly."
+    },
+    "completion": {
+      "title": "You're all set. Time to make it yours.",
+      "description": "Thanks for adding TilesWM to your toolkit. With the onboarding behind you, it's time to craft advanced profiles, tweak the settings to your liking, and experience the complete feature set to unlock TilesWM's full potential.",
+      "need_help_prefix": "Need help? Visit",
+      "need_help_link": "www.tileswm.app",
+      "need_help_suffix": "for tutorials, FAQs, and expert support.",
+      "join_prefix": "Join our",
+      "join_link_title": "Feedback Hub",
+      "join_link_url": "https://github.com/denissteinhorst/tileswm-feedback-hub",
+      "join_suffix": "to share ideas, connect with the community, and hear directly from the developer.",
+      "start_exploring": "Start Exploring",
+      "access_resources": "Access these resources at any time from the Tiles menu → About."
+    }
+  },
+  "keyboard_shortcuts": {
+    "title": "Keyboard Shortcuts",
+    "previous_profile": "Previous Profile",
+    "previous_profile_desc": "Use a shortcut to jump to the previous compatible profile.",
+    "next_profile": "Next Profile",
+    "next_profile_desc": "Set a shortcut to advance to the next compatible profile.",
+    "listening": "Listening…",
+    "cancel": "Cancel recording",
+    "edit": "Edit shortcut",
+    "remove": "Remove shortcut",
+    "validation_modifiers": "Shortcut must include at least one modifier key (⌘, ⌥, ⌃, ⇧)",
+    "validation_reserved": "This shortcut is reserved by the system"
+  },
+  "wipe_modals": {
+    "reset_profiles": {
+      "title": "Reset All Profile Data",
+      "message": "This action will permanently delete all your profile data. This cannot be undone!",
+      "confirm": "Yes, reset everything",
+      "countdown": "Confirm button will be enabled in {0} seconds",
+      "ready": "You can now confirm the action."
+    },
+    "wipe_database": {
+      "title": "Wipe Database",
+      "message": "This will delete settings, profiles, and debug logs, then rebuild the database with default values. Make sure you have a backup before continuing.\n\nNote: Accessibility (AX) permissions cannot be revoked programmatically.",
+      "confirm": "Yes, wipe everything",
+      "countdown": "Wipe will be available in {0} seconds",
+      "ready": "Database wipe can now be confirmed."
+    }
+  },
+  "notifications": {
+    "profile_activated": "Profile Activated",
+    "profile_active_message": "{0} - is now active."
+  },
+  "profile_compatibility": {
+    "display_count_mismatch": "Display count mismatch (profile expects {0}, found {1})",
+    "no_matching_resolution": "No connected display matches resolution {0} × {1} (device: {2})",
+    "arrangement_mismatch": "At least one display's position or arrangement differs"
+  },
+  "auto_mapping": {
+    "title": "Quick Profile from Current Layout",
+    "description": "TilesWM will scan all open windows on this monitor and instantly generate a profile that arranges them exactly as they are right now. Perfect for when you've manually set up a layout you love!",
+    "generate": "Generate Profile",
+    "note": "Note: The generated profile will use rectangular approximations to match your window positions; fine-tune tiles in the editor if needed."
+  },
+  "errors": {
+    "opening_settings": "Error opening settings window: {0}"
+  }
+}

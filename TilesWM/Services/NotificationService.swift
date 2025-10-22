@@ -125,7 +125,7 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
     private func deliverProfileActivationNotification(profileName: String) {
         let content = UNMutableNotificationContent()
         content.title = "TilesWM"
-        content.body = "\(profileName) - 🟢is now active."
+        content.body = LocalizationService.shared.string("notifications.profile_active_message", profileName)
         content.sound = nil
 
         let request = UNNotificationRequest(

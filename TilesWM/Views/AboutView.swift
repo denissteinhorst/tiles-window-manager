@@ -82,7 +82,7 @@ private struct VersionInfo: View {
     let version: String
 
     var body: some View {
-        Text("🟢Version \(version)")
+        Text(LocalizationService.shared.string("about.version", version))
             .font(.system(size: 13, weight: .regular))
             .foregroundColor(.secondary)
     }
@@ -94,13 +94,13 @@ private struct ProductLinks: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            Text("🟢Product & Support")
+            Text(LocalizationService.shared.string("about.product_support"))
                 .font(.system(size: 12, weight: .medium))
                 .foregroundColor(.secondary)
 
             VStack(spacing: 6) {
                 Link(destination: productUrl) {
-                    Text("🟢Product Homepage")
+                    Text(LocalizationService.shared.string("about.product_homepage"))
                         .font(.system(size: 13, weight: .regular))
                         .foregroundColor(.accentColor)
                 }
@@ -108,7 +108,7 @@ private struct ProductLinks: View {
                 .onHoverShowPointer()
 
                 Link(destination: feedbackUrl) {
-                    Text("🟢Feedback Hub")
+                    Text(LocalizationService.shared.string("about.feedback_hub"))
                         .font(.system(size: 13, weight: .regular))
                         .foregroundColor(.accentColor)
                 }

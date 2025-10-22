@@ -212,7 +212,7 @@ struct SettingsView: View {
     private var header: some View {
         VStack(spacing: 8) {
             HStack {
-                Text("🟢 Settings")
+                Text(LocalizationService.shared.string("settings.title"))
                     .font(.title2)
                     .bold()
                 Spacer()
@@ -248,11 +248,11 @@ struct SettingsView: View {
                 SettingsDebugSection(globalStore: globalStore)
 
                 HStack {
-                    Button("🟢Reset General Settings") { handleReset() }
+                    Button(LocalizationService.shared.string("settings.reset_general")) { handleReset() }
                         .onHoverShowPointer()
-                    Button("🟢Reset Profile Data") { showWipeProfilesModal = true }
+                    Button(LocalizationService.shared.string("settings.reset_profiles")) { showWipeProfilesModal = true }
                         .onHoverShowPointer()
-                    Button("🟢Factory Reset") { showWipeDatabaseModal = true }
+                    Button(LocalizationService.shared.string("settings.factory_reset")) { showWipeDatabaseModal = true }
                         .onHoverShowPointer()
                     Spacer()
                     Button {
@@ -262,7 +262,7 @@ struct SettingsView: View {
                             .font(.system(size: 18))
                     }
                     .buttonStyle(.borderless)
-                    .help("🟢Reopen onboarding tutorial")
+                    .help(LocalizationService.shared.string("settings.reopen_onboarding_help"))
                     .onHoverShowPointer()
                 }
                 .padding(.horizontal, 16)
@@ -296,7 +296,7 @@ struct SettingsView: View {
             message: "Settings reset to defaults",
             group: "Informal"
         )
-        presentAlert(title: "🟢Settings Reset", message: "🟢Application settings restored to defaults.")
+        presentAlert(title: LocalizationService.shared.string("settings.reset_title"), message: LocalizationService.shared.string("settings.reset_message"))
     }
 
     private func handleReopenOnboarding() {
@@ -345,9 +345,9 @@ struct SettingsView: View {
                 message: "All profiles deleted",
                 group: "Profiles"
             )
-            presentAlert(title: "🟢Success", message: "🟢All profile data has been wiped.")
+            presentAlert(title: LocalizationService.shared.string("common.status.success"), message: LocalizationService.shared.string("settings.profiles_wiped_message"))
         } catch {
-            presentAlert(title: "🟢Error", message: error.localizedDescription)
+            presentAlert(title: LocalizationService.shared.string("common.status.error"), message: error.localizedDescription)
         }
     }
 

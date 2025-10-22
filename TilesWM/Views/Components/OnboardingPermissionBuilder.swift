@@ -27,10 +27,10 @@ struct OnboardingPermissionBuilder {
         OnboardingPermissionRow.Model(
             id: "accessibility",
             status: input.accessibilityGranted ? .complete : .pending,
-            pendingText: "🟢Enable Accessibility",
-            completeText: "🟢Accessibility granted",
-            buttonTitle: input.accessibilityGranted ? "🟢Accessibility Enabled" : "🟢Enable Accessibility",
-            helpText: "🟢TilesWM relies on Accessibility to arrange and manage your windows responsively.",
+            pendingText: LocalizationService.shared.string("onboarding.permissions.accessibility.pending"),
+            completeText: LocalizationService.shared.string("onboarding.permissions.accessibility.complete"),
+            buttonTitle: input.accessibilityGranted ? LocalizationService.shared.string("onboarding.permissions.accessibility.button_enabled") : LocalizationService.shared.string("onboarding.permissions.accessibility.button_enable"),
+            helpText: LocalizationService.shared.string("onboarding.permissions.accessibility.help"),
             buttonDisabled: input.accessibilityGranted,
             onAction: input.requestAccessibility
         )
@@ -46,24 +46,24 @@ struct OnboardingPermissionBuilder {
         let pendingText: String = {
             switch input.autostartState {
             case .requiresApproval:
-                return "🟢Approve Autostart in Login Items"
+                return LocalizationService.shared.string("onboarding.permissions.autostart.pending_approval")
             case .unavailable:
-                return "🟢Autostart unavailable on this macOS version"
+                return LocalizationService.shared.string("onboarding.permissions.autostart.unavailable")
             default:
-                return "🟢Enable Autostart"
+                return LocalizationService.shared.string("onboarding.permissions.autostart.pending")
             }
         }()
 
         let buttonTitle: String = {
             switch input.autostartState {
             case .requiresApproval:
-                return "🟢Open Login Items"
+                return LocalizationService.shared.string("onboarding.permissions.autostart.button_open_login")
             case .enabled:
-                return "🟢Autostart Enabled"
+                return LocalizationService.shared.string("onboarding.permissions.autostart.button_enabled")
             case .unavailable:
-                return "🟢Autostart Unavailable"
+                return LocalizationService.shared.string("onboarding.permissions.autostart.button_unavailable")
             default:
-                return "🟢Enable Autostart"
+                return LocalizationService.shared.string("onboarding.permissions.autostart.button_enable")
             }
         }()
 
@@ -73,10 +73,10 @@ struct OnboardingPermissionBuilder {
             id: "autostart",
             status: status,
             pendingText: pendingText,
-            completeText: "🟢Autostart enabled",
-            skippedText: "🟢Autostart skipped",
+            completeText: LocalizationService.shared.string("onboarding.permissions.autostart.complete"),
+            skippedText: LocalizationService.shared.string("onboarding.permissions.autostart.skipped"),
             buttonTitle: buttonTitle,
-            helpText: "🟢Autostart relaunches TilesWM right after you log in so tiling is ready instantly.",
+            helpText: LocalizationService.shared.string("onboarding.permissions.autostart.help"),
             buttonDisabled: buttonDisabled,
             onAction: input.requestAutostart,
             onSkip: {
@@ -96,24 +96,24 @@ struct OnboardingPermissionBuilder {
         }()
 
         let pendingText: String = {
-            guard let value = input.notificationStatus else { return "🟢Enable Notifications" }
+            guard let value = input.notificationStatus else { return LocalizationService.shared.string("onboarding.permissions.notifications.pending") }
             switch value {
             case .denied:
-                return "🟢Allow notifications"
+                return LocalizationService.shared.string("onboarding.permissions.notifications.allow")
             default:
-                return "🟢Enable Notifications"
+                return LocalizationService.shared.string("onboarding.permissions.notifications.pending")
             }
         }()
 
         let buttonTitle: String = {
-            guard let value = input.notificationStatus else { return "🟢Enable Notifications" }
+            guard let value = input.notificationStatus else { return LocalizationService.shared.string("onboarding.permissions.notifications.button_enable") }
             switch value {
             case .denied:
-                return "🟢Enable Notifications"
+                return LocalizationService.shared.string("onboarding.permissions.notifications.button_enable")
             case .authorized, .provisional:
-                return "🟢Notifications Enabled"
+                return LocalizationService.shared.string("onboarding.permissions.notifications.button_enabled")
             default:
-                return "🟢Enable Notifications"
+                return LocalizationService.shared.string("onboarding.permissions.notifications.button_enable")
             }
         }()
 
@@ -133,10 +133,10 @@ struct OnboardingPermissionBuilder {
             id: "notifications",
             status: status,
             pendingText: pendingText,
-            completeText: "🟢Notifications enabled",
-            skippedText: "🟢Notifications skipped",
+            completeText: LocalizationService.shared.string("onboarding.permissions.notifications.complete"),
+            skippedText: LocalizationService.shared.string("onboarding.permissions.notifications.skipped"),
             buttonTitle: buttonTitle,
-            helpText: "🟢Notifications confirm profile switches so you always know which layout is active.",
+            helpText: LocalizationService.shared.string("onboarding.permissions.notifications.help"),
             buttonDisabled: buttonDisabled,
             onAction: input.requestNotifications,
             onSkip: {

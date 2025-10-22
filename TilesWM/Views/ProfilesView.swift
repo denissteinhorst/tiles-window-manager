@@ -20,7 +20,7 @@ struct ProfilesView: View {
             content
             Spacer(minLength: 0)
             // Bottom hint
-            Text("🟢Tip: Double click a profile name to rename it.")
+            Text(LocalizationService.shared.string("profiles.rename_hint"))
                 .font(.footnote)
                 .foregroundColor(.secondary)
                 .frame(maxWidth: .infinity, alignment: .center)
@@ -37,20 +37,20 @@ struct ProfilesView: View {
 
     private var header: some View {
         HStack {
-            Text("🟢Profiles")
+            Text(LocalizationService.shared.string("profiles.title"))
                 .font(.headline).bold()
             Spacer()
             Button(action: { AutoMappingFlowController.shared.begin() }) {
                 HStack(spacing: 6) {
                     Image(systemName: "plus.square.on.square")
-                    Text("🟢Add Profile (Auto Mapping)")
+                    Text(LocalizationService.shared.string("profiles.add_auto"))
                 }
                 .contentShape(Rectangle())
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("🟢Add Profile (Auto Mapping)")
+                .accessibilityLabel(LocalizationService.shared.string("profiles.add_auto"))
             }
             .keyboardShortcut(.init("n"), modifiers: [.command, .option])
-            .help("🟢Create a profile from current window positions – ⌥⌘N")
+            .help(LocalizationService.shared.string("profiles.add_auto_help"))
             Button(action: beginDeferredAddProfile) {
                 HStack(spacing: 6) {
                     // Swap the plus icon for a progress ring while adding; keeps button width stable.
@@ -59,16 +59,16 @@ struct ProfilesView: View {
                     } else {
                         Image(systemName: "plus")
                     }
-                    Text("🟢Add Profile")
+                    Text(LocalizationService.shared.string("profiles.add"))
                         .opacity(isAddInProgress ? 0.55 : 1)
                 }
                 .contentShape(Rectangle())
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("🟢Add Profile")
+                .accessibilityLabel(LocalizationService.shared.string("profiles.add"))
             }
             .disabled(isAddInProgress)
             .keyboardShortcut(.init("n"), modifiers: [.command])
-            .help(isAddInProgress ? "🟢Preparing to add profile…" : "🟢Click to add (hold disabled while animating) – ⌘N for instant add")
+            .help(isAddInProgress ? LocalizationService.shared.string("profiles.add_preparing") : LocalizationService.shared.string("profiles.add_help"))
             .overlay(
                 Group {
                     if profileStore.profiles.isEmpty && !globalStore.suppressOnboarding {
@@ -97,9 +97,9 @@ struct ProfilesView: View {
         Group {
             if profileStore.profiles.isEmpty {
                 VStack(spacing: 8) {
-                    Text("🟢No profiles yet")
+                    Text(LocalizationService.shared.string("profiles.empty_title"))
                         .font(.headline)
-                    Text("🟢Click 'Add Profile' to create your first profile or import your profiles from a Backup.")
+                    Text(LocalizationService.shared.string("profiles.empty_message"))
                         .foregroundColor(.secondary)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
@@ -331,31 +331,31 @@ private struct ProfileManagerRow: View {
     }
     private var utilityMenuHelpText: String {
         if usesGlobalUtilityKey {
-            return "🟢Use global utility key (\(globalStore.settings.utilityKey.displayName))"
+            return LocalizationService.shared.string("profiles.utility_global", globalStore.settings.utilityKey.displayName)
         }
-        return "🟢Override utility key: \(effectiveUtilityKey.displayName)"
+        return LocalizationService.shared.string("profiles.utility_override", effectiveUtilityKey.displayName)
     }
     private var deactivationMenuHelpText: String {
         if !isAlwaysActiveModeConfigured {
-            return "🟢This control only becomes active when Always Active-Mode is turned on."
+            return LocalizationService.shared.string("profiles.deactivation_inactive")
         }
         if let key = currentDeactivationKey {
-            return "🟢Deactivation-Key: \(key.displayName)"
+            return LocalizationService.shared.string("profiles.deactivation_key", key.displayName)
         }
-        return "🟢Choose a Deactivation-Key to pause the overlay on demand."
+        return LocalizationService.shared.string("profiles.deactivation_choose")
     }
     private var accentMenuHelpText: String {
         if usesGlobalAccentColor {
             let globalName = globalStore.settings.accentColorPreference.description
-            return "🟢Use global accent color (\(globalName))"
+            return LocalizationService.shared.string("profiles.accent_global", globalName)
         }
         if let override = profile.accentColorOverride {
-            return "🟢Override accent color: \(override.description)"
+            return LocalizationService.shared.string("profiles.accent_override", override.description)
         }
-        return "🟢Use global accent color"
+        return LocalizationService.shared.string("profiles.accent_global_fallback")
     }
     private var deleteTooltipText: String {
-        isCommandKeyPressed ? "🟢Delete instantly" : "🟢Hold mouse button to delete (or hold ⌘ and click)"
+        isCommandKeyPressed ? LocalizationService.shared.string("profiles.delete_instant") : LocalizationService.shared.string("profiles.delete_hold")
     }
 
     init(profile: Profile,
@@ -446,7 +446,7 @@ private struct ProfileManagerRow: View {
                         .contentShape(Rectangle())
                         .onTapGesture(count: 2) { beginEditing() }
                         .onTapGesture { if isSelectable && compatibility.compatible && !isUnavailable { controller.setActiveProfile(profile) } }
-                        .help(compatibility.compatible ? "" : (compatibility.reason ?? "🟢Disabled due to different display alignment"))
+                        .help(compatibility.compatible ? "" : (compatibility.reason ?? LocalizationService.shared.string("profiles.disabled_alignment")))
                         .iBeamOnHover()
                 }
 
@@ -462,9 +462,9 @@ private struct ProfileManagerRow: View {
 
             HStack(alignment: .center, spacing: 12) {
                 VStack(spacing: 3) {
-                    moveButton(systemName: "chevron.up", isEnabled: canMoveUp, action: onMoveUp, accessibilityLabel: "🟢Move profile up")
+                    moveButton(systemName: "chevron.up", isEnabled: canMoveUp, action: onMoveUp, accessibilityLabel: LocalizationService.shared.string("profiles.move_up"))
                         .pointerOnHover(enabled: canMoveUp)
-                    moveButton(systemName: "chevron.down", isEnabled: canMoveDown, action: onMoveDown, accessibilityLabel: "🟢Move profile down")
+                    moveButton(systemName: "chevron.down", isEnabled: canMoveDown, action: onMoveDown, accessibilityLabel: LocalizationService.shared.string("profiles.move_down"))
                         .pointerOnHover(enabled: canMoveDown)
                 }
                 .frame(maxHeight: .infinity, alignment: .center)
@@ -515,7 +515,7 @@ private struct ProfileManagerRow: View {
 
                             }
                             .buttonStyle(.plain)
-                            .instantTooltip("🟢Open Profile Editor")
+                            .instantTooltip(LocalizationService.shared.string("profiles.open_editor"))
                             .frame(width: 24, height: 24)
                             .pointerOnHover()
                             .contentShape(Rectangle())
@@ -597,8 +597,7 @@ private struct ProfileManagerRow: View {
 
     @ViewBuilder
     private func moveButton(systemName: String, isEnabled: Bool, action: @escaping () -> Void, accessibilityLabel: String) -> some View {
-        let tooltip = isEnabled ? accessibilityLabel : "🟢Reorder not available"
-        let accessibilityText = tooltip.replacingOccurrences(of: "🟢", with: "")
+        let tooltip = isEnabled ? accessibilityLabel : LocalizationService.shared.string("profiles.reorder_unavailable")
         Button(action: action) {
             Image(systemName: systemName)
                 .font(.system(size: 12, weight: .regular))
@@ -609,15 +608,15 @@ private struct ProfileManagerRow: View {
         .disabled(!isEnabled)
         .foregroundColor(isEnabled ? .secondary : Color.secondary.opacity(0.4))
         .instantTooltip(tooltip)
-        .accessibilityLabel(Text(accessibilityText))
+        .accessibilityLabel(Text(tooltip))
     }
 
     private var profileOptionsMenu: some View {
         Menu {
             // Utility Key Section
-            Menu("🟢Utility Key") {
+            Menu(LocalizationService.shared.string("profiles.utility_key")) {
                 Button(action: { updateUtilityKeyOverride(nil) }) {
-                    selectionRow("🟢Use Global Setting", isSelected: usesGlobalUtilityKey)
+                    selectionRow(LocalizationService.shared.string("profiles.use_global"), isSelected: usesGlobalUtilityKey)
                 }
                 Divider()
                 ForEach(UtilityKey.allCases) { key in
@@ -629,9 +628,9 @@ private struct ProfileManagerRow: View {
 
             // Deactivation Key Section
             if isAlwaysActiveModeConfigured {
-                Menu("🟢Deactivation Key") {
+                Menu(LocalizationService.shared.string("profiles.deactivation_key_menu")) {
                     Button(action: { updateDeactivationKey(nil) }) {
-                        selectionRow("🟢No Deactivation Key", isSelected: currentDeactivationKey == nil)
+                        selectionRow(LocalizationService.shared.string("profiles.no_deactivation"), isSelected: currentDeactivationKey == nil)
                     }
                     Divider()
                     ForEach(UtilityKey.deactivationCandidates) { key in
@@ -642,16 +641,16 @@ private struct ProfileManagerRow: View {
                 }
             } else {
                 Button(action: {}) {
-                    Text("🟢Deactivation Key")
+                    Text(LocalizationService.shared.string("profiles.deactivation_key_menu"))
                 }
                 .disabled(true)
-                .help("🟢Deactivation Key is only available when Always Active-Mode is enabled")
+                .help(LocalizationService.shared.string("profiles.deactivation_disabled_help"))
             }
 
             // Accent Color Section
-            Menu("🟢Accent Color") {
+            Menu(LocalizationService.shared.string("profiles.accent_color")) {
                 Button(action: { updateAccentColorOverride(nil) }) {
-                    selectionRow("🟢Use Global Setting", isSelected: usesGlobalAccentColor)
+                    selectionRow(LocalizationService.shared.string("profiles.use_global"), isSelected: usesGlobalAccentColor)
                 }
                 Divider()
                 ForEach(AccentColorPreference.allCases) { preference in
@@ -666,7 +665,7 @@ private struct ProfileManagerRow: View {
             // Duplicate Action
             Button(action: beginDeferredDuplicate) {
                 HStack {
-                    Text("🟢Duplicate Profile")
+                    Text(LocalizationService.shared.string("profiles.duplicate"))
                     Spacer()
                     if isDuplicateInProgress {
                         ProgressView()
@@ -689,7 +688,7 @@ private struct ProfileManagerRow: View {
         .menuIndicator(.hidden)
         .frame(width: 24, height: 24)
         .contentShape(Rectangle())
-        .instantTooltip("🟢Profile Options")
+        .instantTooltip(LocalizationService.shared.string("profiles.options"))
         .opacity(isUnavailable ? 0.85 : 1)
         .accessibilityLabel(Text("Profile options menu"))
         .pointerOnHover()
@@ -733,7 +732,7 @@ private struct ProfileManagerRow: View {
     }
 
     private var activeStatusBadge: some View {
-        Text("🟢Active")
+        Text(LocalizationService.shared.string("profiles.active"))
             .font(.system(size: 11, weight: .semibold))
             .foregroundColor(.white)
             .padding(.horizontal, 10)
@@ -780,7 +779,7 @@ private struct ProfileManagerRow: View {
         }, perform: {})
         .instantTooltip(deleteTooltipText)
         .accessibilityLabel(Text("Delete profile"))
-        .accessibilityHint(Text(deleteTooltipText.replacingOccurrences(of: "🟢", with: "")))
+        .accessibilityHint(Text(deleteTooltipText))
     }
 
     // MARK: - Actions
@@ -907,11 +906,11 @@ private struct ProfileManagerRow: View {
     private func statusBaseText(status: MatchStatus, monitor: Monitor) -> String {
         switch status {
         case .exact:
-            return "🟢Connected: matches ‘\(monitor.device)’"
+            return LocalizationService.shared.string("profiles.monitor_connected_exact", monitor.device)
         case .resolutionOnly:
-            return "🟢Connected: same resolution (name differs)"
+            return LocalizationService.shared.string("profiles.monitor_connected_resolution")
         case .missing:
-            return "🟢Not connected: no display matches by name or resolution"
+            return LocalizationService.shared.string("profiles.monitor_missing")
         }
     }
 
@@ -965,7 +964,7 @@ private struct UnavailableSectionHeader: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             // Title same font size as toggle and primary color
-            Text("🟢Unavailable Profiles")
+            Text(LocalizationService.shared.string("profiles.unavailable_title"))
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundColor(Theme.textColor(for: colorScheme))
 
@@ -979,7 +978,7 @@ private struct UnavailableSectionHeader: View {
                     )
 
                 HStack(alignment: .lastTextBaseline) {
-                    Text("🟢Profiles may be unavailable if their saved monitor arrangement doesn't precisely match your current displays, or if some saved monitors are missing or renamed.")
+                    Text(LocalizationService.shared.string("profiles.unavailable_explanation"))
                         .font(.system(size: 12))
                         .foregroundColor(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -990,7 +989,7 @@ private struct UnavailableSectionHeader: View {
                     Button(action: { showUnavailable.toggle() }) {
                         HStack(spacing: 4) {
                             Image(systemName: showUnavailable ? "chevron.up" : "chevron.down")
-                            Text(showUnavailable ? "🟢Hide" : "🟢Show")
+                            Text(showUnavailable ? LocalizationService.shared.string("profiles.hide") : LocalizationService.shared.string("profiles.show"))
                         }
                         .font(.system(size: 12, weight: .medium))
                     }
