@@ -29,14 +29,31 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
         center.getNotificationSettings { [weak self] settings in
             guard let self else { return }
             DispatchQueue.main.async {
-                self.authorizationStatusSubject.send(settings.authorizationStatus)
-                self.evaluatePollingTermination(for: settings.authorizationStatus)
-                completion?(settings.authorizationStatus)
+                let newStatus = settings.authorizationStatus
+                let oldStatus = self.authorizationStatusSubject.value
+
+                // Always send the status to ensure subscribers are notified
+                self.authorizationStatusSubject.send(newStatus)
+
+                // Log status changes for debugging
+                if newStatus != oldStatus {
+                    self.debugStore.addMessage(
+                        source: "NotificationService",
+                        message: "Notification status changed: \(String(describing: oldStatus)) → \(String(describing: newStatus))",
+                        group: "Informal"
+                    )
+                }
+
+                self.evaluatePollingTermination(for: newStatus)
+                completion?(newStatus)
             }
         }
     }
 
     func requestAuthorization(completion: ((Bool) -> Void)?) {
+        // Start polling to catch permission changes, even if the native prompt is shown
+        beginAuthorizationStatusPolling()
+
         center.requestAuthorization(options: [.alert, .sound]) { granted, error in
             if let error {
                 self.debugStore.addMessage(
@@ -46,8 +63,17 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
                 )
             }
             DispatchQueue.main.async {
-                completion?(granted)
+                // Refresh status immediately
                 self.refreshAuthorizationStatus()
+
+                // If granted, do a second refresh after a short delay to ensure OS has updated
+                if granted {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                        self.refreshAuthorizationStatus()
+                    }
+                }
+
+                completion?(granted)
             }
         }
     }
