@@ -27,6 +27,11 @@ struct ProfilesView: View {
                 .padding(.top, 4)
         }
         .padding(16)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            // Finalize any active profile name edits when clicking in the view background
+            controller.finalizeEdits()
+        }
         .instantTooltipHost()
         .transaction { tx in
             if globalStore.animationsDisabled { tx.disablesAnimations = true }
@@ -445,7 +450,13 @@ private struct ProfileManagerRow: View {
                         )
                         .contentShape(Rectangle())
                         .onTapGesture(count: 2) { beginEditing() }
-                        .onTapGesture { if isSelectable && compatibility.compatible && !isUnavailable { controller.setActiveProfile(profile) } }
+                        .onTapGesture {
+                            // Finalize any active edits before selecting
+                            controller.finalizeEdits()
+                            if isSelectable && compatibility.compatible && !isUnavailable {
+                                controller.setActiveProfile(profile)
+                            }
+                        }
                         .help(compatibility.compatible ? "" : (compatibility.reason ?? LocalizationService.shared.string("profiles.disabled_alignment")))
                         .iBeamOnHover()
                 }
@@ -554,7 +565,14 @@ private struct ProfileManagerRow: View {
             .padding(4)
         } label: { EmptyView() }
         .opacity(isUnavailable ? 1 : ((isSelectable && compatibility.compatible) ? 1 : 0.45))
-        .onTapGesture { if isSelectable && compatibility.compatible && !isUnavailable { controller.setActiveProfile(profile) } }
+        .onTapGesture {
+            // Finalize any active edits before selecting
+            if isEditing {
+                submitProfileName()
+            } else if isSelectable && compatibility.compatible && !isUnavailable {
+                controller.setActiveProfile(profile)
+            }
+        }
         .onAppear {
             commandTracker.refreshFromCurrentFlags()
             isCommandKeyPressed = commandTracker.isCommandPressed
