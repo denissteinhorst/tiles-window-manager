@@ -6,7 +6,7 @@ final class DebugStore: ObservableObject {
     @Published private(set) var messageSources: [String] = [DebugStore.allMessagesSource]
 
     static let shared = DebugStore()
-    static let allMessagesSource = "All Messages"
+    static let allMessagesSource = "🟢All Messages"
 
     var isDebugEnabled: Bool = false
 

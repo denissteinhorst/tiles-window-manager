@@ -690,7 +690,7 @@ private final class MenuHeaderView: NSView {
         }
         button.imagePosition = .imageOnly
         button.isBordered = false
-        button.toolTip = "Open TilesWM website"
+        button.toolTip = "🟢Open TilesWM website"
         button.target = self
         button.action = #selector(openLink)
         // Keep the button pinned to the right when the menu resizes.
