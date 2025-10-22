@@ -67,6 +67,9 @@ final class WindowObserver {
     private var drawingModeTimeout: Timer?
     private let drawingModeInterval: TimeInterval = 2.0 // Time until drawing mode exits
 
+    // Track the last filtered TilesWM window to avoid spam logging
+    private var lastFilteredWindow: String?
+
     private var cancellables = Set<AnyCancellable>()
 
     private init() {
@@ -612,14 +615,21 @@ final class WindowObserver {
             Theme.Window.about.title
         ]
         if tileswmWindowTitles.contains(title) {
-            if globalStore.global.isAdvancedDebugEnabled {
+            // Only log when the filtered window changes to avoid spam
+            if globalStore.global.isAdvancedDebugEnabled && lastFilteredWindow != title {
                 debugStore.addMessage(
                     source: "WindowObserver",
                     message: "Filtered out TilesWM window: \(title)",
                     group: "Debug"
                 )
+                lastFilteredWindow = title
             }
             return nil
+        }
+
+        // Clear the last filtered window if we're now tracking a different window
+        if lastFilteredWindow != nil {
+            lastFilteredWindow = nil
         }
 
         return "\(frontmostApp.processIdentifier):\(title)"

@@ -87,7 +87,7 @@ final class LocalizationService: ObservableObject {
 
         // Fallback to English
         if let value = traverse(dictionary: fallbackStrings, path: components) {
-            log("⚠️ Missing translation for '\(key)' in \(currentLanguage.rawValue), using English fallback")
+            log("Missing translation for '\(key)' in \(currentLanguage.rawValue), using English fallback")
             return value
         }
 
