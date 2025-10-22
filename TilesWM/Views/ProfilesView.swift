@@ -542,25 +542,7 @@ private struct ProfileManagerRow: View {
                             }
                         }
                     }
-                    utilityKeyMenu
-                    deactivationKeyMenu
-                    accentColorMenu
-                    Button(action: beginDeferredDuplicate) {
-                        if isDuplicateInProgress {
-                            RingProgressView(progress: duplicateFillProgress)
-                        } else {
-                            Image(systemName: "doc.on.doc")
-                                .fontWeight(.medium)
-                                .foregroundColor(.secondary)
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    .instantTooltip(isDuplicateInProgress ? "🟢Duplicating profile…" : "🟢Duplicate this profile")
-                    .frame(width: 24, height: 24)
-                    .opacity(isUnavailable ? 0.85 : 1)
-                    .disabled(isDuplicateInProgress)
-                    .accessibilityLabel(Text("Duplicate Profile"))
-                    .pointerOnHover(enabled: !isDuplicateInProgress)
+                    profileOptionsMenu
                     deleteButton
                         .pointerOnHover()
                 }
@@ -630,88 +612,85 @@ private struct ProfileManagerRow: View {
         .accessibilityLabel(Text(accessibilityText))
     }
 
-    private var utilityKeyMenu: some View {
+    private var profileOptionsMenu: some View {
         Menu {
-            Button(action: { updateUtilityKeyOverride(nil) }) {
-                selectionRow("🟢Use Global Setting", isSelected: usesGlobalUtilityKey)
-            }
-            Divider()
-            ForEach(UtilityKey.allCases) { key in
-                Button(action: { updateUtilityKeyOverride(key) }) {
-                    selectionRow(key.displayName, isSelected: profile.utilityKeyOverride == key)
+            // Utility Key Section
+            Menu("🟢Utility Key") {
+                Button(action: { updateUtilityKeyOverride(nil) }) {
+                    selectionRow("🟢Use Global Setting", isSelected: usesGlobalUtilityKey)
+                }
+                Divider()
+                ForEach(UtilityKey.allCases) { key in
+                    Button(action: { updateUtilityKeyOverride(key) }) {
+                        selectionRow(key.displayName, isSelected: profile.utilityKeyOverride == key)
+                    }
                 }
             }
-        } label: {
-            Image(systemName: "key")
-                .renderingMode(.template)
-                .font(.system(size: 16))
-                .fontWeight(.medium)
-                .foregroundColor(.secondary)
-        }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .tint(.secondary)
-        .frame(width: 24, height: 24)
-        .contentShape(Rectangle())
-        .instantTooltip(utilityMenuHelpText)
-        .opacity(isUnavailable ? 0.85 : 1)
-        .accessibilityLabel(Text("Utility key override menu"))
-        .accessibilityHint(Text(utilityMenuHelpText.replacingOccurrences(of: "🟢", with: "")))
-    }
 
-    private var deactivationKeyMenu: some View {
-        Menu {
-            Button(action: { updateDeactivationKey(nil) }) {
-                selectionRow("🟢No Deactivation Key", isSelected: currentDeactivationKey == nil)
-            }
-            Divider()
-            ForEach(UtilityKey.deactivationCandidates) { key in
-                Button(action: { updateDeactivationKey(key) }) {
-                    selectionRow(key.displayName, isSelected: currentDeactivationKey == key)
+            // Deactivation Key Section
+            Menu("🟢Deactivation Key") {
+                Button(action: { updateDeactivationKey(nil) }) {
+                    selectionRow("🟢No Deactivation Key", isSelected: currentDeactivationKey == nil)
+                }
+                Divider()
+                ForEach(UtilityKey.deactivationCandidates) { key in
+                    Button(action: { updateDeactivationKey(key) }) {
+                        selectionRow(key.displayName, isSelected: currentDeactivationKey == key)
+                    }
                 }
             }
-        } label: {
-            Image(systemName: "key.slash")
-                .renderingMode(.template)
-                .font(.system(size: 16))
-                .fontWeight(.medium)
-                .foregroundColor(deactivationMenuForegroundColor)
-        }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .tint(.secondary)
-        .frame(width: 24, height: 24)
-        .contentShape(Rectangle())
-        .instantTooltip(deactivationMenuHelpText)
-        .help(deactivationMenuHelpText.replacingOccurrences(of: "🟢", with: ""))
-        .disabled(!isAlwaysActiveModeConfigured)
-        .opacity(isUnavailable ? 0.85 : 1)
-        .accessibilityLabel(Text("Deactivation key menu"))
-        .accessibilityHint(Text(deactivationMenuHelpText.replacingOccurrences(of: "🟢", with: "")))
-    }
+            .disabled(!isAlwaysActiveModeConfigured)
+            .help(isAlwaysActiveModeConfigured ? "" : "🟢Deactivation Key is only available when Always Active-Mode is enabled")
 
-    private var accentColorMenu: some View {
-        Menu {
-            Button(action: { updateAccentColorOverride(nil) }) {
-                selectionRow("🟢Use Global Setting", isSelected: usesGlobalAccentColor)
-            }
-            Divider()
-            ForEach(AccentColorPreference.allCases) { preference in
-                Button(action: { updateAccentColorOverride(preference) }) {
-                    selectionRow(preference.description, isSelected: profile.accentColorOverride == preference)
+            // Accent Color Section
+            Menu("🟢Accent Color") {
+                Button(action: { updateAccentColorOverride(nil) }) {
+                    selectionRow("🟢Use Global Setting", isSelected: usesGlobalAccentColor)
+                }
+                Divider()
+                ForEach(AccentColorPreference.allCases) { preference in
+                    Button(action: { updateAccentColorOverride(preference) }) {
+                        selectionRow(preference.description, isSelected: profile.accentColorOverride == preference)
+                    }
                 }
             }
+
+            Divider()
+
+            // Duplicate Action
+            Button(action: beginDeferredDuplicate) {
+                HStack {
+                    Text("🟢Duplicate Profile")
+                    Spacer()
+                    if isDuplicateInProgress {
+                        ProgressView()
+                            .scaleEffect(0.7)
+                            .frame(width: 16, height: 16)
+                    } else {
+                        Image(systemName: "doc.on.doc")
+                            .symbolRenderingMode(.monochrome)
+                            .foregroundColor(.secondary)
+                    }
+                }
+            }
+            .disabled(isDuplicateInProgress)
+
         } label: {
-            Image(systemName: "paintpalette")
+            Image(systemName: "gearshape")
+                .symbolRenderingMode(.monochrome)
+                .font(.system(size: 14))
+                .fontWeight(.medium)
         }
-        .menuStyle(.borderlessButton)
         .buttonStyle(.plain)
-        .menuIndicator(.hidden)
         .tint(.secondary)
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
         .frame(width: 24, height: 24)
-        .instantTooltip(accentMenuHelpText)
-        .accessibilityLabel(Text("Accent color override menu"))
-        .accessibilityHint(Text(accentMenuHelpText.replacingOccurrences(of: "🟢", with: "")))
+        .contentShape(Rectangle())
+        .instantTooltip("🟢Profile Options")
+        .opacity(isUnavailable ? 0.85 : 1)
+        .accessibilityLabel(Text("Profile options menu"))
+        .pointerOnHover()
     }
 
     @ViewBuilder
