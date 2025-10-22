@@ -311,6 +311,9 @@ private struct ProfileManagerRow: View {
     @State private var isDuplicateInProgress = false
     @State private var duplicateFillProgress: CGFloat = 0
     @State private var duplicateTimer: Timer?
+    @State private var isEditorIconHovered = false
+    @State private var isOptionsIconHovered = false
+    @State private var isDeleteIconHovered = false
     let autoEdit: Bool
     let canMoveUp: Bool
     let canMoveDown: Bool
@@ -528,11 +531,12 @@ private struct ProfileManagerRow: View {
                             Image(systemName: "square.and.pencil")
                                 .font(.system(size: 14))
                                 .fontWeight(.medium)
-                                .foregroundColor(.secondary)
+                                .foregroundColor(isEditorIconHovered ? (colorScheme == .dark ? .white : .primary) : .secondary)
                                 .frame(width: 24, height: 24)
                                 .allowsHitTesting(false)
                         }
                         .frame(width: 24 + hitSlop * 2, height: 24 + hitSlop * 2)
+                        .onHover { hovering in isEditorIconHovered = hovering }
                         .instantTooltip(LocalizationService.shared.string("profiles.open_editor"))
                         .accessibilityLabel(Text("Open Profile Editor"))
                         .accessibilityAddTraits(.isButton)
@@ -568,6 +572,7 @@ private struct ProfileManagerRow: View {
                         .padding(-hitSlop)
                     deleteButton
                         .padding(hitSlop)
+                        .onHover { hovering in isDeleteIconHovered = hovering }
                         .instantTooltip(deleteTooltipText)
                         .contentShape(Rectangle())
                         .padding(-hitSlop)
@@ -714,13 +719,15 @@ private struct ProfileManagerRow: View {
                 .symbolRenderingMode(.monochrome)
                 .font(.system(size: 14))
                 .fontWeight(.medium)
+                .foregroundColor(isOptionsIconHovered ? (colorScheme == .dark ? .white : .primary) : .secondary)
         }
         .buttonStyle(.plain)
-        .tint(.secondary)
+        .tint(isOptionsIconHovered ? (colorScheme == .dark ? .white : .primary) : .secondary)
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .frame(width: 24, height: 24)
         .contentShape(Rectangle())
+        .onHover { hovering in isOptionsIconHovered = hovering }
         .opacity(isUnavailable ? 0.85 : 1)
         .accessibilityLabel(Text("Profile options menu"))
     }
@@ -789,7 +796,10 @@ private struct ProfileManagerRow: View {
             } else {
                 Image(systemName: "trash")
                     .fontWeight(.medium)
-                    .foregroundColor(isCommandKeyPressed ? .red : .secondary)
+                    .foregroundColor(
+                        isCommandKeyPressed ? .red :
+                        (isDeleteIconHovered ? (colorScheme == .dark ? .white : .primary) : .secondary)
+                    )
             }
         }
         .frame(width: 24, height: 24)
