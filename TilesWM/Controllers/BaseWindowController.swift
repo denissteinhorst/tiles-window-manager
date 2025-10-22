@@ -189,6 +189,17 @@ class BaseWindowController: NSObject, NSWindowDelegate {
         switch windowType {
         case .settings:
             window.standardWindowButton(.zoomButton)?.isHidden = true
+            // Set Settings window level below overlay windows to prevent flickering in Always Active mode.
+            // The overlay uses .mainMenu (level 24), so we use .floating (level 3) for Settings.
+            // This ensures the overlay remains visible above Settings without visual interference.
+            window.level = .floating
+            if GlobalStore.shared.global.isAdvancedDebugEnabled {
+                _debugStore_baseWindow.addMessage(
+                    source: "BaseWindowController",
+                    message: "Settings window level set to .floating to prevent overlay flickering",
+                    group: "Window"
+                )
+            }
             let didRestore = restoreSettingsWindowState(for: window)
             if !didRestore {
                 try centerWindowOnScreen(window)
