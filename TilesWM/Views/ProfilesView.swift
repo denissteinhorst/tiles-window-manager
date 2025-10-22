@@ -424,8 +424,8 @@ private struct ProfileManagerRow: View {
                             .fixedSize(horizontal: true, vertical: false)
 
                         // Glow around the name while in edit mode (covers the whole content width)
-                        // Suppress this glow only for the onboarding "first profile" case when onboarding is suppressed.
-                        if !(globalStore.suppressOnboarding && isFirstProfileContext) {
+                        // Suppress this glow when onboarding is suppressed.
+                        if !globalStore.suppressOnboarding {
                             ZStack {
                                 if GlobalStore.shared.animationsDisabled {
                                     RoundedRectangle(cornerRadius: 6, style: .continuous)
