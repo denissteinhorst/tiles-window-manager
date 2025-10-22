@@ -61,9 +61,27 @@
     "mouse_button_5": "Mouse Button 5"
   },
   "languages": {
-    "english": "English",
-    "german": "Deutsch",
-    "spanish": "Español"
+    "english": "English - English",
+    "german": "Deutsch - German",
+    "spanish": "Español - Spanish",
+    "chinese_simplified": "简体中文 - Simplified Chinese",
+    "japanese": "日本語 - Japanese",
+    "french": "Français - French",
+    "korean": "한국어 - Korean",
+    "portuguese": "Português - Portuguese",
+    "italian": "Italiano - Italian",
+    "russian": "Русский - Russian",
+    "arabic": "العربية - Arabic",
+    "dutch": "Nederlands - Dutch",
+    "turkish": "Türkçe - Turkish",
+    "swedish": "Svenska - Swedish",
+    "danish": "Dansk - Danish",
+    "norwegian": "Norsk - Norwegian",
+    "finnish": "Suomi - Finnish",
+    "polish": "Polski - Polish",
+    "czech": "Čeština - Czech",
+    "hungarian": "Magyar - Hungarian",
+    "greek": "Ελληνικά - Greek"
   },
   "accent_colors": {
     "system": "System",
