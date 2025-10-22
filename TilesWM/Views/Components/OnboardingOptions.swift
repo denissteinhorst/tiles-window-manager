@@ -36,7 +36,8 @@ struct OnboardingOptions: View {
                             .foregroundStyle(.secondary)
 
                         Text(localizationService.string("onboarding.settings_hint"))
-                            .font(.system(size: 13))
+                            .font(.system(size: 10))
+                            .padding(.top, 2)
                             .foregroundColor(.secondary)
                     }
                 }

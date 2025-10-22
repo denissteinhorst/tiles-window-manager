@@ -18,7 +18,7 @@ struct OnboardingHeroBanner: View {
         HStack(alignment: .top, spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(LocalizationService.shared.string("onboarding.welcome_title"))
-                    .font(.system(size: 24, weight: .bold, design: .rounded))
+                    .font(.system(size: 20, weight: .bold, design: .rounded))
                     .padding(.top, 22)
                     .padding(.leading, 28)
 
