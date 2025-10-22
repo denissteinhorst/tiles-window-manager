@@ -30,6 +30,7 @@ final class ProfileListViewController: ObservableObject {
     private var highlightResetTask: DispatchWorkItem?
     private var suppressActivationNotification = true
     private var activeNameEditSessions: Int = 0
+    private var pendingActivationProfileId: UUID?
 
     private init() {
         profiles = store.profiles.sorted { $0.order < $1.order }
@@ -223,10 +224,15 @@ final class ProfileListViewController: ObservableObject {
             // and the newly created profile matches the current monitor arrangement,
             // activate it immediately for a smooth experience.
             if isFirstProfile {
-                setActiveProfile(newProfile)
+                // Defer notification until user confirms the profile name
+                pendingActivationProfileId = newProfile.id
+                setActiveProfile(newProfile, suppressNotification: true)
             } else if store.getActiveProfile() == nil {
                 let compat = isProfileOrientationCompatible(newProfile)
-                if compat.compatible { setActiveProfile(newProfile) }
+                if compat.compatible {
+                    pendingActivationProfileId = newProfile.id
+                    setActiveProfile(newProfile, suppressNotification: true)
+                }
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
                 self?.newProfileId = nil
@@ -256,7 +262,11 @@ final class ProfileListViewController: ObservableObject {
             // Always activate the newly created auto-mapped profile (if compatible),
             // so it's selected and ready for immediate use/renaming.
             let compat = isProfileOrientationCompatible(profile)
-            if compat.compatible { setActiveProfile(profile) }
+            if compat.compatible {
+                // Defer notification until user confirms the profile name
+                pendingActivationProfileId = profile.id
+                setActiveProfile(profile, suppressNotification: true)
+            }
 
             // Clear new-profile marker after a short delay to let UI auto-focus the name field
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
@@ -368,7 +378,7 @@ final class ProfileListViewController: ObservableObject {
         store.deleteProfile(profile)
     }
 
-    func setActiveProfile(_ profile: Profile?) {
+    func setActiveProfile(_ profile: Profile?, suppressNotification: Bool = false) {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             let previousId = self.activeProfileId
@@ -385,7 +395,7 @@ final class ProfileListViewController: ObservableObject {
                 self.store.setActiveProfile(profile)
                 UserDefaults.standard.set(profile.id.uuidString, forKey: "activeProfileId")
                     self.globalStore.applyActiveProfileOverrides(profile)
-                if !self.suppressActivationNotification {
+                if !self.suppressActivationNotification && !suppressNotification {
                     self.notificationService.notifyProfileActivated(named: profile.name)
                 }
             } else {
@@ -400,6 +410,17 @@ final class ProfileListViewController: ObservableObject {
     func updateProfile(_ updatedProfile: Profile) {
         // Ensure we're on the main thread for all UI updates
         store.updateProfile(updatedProfile)
+    }
+
+    func confirmProfileActivation(for profileId: UUID) {
+        // Called when user confirms a profile name after creation
+        guard pendingActivationProfileId == profileId else { return }
+        pendingActivationProfileId = nil
+
+        // Fetch the latest profile from the store to get the updated name
+        if let profile = store.profiles.first(where: { $0.id == profileId }), profile.isActive {
+            notificationService.notifyProfileActivated(named: profile.name)
+        }
     }
 
     // MARK: - Profile Cycling

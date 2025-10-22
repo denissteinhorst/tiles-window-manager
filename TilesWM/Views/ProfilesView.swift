@@ -816,6 +816,12 @@ private struct ProfileManagerRow: View {
         controller.updateProfile(updated)
         isEditing = false
 
+        // Trigger pending activation notification now that name is confirmed
+        // Delay slightly to ensure the profile store has updated
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak controller, id = profile.id] in
+            controller?.confirmProfileActivation(for: id)
+        }
+
         // If this is the first profile ever and we've just confirmed its name,
         // nudge the user toward the Profile Editor by highlighting its icon.
         if !globalStore.suppressOnboarding,
@@ -829,6 +835,12 @@ private struct ProfileManagerRow: View {
     private func cancelProfileNameEdit() {
         editingName = originalName
         isEditing = false
+
+        // Trigger pending activation notification even on cancel
+        // Delay slightly to ensure any updates have propagated
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak controller, id = profile.id] in
+            controller?.confirmProfileActivation(for: id)
+        }
     }
 
     private func startDeletionTimer() {
