@@ -314,6 +314,8 @@ private struct ProfileManagerRow: View {
     @State private var isEditorIconHovered = false
     @State private var isOptionsIconHovered = false
     @State private var isDeleteIconHovered = false
+    @State private var isMoveUpHovered = false
+    @State private var isMoveDownHovered = false
     let autoEdit: Bool
     let canMoveUp: Bool
     let canMoveDown: Bool
@@ -636,6 +638,9 @@ private struct ProfileManagerRow: View {
     @ViewBuilder
     private func moveButton(systemName: String, isEnabled: Bool, action: @escaping () -> Void, accessibilityLabel: String) -> some View {
         let tooltip = isEnabled ? accessibilityLabel : LocalizationService.shared.string("profiles.reorder_unavailable")
+        let isUp = systemName.contains("up")
+        let isHovered = isUp ? isMoveUpHovered : isMoveDownHovered
+
         Button(action: action) {
             Image(systemName: systemName)
                 .font(.system(size: 12, weight: .regular))
@@ -644,7 +649,18 @@ private struct ProfileManagerRow: View {
         }
         .buttonStyle(.plain)
         .disabled(!isEnabled)
-        .foregroundColor(isEnabled ? .secondary : Color.secondary.opacity(0.4))
+        .foregroundColor(
+            isEnabled ?
+                (isHovered ? (colorScheme == .dark ? .white : .primary) : .secondary)
+                : Color.secondary.opacity(0.4)
+        )
+        .onHover { hovering in
+            if isUp {
+                isMoveUpHovered = hovering
+            } else {
+                isMoveDownHovered = hovering
+            }
+        }
         .instantTooltip(tooltip)
         .accessibilityLabel(Text(tooltip))
     }
