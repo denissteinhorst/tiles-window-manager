@@ -599,6 +599,25 @@ final class WindowObserver {
             return nil
         }
 
+        // Filter out TilesWM's own windows (Settings, About) to prevent them from
+        // triggering overlay behavior in Always Active mode.
+        // Note: Onboarding window is NOT filtered because it needs to be draggable/resizable
+        // so users can test the tile overlay feature during onboarding.
+        let tileswmWindowTitles = [
+            Theme.Window.settings.title,
+            Theme.Window.about.title
+        ]
+        if tileswmWindowTitles.contains(title) {
+            if globalStore.global.isAdvancedDebugEnabled {
+                debugStore.addMessage(
+                    source: "WindowObserver",
+                    message: "Filtered out TilesWM window: \(title)",
+                    group: "Debug"
+                )
+            }
+            return nil
+        }
+
         return "\(frontmostApp.processIdentifier):\(title)"
     }
 
@@ -726,6 +745,28 @@ final class WindowObserver {
         // Ensure we only consider real windows for movement-based dragging
         if !isAXWindowElement(axWindow) {
             throw WindowObserverError.windowElementNotFound
+        }
+
+        // Filter out TilesWM's own windows to prevent drag detection on Settings and About.
+        // Note: Onboarding window is NOT filtered because it's intentionally draggable/resizable
+        // so users can interact with tiles during the onboarding tutorial.
+        var titleRef: CFTypeRef?
+        let titleResult = AXUIElementCopyAttributeValue(axWindow, kAXTitleAttribute as CFString, &titleRef)
+        if titleResult == .success, let title = titleRef as? String {
+            let tileswmWindowTitles = [
+                Theme.Window.settings.title,
+                Theme.Window.about.title
+            ]
+            if tileswmWindowTitles.contains(title) {
+                if globalStore.global.isAdvancedDebugEnabled {
+                    debugStore.addMessage(
+                        source: "WindowObserver",
+                        message: "Skipping drag detection for TilesWM window: \(title)",
+                        group: "Debug"
+                    )
+                }
+                throw WindowObserverError.windowElementNotFound
+            }
         }
 
         // Store reference to window for efficient comparison
