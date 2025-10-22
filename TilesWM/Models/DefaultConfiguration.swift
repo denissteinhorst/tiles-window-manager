@@ -71,7 +71,7 @@ struct DefaultConfiguration {
         }
 
         // If no match found in preferred languages, try current locale
-        if let languageCode = Locale.current.languageCode {
+        if let languageCode = Locale.current.language.languageCode?.identifier {
             // Special handling for Chinese
             if languageCode == "zh" {
                 if Locale.current.identifier.contains("Hans") {
