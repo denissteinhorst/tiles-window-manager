@@ -628,19 +628,25 @@ private struct ProfileManagerRow: View {
             }
 
             // Deactivation Key Section
-            Menu("🟢Deactivation Key") {
-                Button(action: { updateDeactivationKey(nil) }) {
-                    selectionRow("🟢No Deactivation Key", isSelected: currentDeactivationKey == nil)
-                }
-                Divider()
-                ForEach(UtilityKey.deactivationCandidates) { key in
-                    Button(action: { updateDeactivationKey(key) }) {
-                        selectionRow(key.displayName, isSelected: currentDeactivationKey == key)
+            if isAlwaysActiveModeConfigured {
+                Menu("🟢Deactivation Key") {
+                    Button(action: { updateDeactivationKey(nil) }) {
+                        selectionRow("🟢No Deactivation Key", isSelected: currentDeactivationKey == nil)
+                    }
+                    Divider()
+                    ForEach(UtilityKey.deactivationCandidates) { key in
+                        Button(action: { updateDeactivationKey(key) }) {
+                            selectionRow(key.displayName, isSelected: currentDeactivationKey == key)
+                        }
                     }
                 }
+            } else {
+                Button(action: {}) {
+                    Text("🟢Deactivation Key")
+                }
+                .disabled(true)
+                .help("🟢Deactivation Key is only available when Always Active-Mode is enabled")
             }
-            .disabled(!isAlwaysActiveModeConfigured)
-            .help(isAlwaysActiveModeConfigured ? "" : "🟢Deactivation Key is only available when Always Active-Mode is enabled")
 
             // Accent Color Section
             Menu("🟢Accent Color") {
@@ -666,10 +672,6 @@ private struct ProfileManagerRow: View {
                         ProgressView()
                             .scaleEffect(0.7)
                             .frame(width: 16, height: 16)
-                    } else {
-                        Image(systemName: "doc.on.doc")
-                            .symbolRenderingMode(.monochrome)
-                            .foregroundColor(.secondary)
                     }
                 }
             }
