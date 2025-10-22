@@ -1,5 +1,11 @@
 # Task: Implement Multilingual Support for TilesWM
 
+## ✅ Status: READY TO IMPLEMENT
+
+**All critical architectural blockers have been resolved. See FEASIBILITY_ASSESSMENT.md for details.**
+
+---
+
 ## Objective
 
 Replace all hardcoded user-facing strings (prefixed with 🟢) with a localization system that:
@@ -14,76 +20,6 @@ Replace all hardcoded user-facing strings (prefixed with 🟢) with a localizati
 - Language.swift enum exists with en/de/es cases
 - No localization infrastructure in place
 - Some 🟢 strings represent display names for internal values (e.g., utility key names, enum cases) that must maintain separation between display layer and business logic
-
-## ⚠️ CRITICAL: Pre-Localization Refactoring Required
-
-**See VALIDATION_REPORT.md for detailed analysis.**
-
-Before implementing localization, the following architectural issues must be fixed to prevent breaking core functionality:
-
-### Issue #1: Window Title String Comparisons ⛔ CRITICAL
-
-**Files:** `tileswmApp.swift:52`, `Views/OnboardingView.swift:254`, `Views/SettingsView.swift:127,197`
-
-**Problem:** Code uses `window.title == "🟢Settings"` to find windows, which breaks with localization.
-
-**Required Fix:**
-
-1. Add `identifier: NSUserInterfaceItemIdentifier` to `WindowConfig` in `Theme.swift`
-2. Set `window.identifier` when creating windows in all controllers
-3. Replace all `window.title ==` comparisons with `window.identifier ==`
-
-**Example:**
-
-```swift
-// Before (BREAKS with localization):
-if window.title == "🟢Settings" { ... }
-
-// After (SAFE):
-if window.identifier?.rawValue == "TilesWMSettingsWindow" { ... }
-```
-
-### Issue #2: UtilityKey rawValue Architecture ⚠️ MEDIUM PRIORITY
-
-**File:** `Models/UtilityKey.swift`
-
-**Problem:** `rawValue` serves dual purpose (display string + persistence key), and `id` property exposes localized string.
-
-**Current (WRONG):**
-
-```swift
-case leftShift = "🟢Left Shift"  // rawValue used for display AND storage
-var displayName: String { return self.rawValue }
-var id: String { self.rawValue }  // ID = display string
-```
-
-**Required Fix:**
-
-```swift
-case leftShift = "left_shift"  // Stable identifier
-var displayName: String {
-    LocalizationService.shared.string("utility_key_left_shift")
-}
-var id: String { self.rawValue }  // Stable, not localized
-```
-
-**Migration Required:**
-
-1. Update `legacyRawValueMap` to include all current 🟢-prefixed values
-2. Test database migration with existing user data
-3. Verify `fromPersistedString()` handles old values correctly
-
-### Validation Status
-
-- ✅ Profile selection logic (uses UUID) - SAFE
-- ✅ Enum comparisons (uses cases) - SAFE
-- ✅ Menu actions (uses selectors) - SAFE
-- ⛔ Window finding (uses titles) - BLOCKS LOCALIZATION
-- ⚠️ UtilityKey architecture - NEEDS REFACTOR
-
-**DO NOT proceed with string replacement until Issues #1 and #2 are resolved.**
-
----
 
 ## Implementation Plan
 
