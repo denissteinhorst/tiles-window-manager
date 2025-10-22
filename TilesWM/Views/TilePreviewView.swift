@@ -564,11 +564,11 @@ struct TilePreviewView: View {
                                         Image(systemName: "command")
                                             .font(.system(size: 11, weight: .medium))
                                             .foregroundColor(Theme.dangerColor)
-                                        Text(LocalizationService.shared.string("tile_preview.solo_resize"))
+                                        Text(LocalizationService.shared.string("profile_editor.single_tile_resize"))
                                             .font(.system(size: 11, weight: .semibold))
                                             .foregroundColor(Theme.dangerColor)
                                     }
-                                    Text(LocalizationService.shared.string("tile_preview.guiding_inactive"))
+                                    Text(LocalizationService.shared.string("profile_editor.tile_guiding_inactive"))
                                         .font(.system(size: 11, weight: .medium))
                                         .foregroundColor(Theme.dangerColor)
                                         .frame(maxWidth: .infinity)

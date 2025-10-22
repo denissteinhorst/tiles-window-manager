@@ -317,16 +317,15 @@
     },
     "completion": {
       "title": "Sie sind startklar. Zeit, es zu Ihrem eigenen zu machen.",
-      "description": "Vielen Dank, dass Sie TilesWM zu Ihrem Toolkit hinzugefügt haben. Mit der Einführung hinter sich ist es Zeit, erweiterte Profile zu erstellen, die Einstellungen nach Ihren Wünschen anzupassen und das vollständige Funktionsset zu erleben, um das volle Potenzial von TilesWM freizuschalten.",
-      "need_help_prefix": "Brauchen Sie Hilfe? Besuchen Sie",
-      "need_help_link": "www.tileswm.app",
-      "need_help_suffix": "für Tutorials, FAQs und Expertenunterstützung.",
-      "join_prefix": "Treten Sie unserem",
-      "join_link_title": "Feedback-Hub",
-      "join_link_url": "https://github.com/denissteinhorst/tileswm-feedback-hub",
-      "join_suffix": "bei, um Ideen zu teilen, sich mit der Community zu verbinden und direkt vom Entwickler zu hören.",
-      "start_exploring": "Beginnen Sie zu erkunden",
-      "access_resources": "Sie können jederzeit über das Tiles-Menü → Über auf diese Ressourcen zugreifen."
+      "subtitle": "Vielen Dank, dass Sie TilesWM zu Ihrem Toolkit hinzugefügt haben. Mit der Einführung hinter sich ist es Zeit, erweiterte Profile zu erstellen, die Einstellungen nach Ihren Wünschen anzupassen und das vollständige Funktionsset zu erleben, um das volle Potenzial von TilesWM freizuschalten.",
+      "help_prefix": "Brauchen Sie Hilfe? Besuchen Sie",
+      "help_link": "www.tileswm.app",
+      "help_suffix": "für Tutorials, FAQs und Expertenunterstützung.",
+      "feedback_prefix": "Treten Sie unserem",
+      "feedback_link": "Feedback-Hub",
+      "feedback_suffix": "bei, um Ideen zu teilen, sich mit der Community zu verbinden und direkt vom Entwickler zu hören.",
+      "start_button": "Beginnen Sie zu erkunden",
+      "footnote": "Sie können jederzeit über das Tiles-Menü → Über auf diese Ressourcen zugreifen."
     }
   },
   "keyboard_shortcuts": {

@@ -317,16 +317,15 @@
     },
     "completion": {
       "title": "You're all set. Time to make it yours.",
-      "description": "Thanks for adding TilesWM to your toolkit. With the onboarding behind you, it's time to craft advanced profiles, tweak the settings to your liking, and experience the complete feature set to unlock TilesWM's full potential.",
-      "need_help_prefix": "Need help? Visit",
-      "need_help_link": "www.tileswm.app",
-      "need_help_suffix": "for tutorials, FAQs, and expert support.",
-      "join_prefix": "Join our",
-      "join_link_title": "Feedback Hub",
-      "join_link_url": "https://github.com/denissteinhorst/tileswm-feedback-hub",
-      "join_suffix": "to share ideas, connect with the community, and hear directly from the developer.",
-      "start_exploring": "Start Exploring",
-      "access_resources": "Access these resources at any time from the Tiles menu → About."
+      "subtitle": "Thanks for adding TilesWM to your toolkit. With the onboarding behind you, it's time to craft advanced profiles, tweak the settings to your liking, and experience the complete feature set to unlock TilesWM's full potential.",
+      "help_prefix": "Need help? Visit",
+      "help_link": "www.tileswm.app",
+      "help_suffix": "for tutorials, FAQs, and expert support.",
+      "feedback_prefix": "Join our",
+      "feedback_link": "Feedback Hub",
+      "feedback_suffix": "to share ideas, connect with the community, and hear directly from the developer.",
+      "start_button": "Start Exploring",
+      "footnote": "Access these resources at any time from the Tiles menu → About."
     }
   },
   "keyboard_shortcuts": {
