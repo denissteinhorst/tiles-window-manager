@@ -51,6 +51,8 @@ struct OnboardingPermissionRow: View {
     let accent: Color
     let model: Model
 
+    @ObservedObject private var localizationService = LocalizationService.shared
+
     private var iconConfiguration: (name: String, color: Color) {
         switch model.status {
         case .complete:
@@ -122,7 +124,7 @@ struct OnboardingPermissionRow: View {
                 .disabled(model.buttonDisabled)
 
                 if let skipAction = model.onSkip, model.status == .pending {
-                    Button(LocalizationService.shared.string("common.skip")) {
+                    Button(localizationService.string("common.buttons.skip")) {
                         skipAction()
                     }
                     .buttonStyle(.bordered)
