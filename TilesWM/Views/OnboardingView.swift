@@ -126,7 +126,7 @@ struct OnboardingView: View {
                 step3Completed: step3Completed,
                 permissionRows: permissionModels,
                 onOpenProfiles: openProfiles,
-                utilityKey: globalStore.global.utilityKey
+                utilityKey: globalStore.settings.utilityKey
             )
 
             Spacer(minLength: 0)

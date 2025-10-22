@@ -195,6 +195,12 @@ final class GlobalStore: ObservableObject {
 	func updateUtilityKey(_ key: UtilityKey) {
 		guard settings.utilityKey != key else { return }
 		updateSettings { $0.utilityKey = key }
+		// Also update global.utilityKey to keep them in sync
+		global.utilityKey = key
+		// If no active profile override, also update effectiveUtilityKey
+		if activeProfileOverrideContext?.utilityKeyOverride == nil {
+			applyEffectiveUtilityKey(key)
+		}
 		debugStore.addMessage(
 			source: "GlobalStore",
 			message: "Utility key updated to: \(key.displayName)",
@@ -334,7 +340,7 @@ final class GlobalStore: ObservableObject {
 	func updateUtilityKeyPressed(_ isPressed: Bool) {
 		updateGlobal { state in
 			let target = UtilityKeyBehavior.desiredPressedState(
-				for: state.utilityKey,
+				for: state.effectiveUtilityKey,
 				physicalPress: isPressed,
 				isDeactivationPressed: state.isDeactivationKeyPressed
 			)
@@ -349,7 +355,7 @@ final class GlobalStore: ObservableObject {
 			guard state.isDeactivationKeyPressed != isPressed else { return }
 			state.isDeactivationKeyPressed = isPressed
 			let target = UtilityKeyBehavior.desiredPressedState(
-				for: state.utilityKey,
+				for: state.effectiveUtilityKey,
 				physicalPress: state.isUtilityKeyPressed,
 				isDeactivationPressed: isPressed
 			)
@@ -460,9 +466,9 @@ final class GlobalStore: ObservableObject {
 	private func applyEffectiveUtilityKey(_ key: UtilityKey) {
 		let updateBlock = { [weak self] in
 			guard let self else { return }
-			let previousKey = self.global.utilityKey
+			let previousKey = self.global.effectiveUtilityKey
 			if previousKey != key {
-				self.global.utilityKey = key
+				self.global.effectiveUtilityKey = key
 				self.global.isDeactivationKeyPressed = false
 				let desired = UtilityKeyBehavior.defaultPressedState(for: key, isDeactivationPressed: false)
 				if self.global.isUtilityKeyPressed != desired {

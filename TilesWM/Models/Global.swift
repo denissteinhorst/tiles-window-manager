@@ -22,6 +22,8 @@ struct Global: Codable, Equatable {
     var isDragging: Bool
     var utilityKey: UtilityKey
     var deactivationKey: UtilityKey?
+    // The effective utility key, considering profile overrides (runtime only, not persisted)
+    var effectiveUtilityKey: UtilityKey
     var isUtilityKeyPressed: Bool
     var isDeactivationKeyPressed: Bool
     var hasAccessibilityPerm: Bool
@@ -43,6 +45,7 @@ struct Global: Codable, Equatable {
         isDragging: Bool = false,
     utilityKey: UtilityKey = .leftShift,
     deactivationKey: UtilityKey? = nil,
+    effectiveUtilityKey: UtilityKey? = nil,
     isUtilityKeyPressed: Bool = false,
     isDeactivationKeyPressed: Bool = false,
         hasAccessibilityPerm: Bool = false,
@@ -61,6 +64,7 @@ struct Global: Codable, Equatable {
         self.isDragging = isDragging
         self.utilityKey = utilityKey
     self.deactivationKey = deactivationKey
+        self.effectiveUtilityKey = effectiveUtilityKey ?? utilityKey
         self.isUtilityKeyPressed = isUtilityKeyPressed
     self.isDeactivationKeyPressed = isDeactivationKeyPressed
         self.hasAccessibilityPerm = hasAccessibilityPerm
@@ -111,6 +115,8 @@ struct Global: Codable, Equatable {
         self.isDragging = try container.decodeIfPresent(Bool.self, forKey: .isDragging) ?? false
         self.utilityKey = try container.decodeIfPresent(UtilityKey.self, forKey: .utilityKey) ?? .leftShift
     self.deactivationKey = try container.decodeIfPresent(UtilityKey.self, forKey: .deactivationKey)
+        // effectiveUtilityKey is runtime only, initialize from utilityKey
+        self.effectiveUtilityKey = self.utilityKey
         self.isUtilityKeyPressed = try container.decodeIfPresent(Bool.self, forKey: .isUtilityKeyPressed) ?? false
     self.isDeactivationKeyPressed = try container.decodeIfPresent(Bool.self, forKey: .isDeactivationKeyPressed) ?? false
         self.hasAccessibilityPerm = try container.decodeIfPresent(Bool.self, forKey: .hasAccessibilityPerm) ?? false

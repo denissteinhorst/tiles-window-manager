@@ -29,8 +29,8 @@ struct SettingsInputSection: View {
 
     init(globalStore: GlobalStore) {
         self.globalStore = globalStore
-        self._selectedUtilityKey = State(initialValue: globalStore.global.utilityKey)
-        self._selectedDeactivationOption = State(initialValue: DeactivationOption.option(for: globalStore.global.deactivationKey))
+        self._selectedUtilityKey = State(initialValue: globalStore.settings.utilityKey)
+        self._selectedDeactivationOption = State(initialValue: DeactivationOption.option(for: globalStore.settings.deactivationKey))
         self._isEventTapActive = State(initialValue: globalStore.global.isUtilityKeyPressed)
     }
 
@@ -158,10 +158,12 @@ struct SettingsInputSection: View {
             .frame(maxWidth: .infinity)
         }
         .padding(.horizontal, 16)
-        .onChange(of: globalStore.global) { _, newGlobalState in
-            selectedUtilityKey = newGlobalState.utilityKey
-            isEventTapActive = newGlobalState.isUtilityKeyPressed
-            selectedDeactivationOption = DeactivationOption.option(for: newGlobalState.deactivationKey)
+        .onChange(of: globalStore.settings) { _, newSettings in
+            selectedUtilityKey = newSettings.utilityKey
+            selectedDeactivationOption = DeactivationOption.option(for: newSettings.deactivationKey)
+        }
+        .onChange(of: globalStore.global.isUtilityKeyPressed) { _, newValue in
+            isEventTapActive = newValue
         }
     }
 }

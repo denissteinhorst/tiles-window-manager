@@ -89,7 +89,7 @@ final class WindowObserver {
         )
 
         globalStore.$global
-            .map { $0.utilityKey }
+            .map { $0.effectiveUtilityKey }
             .removeDuplicates()
             .receive(on: DispatchQueue.main)
             .sink { [weak self] key in
