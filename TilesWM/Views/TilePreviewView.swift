@@ -286,7 +286,7 @@ struct TilePreviewView: View {
         ZStack {
             if isDeletionActive {
                 Circle()
-                    .stroke(color, lineWidth: 1.5)
+                    .stroke(Color.gray.opacity(0.4), lineWidth: 1.5)
                     .frame(width: 12, height: 12)
                     .padding(.top, 0)
                     .padding(.bottom, 2)
@@ -308,26 +308,25 @@ struct TilePreviewView: View {
                     .onHoverShowPointer()
             }
         }
-        // Removed extra top padding for better vertical alignment
-        .gesture(
-            TapGesture()
-                .modifiers(.command)
-                .onEnded {
-                    onDelete?()
+        .contentShape(Rectangle())
+        // Instant delete with Command key
+        .onTapGesture {
+            if isCommandKeyPressed {
+                onDelete?()
+            }
+        }
+        // Press-and-hold progress (mouse down starts, mouse up cancels)
+        .onLongPressGesture(minimumDuration: 30, maximumDistance: 100, pressing: { pressing in
+            if pressing {
+                if !isCommandKeyPressed && !isDeletionActive {
+                    isDeletionActive = true
+                    startDeletionTimer()
                 }
-        )
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 0)
-                .onChanged { _ in
-                    if !isDeletionActive && !isCommandKeyPressed {
-                        isDeletionActive = true
-                        startDeletionTimer()
-                    }
-                }
-                .onEnded { _ in
-                    cancelDeletion()
-                }
-        )
+            } else {
+                // Mouse released before completion
+                if isDeletionActive { cancelDeletion() }
+            }
+        }, perform: {})
         .help(isCommandKeyPressed ? "Click to delete instantly" : "Hold for 2 seconds to delete or hold ⌘ to delete instantly")
     }
 
