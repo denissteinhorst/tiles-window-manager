@@ -223,3 +223,226 @@ About window with app info
 Automatic updates check
 Helpful tooltips everywhere
 Keyboard navigation support
+
+---
+
+# Comparison vs. Other macOS Window Managers
+
+## TilesWM vs. Magnet
+
+### ✅ TilesWM Advantages
+
+- **Unlimited custom tile layouts** (Magnet has fixed grid positions)
+- **Visual drag-to-create editor** (Magnet uses preset zones only)
+- **Multiple profiles** with instant switching (Magnet has one global config)
+- **Auto-mapping from current windows** (Magnet requires manual setup)
+- **Multi-monitor with independent layouts** (Magnet shares same zones)
+- **Mouse button activation** (Magnet is keyboard-only)
+- **Always-active mode** without holding keys (Magnet requires modifier)
+- **Profile-specific settings** (utility key, accent color per profile)
+- **Toast notifications** for profile switches
+- **20+ languages** built-in
+
+### 🤝 Shared Features
+
+- Menu bar integration
+- Keyboard shortcuts
+- Accessibility permissions required
+
+### ⚠️ Magnet Advantages
+
+- Simpler learning curve for basic grid snapping
+- Lighter resource footprint
+
+---
+
+## TilesWM vs. BetterSnapTool
+
+### ✅ TilesWM Advantages
+
+- **Visual tile editor** with live preview (BetterSnapTool uses text config)
+- **Unlimited profiles** vs. limited snap areas
+- **Auto-generate layouts** from current windows
+- **Multi-monitor intelligence** (orientation detection, auto-switching)
+- **Transparent overlay mode** for editing on actual desktop
+- **Mouse button triggers** (right-click, middle-click, etc.)
+- **Per-profile customization** (colors, opacity, activation keys)
+- **Animated visual feedback** and modern UI
+- **Backup/restore** entire configuration as JSON
+- **Built-in debug tools** and system monitoring
+
+### 🤝 Shared Features
+
+- Custom snap areas
+- Multi-monitor support
+- Keyboard shortcuts
+- Modifier key activation
+
+### ⚠️ BetterSnapTool Advantages
+
+- Integration with BetterTouchTool ecosystem
+- More mature/established app
+- Window resizing from edges
+
+---
+
+## TilesWM vs. Rectangle (formerly Spectacle)
+
+### ✅ TilesWM Advantages
+
+- **Custom tile layouts** (Rectangle uses fixed halves/thirds/quarters)
+- **Profile system** with unlimited configurations
+- **Visual overlay editor** (Rectangle has no visual editor)
+- **Auto-mapping** from window positions
+- **Multi-monitor with per-screen layouts** (Rectangle applies same zones)
+- **Mouse activation** options (Rectangle is keyboard-only)
+- **Always-active mode** available
+- **Profile switching** with keyboard shortcuts
+- **Modern UI** with animations and accent colors
+- **Multi-language support** (20+)
+
+### 🤝 Shared Features
+
+- Free and open approach (Rectangle is free, TilesWM pricing TBD)
+- Keyboard shortcuts
+- Menu bar app
+- Accessibility requirements
+
+### ⚠️ Rectangle Advantages
+
+- Completely free
+- Open source
+- Extremely simple for basic window snapping
+- Smaller app size
+
+---
+
+## TilesWM vs. Divvy
+
+### ✅ TilesWM Advantages
+
+- **Unlimited profiles** (Divvy has one grid)
+- **Auto-mapping** from current layout
+- **Smart monitor handling** (orientation, resolution matching)
+- **Visual overlay editor** with transparency
+- **No grid limitations** - pixel-perfect custom tiles
+- **Mouse button activation** (Divvy is keyboard-only)
+- **Profile-specific settings** and colors
+- **Live drag preview** with accent highlighting
+- **Modern animations** and visual polish
+- **Automatic profile switching** for monitor changes
+
+### 🤝 Shared Features
+
+- Visual grid/zone creation
+- Keyboard shortcuts
+- Multi-monitor support
+- Custom layouts
+
+### ⚠️ Divvy Advantages
+
+- Simpler grid-based approach for quick layouts
+- Longer track record (established since 2009)
+
+---
+
+## TilesWM vs. Moom
+
+### ✅ TilesWM Advantages
+
+- **Drag-to-create visual editor** (Moom uses window palette/grid)
+- **Profile system** for different workflows
+- **Auto-mapping** from current windows
+- **Always-active mode** for instant snapping
+- **Mouse button triggers** (Moom focuses on hover + keyboard)
+- **Multi-monitor intelligence** (auto-switch profiles)
+- **Transparent overlay editing**
+- **Modern UI** with accent colors and animations
+- **Built-in backup/restore**
+- **20+ languages**
+
+### 🤝 Shared Features
+
+- Custom layouts
+- Keyboard shortcuts
+- Multi-monitor support
+- Move/resize windows
+
+### ⚠️ Moom Advantages
+
+- Window palette for quick actions
+- Hover-on-green-button integration
+- Resize from edges/corners
+- Save/restore window positions
+- More window manipulation features beyond snapping
+
+---
+
+## Unique TilesWM Features (Not Found in Competitors)
+
+### 🎯 Exclusive Innovations
+
+1. **Auto-Mapping from Windows** - Snapshot your current layout to create a profile instantly
+2. **Profile System** - Unlimited named profiles you can switch between on-the-fly
+3. **Per-Profile Settings** - Different activation keys, colors, and opacities per profile
+4. **Multi-Monitor Intelligence** - Auto-detects orientation changes and switches profiles
+5. **Transparent Overlay Editor** - Edit tiles directly on your desktop with live preview
+6. **Any Button Activation** - Use right-click, middle-click, or extra buttons to trigger
+7. **Always-Active Mode** - Optional instant snapping without holding any key
+8. **Visual Drag-to-Create** - Draw tiles with your mouse, magnetic snapping included
+9. **Toast Notifications** - See which profile activated with elegant overlays
+10. **20+ Languages** - Switch interface language without restarting
+11. **Advanced Debug Console** - Built-in system monitoring and diagnostics
+12. **Versioned JSON Backups** - Export/import your entire configuration
+13. **Profile Compatibility Warnings** - Visual alerts for monitor mismatches
+14. **Interactive Onboarding** - Guided tutorial with live testing
+15. **Accent Color Customization** - Nine colors + system accent support
+
+---
+
+## Summary: When to Choose TilesWM
+
+### ✅ Choose TilesWM if you want:
+
+- Multiple saved layouts (profiles) for different workflows
+- Visual, intuitive setup without config files
+- Multi-monitor setups with different layouts per screen
+- To generate layouts from your current window arrangement
+- Mouse-based activation options
+- A modern, polished macOS app experience
+- Per-profile customization (colors, keys, opacity)
+- Smart monitor change handling
+- Beautiful UI with animations and feedback
+
+### ⚠️ Consider alternatives if you want:
+
+- **Free/Open Source**: Rectangle
+- **Simpler grid snapping only**: Magnet, Rectangle
+- **Window resizing/moving tools**: Moom
+- **BetterTouchTool integration**: BetterSnapTool
+- **Minimal learning curve**: Rectangle, Magnet
+
+---
+
+## Feature Comparison Table
+
+| Feature                      | TilesWM | Moom | BetterSnapTool | Divvy | Rectangle | Magnet |
+| ---------------------------- | ------- | ---- | -------------- | ----- | --------- | ------ |
+| Keyboard Shortcuts           | ✅      | ✅   | ✅             | ✅    | ✅        | ✅     |
+| Menu Bar Integration         | ✅      | ✅   | ✅             | ✅    | ✅        | ✅     |
+| Multi-Monitor Layouts        | ✅      | ✅   | ✅             | ✅    | ⚠️        | ⚠️     |
+| Custom Tile Layouts          | ✅      | ✅   | ⚠️             | ⚠️    | ❌        | ⚠️     |
+| Visual Feedback/Animations   | ✅      | ⚠️   | ⚠️             | ⚠️    | ❌        | ⚠️     |
+| Multiple Profiles            | ✅      | ✅   | ⚠️             | ❌    | ❌        | ❌     |
+| Backup/Restore Config        | ✅      | ✅   | ⚠️             | ❌    | ❌        | ❌     |
+| Visual Drag-to-Create Editor | ✅      | ❌   | ❌             | ⚠️    | ❌        | ❌     |
+| Multi-Language (20+)         | ✅      | ❌   | ❌             | ❌    | ⚠️        | ❌     |
+| Auto-Map from Windows        | ✅      | ❌   | ❌             | ❌    | ❌        | ❌     |
+| Mouse Button Activation      | ✅      | ❌   | ❌             | ❌    | ❌        | ❌     |
+| Always-Active Mode           | ✅      | ❌   | ❌             | ❌    | ❌        | ❌     |
+| Overlay Editor Mode          | ✅      | ❌   | ❌             | ❌    | ❌        | ❌     |
+| Profile-Specific Settings    | ✅      | ❌   | ❌             | ❌    | ❌        | ❌     |
+| Window Edge Resizing         | ❌      | ✅   | ❌             | ❌    | ❌        | ❌     |
+| Hover Button Integration     | ❌      | ✅   | ❌             | ❌    | ❌        | ❌     |
+
+**Legend**: ✅ Full Support | ⚠️ Partial/Limited | ❌ Not Available
