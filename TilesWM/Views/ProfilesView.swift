@@ -56,6 +56,12 @@ struct ProfilesView: View {
             }
             .keyboardShortcut(.init("n"), modifiers: [.command, .option])
             .help(LocalizationService.shared.string("profiles.add_auto_help"))
+            .buttonStyle(.plain)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(Color.gray.opacity(0.15))
+            .cornerRadius(6)
+            .foregroundColor(.primary)
             Button(action: beginDeferredAddProfile) {
                 HStack(spacing: 6) {
                     // Swap the plus icon for a progress ring while adding; keeps button width stable.
@@ -73,7 +79,13 @@ struct ProfilesView: View {
             }
             .disabled(isAddInProgress)
             .keyboardShortcut(.init("n"), modifiers: [.command])
-            .help(isAddInProgress ? LocalizationService.shared.string("profiles.add_preparing") : LocalizationService.shared.string("profiles.add_help"))
+            .help(LocalizationService.shared.string("profiles.add_help"))
+            .buttonStyle(.plain)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(Color.gray.opacity(0.15))
+            .cornerRadius(6)
+            .foregroundColor(.primary)
             .overlay(
                 Group {
                     if profileStore.profiles.isEmpty && !globalStore.suppressOnboarding {

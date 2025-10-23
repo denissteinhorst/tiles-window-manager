@@ -69,6 +69,12 @@ struct BackupView: View {
                                 if success { updatePreviewJSON() }
                             }
                         }
+                        .buttonStyle(.plain)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(Color.gray.opacity(0.15))
+                        .cornerRadius(6)
+                        .foregroundColor(.primary)
                         .onHoverShowPointer()
                     }
                     Text(LocalizationService.shared.string("backup.export_description"))
@@ -88,6 +94,12 @@ struct BackupView: View {
                             .font(Theme.Typography.sectionTitle)
                         Spacer()
                         Button(LocalizationService.shared.string("backup.import_button")) { handleRestore() }
+                            .buttonStyle(.plain)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(Color.gray.opacity(0.15))
+                            .cornerRadius(6)
+                            .foregroundColor(.primary)
                             .onHoverShowPointer()
                     }
                     Text(LocalizationService.shared.string("backup.import_description"))
