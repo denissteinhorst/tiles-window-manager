@@ -607,6 +607,11 @@ private struct ProfileManagerRow: View {
                 isCommandKeyPressed = newValue
             }
         }
+        .onReceive(NotificationCenter.default.publisher(for: .duplicateProfile)) { notification in
+            if let profileId = notification.userInfo?["profileId"] as? UUID, profileId == profile.id {
+                beginDeferredDuplicate()
+            }
+        }
         .onChange(of: profile.name) { _, newValue in
             if !isEditing {
                 editingName = newValue
@@ -662,75 +667,9 @@ private struct ProfileManagerRow: View {
     }
 
     private var profileOptionsMenu: some View {
-        Menu {
-            // Utility Key Section
-            Menu(LocalizationService.shared.string("profiles.utility_key")) {
-                Button(action: { updateUtilityKeyOverride(nil) }) {
-                    selectionRow(LocalizationService.shared.string("profiles.use_global"), isSelected: usesGlobalUtilityKey)
-                }
-                Divider()
-                ForEach(Array(UtilityKey.allCases.enumerated()), id: \.element.id) { index, key in
-                    Button(action: { updateUtilityKeyOverride(key) }) {
-                        selectionRow(key.displayName, isSelected: profile.utilityKeyOverride == key)
-                    }
-                    // Add divider after "Always Active-Mode" (first item)
-                    if index == 0 {
-                        Divider()
-                    }
-                }
-            }
-
-            // Deactivation Key Section
-            if isAlwaysActiveModeConfigured {
-                Menu(LocalizationService.shared.string("profiles.deactivation_key_menu")) {
-                    Button(action: { updateDeactivationKey(nil) }) {
-                        selectionRow(LocalizationService.shared.string("profiles.no_deactivation"), isSelected: currentDeactivationKey == nil)
-                    }
-                    Divider()
-                    ForEach(UtilityKey.deactivationCandidates) { key in
-                        Button(action: { updateDeactivationKey(key) }) {
-                            selectionRow(key.displayName, isSelected: currentDeactivationKey == key)
-                        }
-                    }
-                }
-            } else {
-                Button(action: {}) {
-                    Text(LocalizationService.shared.string("profiles.deactivation_key_menu"))
-                }
-                .disabled(true)
-                .help(LocalizationService.shared.string("profiles.deactivation_disabled_help"))
-            }
-
-            // Accent Color Section
-            Menu(LocalizationService.shared.string("profiles.accent_color")) {
-                Button(action: { updateAccentColorOverride(nil) }) {
-                    selectionRow(LocalizationService.shared.string("profiles.use_global"), isSelected: usesGlobalAccentColor)
-                }
-                Divider()
-                ForEach(AccentColorPreference.allCases) { preference in
-                    Button(action: { updateAccentColorOverride(preference) }) {
-                        selectionRow(preference.description, isSelected: profile.accentColorOverride == preference)
-                    }
-                }
-            }
-
-            Divider()
-
-            // Duplicate Action
-            Button(action: beginDeferredDuplicate) {
-                HStack {
-                    Text(LocalizationService.shared.string("profiles.duplicate"))
-                    Spacer()
-                    if isDuplicateInProgress {
-                        ProgressView()
-                            .scaleEffect(0.7)
-                            .frame(width: 16, height: 16)
-                    }
-                }
-            }
-            .disabled(isDuplicateInProgress)
-
-        } label: {
+        Button(action: {
+            showNativeContextMenu()
+        }) {
             Image(systemName: "gearshape")
                 .symbolRenderingMode(.monochrome)
                 .font(.system(size: 14))
@@ -739,13 +678,100 @@ private struct ProfileManagerRow: View {
         }
         .buttonStyle(.plain)
         .tint(isOptionsIconHovered ? (colorScheme == .dark ? .white : .primary) : .secondary)
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
         .frame(width: 24, height: 24)
         .contentShape(Rectangle())
         .onHover { hovering in isOptionsIconHovered = hovering }
         .opacity(isUnavailable ? 0.85 : 1)
         .accessibilityLabel(Text("Profile options menu"))
+    }
+
+    private func showNativeContextMenu() {
+        let menu = NSMenu()
+
+        // Utility Key submenu
+        let utilityKeyMenu = NSMenu()
+        let utilityGlobalItem = NSMenuItem(title: LocalizationService.shared.string("profiles.use_global"), action: #selector(ProfileRowCoordinator.selectUtilityKeyOverride(_:)), keyEquivalent: "")
+        utilityGlobalItem.target = ProfileRowCoordinator.shared
+        utilityGlobalItem.representedObject = ProfileRowCoordinator.UtilityKeySelection(profileId: profile.id, key: nil)
+        utilityGlobalItem.state = usesGlobalUtilityKey ? .on : .off
+        utilityKeyMenu.addItem(utilityGlobalItem)
+        utilityKeyMenu.addItem(.separator())
+
+        for (index, key) in UtilityKey.allCases.enumerated() {
+            let item = NSMenuItem(title: key.displayName, action: #selector(ProfileRowCoordinator.selectUtilityKeyOverride(_:)), keyEquivalent: "")
+            item.target = ProfileRowCoordinator.shared
+            item.representedObject = ProfileRowCoordinator.UtilityKeySelection(profileId: profile.id, key: key)
+            item.state = profile.utilityKeyOverride == key ? .on : .off
+            utilityKeyMenu.addItem(item)
+            if index == 0 {
+                utilityKeyMenu.addItem(.separator())
+            }
+        }
+
+        let utilityKeyMenuItem = NSMenuItem(title: LocalizationService.shared.string("profiles.utility_key"), action: nil, keyEquivalent: "")
+        utilityKeyMenuItem.submenu = utilityKeyMenu
+        menu.addItem(utilityKeyMenuItem)
+
+        // Deactivation Key submenu
+        if isAlwaysActiveModeConfigured {
+            let deactivationKeyMenu = NSMenu()
+            let noDeactivationItem = NSMenuItem(title: LocalizationService.shared.string("profiles.no_deactivation"), action: #selector(ProfileRowCoordinator.selectDeactivationKey(_:)), keyEquivalent: "")
+            noDeactivationItem.target = ProfileRowCoordinator.shared
+            noDeactivationItem.representedObject = ProfileRowCoordinator.DeactivationKeySelection(key: nil)
+            noDeactivationItem.state = currentDeactivationKey == nil ? .on : .off
+            deactivationKeyMenu.addItem(noDeactivationItem)
+            deactivationKeyMenu.addItem(.separator())
+
+            for key in UtilityKey.deactivationCandidates {
+                let item = NSMenuItem(title: key.displayName, action: #selector(ProfileRowCoordinator.selectDeactivationKey(_:)), keyEquivalent: "")
+                item.target = ProfileRowCoordinator.shared
+                item.representedObject = ProfileRowCoordinator.DeactivationKeySelection(key: key)
+                item.state = currentDeactivationKey == key ? .on : .off
+                deactivationKeyMenu.addItem(item)
+            }
+
+            let deactivationKeyMenuItem = NSMenuItem(title: LocalizationService.shared.string("profiles.deactivation_key_menu"), action: nil, keyEquivalent: "")
+            deactivationKeyMenuItem.submenu = deactivationKeyMenu
+            menu.addItem(deactivationKeyMenuItem)
+        } else {
+            let disabledItem = NSMenuItem(title: LocalizationService.shared.string("profiles.deactivation_key_menu"), action: nil, keyEquivalent: "")
+            disabledItem.isEnabled = false
+            menu.addItem(disabledItem)
+        }
+
+        // Accent Color submenu
+        let accentColorMenu = NSMenu()
+        let accentGlobalItem = NSMenuItem(title: LocalizationService.shared.string("profiles.use_global"), action: #selector(ProfileRowCoordinator.selectAccentColorOverride(_:)), keyEquivalent: "")
+        accentGlobalItem.target = ProfileRowCoordinator.shared
+        accentGlobalItem.representedObject = ProfileRowCoordinator.AccentColorSelection(profileId: profile.id, preference: nil)
+        accentGlobalItem.state = usesGlobalAccentColor ? .on : .off
+        accentColorMenu.addItem(accentGlobalItem)
+        accentColorMenu.addItem(.separator())
+
+        for preference in AccentColorPreference.allCases {
+            let item = NSMenuItem(title: preference.description, action: #selector(ProfileRowCoordinator.selectAccentColorOverride(_:)), keyEquivalent: "")
+            item.target = ProfileRowCoordinator.shared
+            item.representedObject = ProfileRowCoordinator.AccentColorSelection(profileId: profile.id, preference: preference)
+            item.state = profile.accentColorOverride == preference ? .on : .off
+            accentColorMenu.addItem(item)
+        }
+
+        let accentColorMenuItem = NSMenuItem(title: LocalizationService.shared.string("profiles.accent_color"), action: nil, keyEquivalent: "")
+        accentColorMenuItem.submenu = accentColorMenu
+        menu.addItem(accentColorMenuItem)
+
+        menu.addItem(.separator())
+
+        // Duplicate action
+        let duplicateItem = NSMenuItem(title: LocalizationService.shared.string("profiles.duplicate"), action: #selector(ProfileRowCoordinator.duplicateProfile(_:)), keyEquivalent: "")
+        duplicateItem.target = ProfileRowCoordinator.shared
+        duplicateItem.representedObject = profile.id
+        duplicateItem.isEnabled = !isDuplicateInProgress
+        menu.addItem(duplicateItem)
+
+        // Show menu at mouse location
+        let mouseLocation = NSEvent.mouseLocation
+        menu.popUp(positioning: nil, at: mouseLocation, in: nil)
     }
 
     @ViewBuilder
@@ -759,6 +785,7 @@ private struct ProfileManagerRow: View {
                     .font(.system(size: 11, weight: .semibold))
             }
         }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func updateUtilityKeyOverride(_ override: UtilityKey?) {
