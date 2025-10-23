@@ -110,10 +110,14 @@ struct selectBox<T: Identifiable & CustomStringConvertible & Hashable>: View {
             get: { selectedItem },
             set: { onSelect($0) }
         )) {
-            ForEach(items) { item in
+            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                 // Use mutedDashText to render language names with muted second part
                 mutedDashText(item.description, isActive: isAppActive)
                     .tag(item)
+                // Add divider after "Always Active-Mode" (first item) for UtilityKey types
+                if index == 0 && item is UtilityKey {
+                    Divider()
+                }
             }
         }
         .labelsHidden()

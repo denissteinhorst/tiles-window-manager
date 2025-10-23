@@ -671,9 +671,13 @@ private struct ProfileManagerRow: View {
                     selectionRow(LocalizationService.shared.string("profiles.use_global"), isSelected: usesGlobalUtilityKey)
                 }
                 Divider()
-                ForEach(UtilityKey.allCases) { key in
+                ForEach(Array(UtilityKey.allCases.enumerated()), id: \.element.id) { index, key in
                     Button(action: { updateUtilityKeyOverride(key) }) {
                         selectionRow(key.displayName, isSelected: profile.utilityKeyOverride == key)
+                    }
+                    // Add divider after "Always Active-Mode" (first item)
+                    if index == 0 {
+                        Divider()
                     }
                 }
             }
