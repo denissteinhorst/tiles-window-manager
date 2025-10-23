@@ -18,9 +18,11 @@ struct OnboardingLangSwitch: View {
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
+                    .layoutPriority(1)
             }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .layoutPriority(1)
 
             selectBox(
                 title: LocalizationService.shared.string("settings.language.title"),
@@ -29,8 +31,6 @@ struct OnboardingLangSwitch: View {
             ) { language in
                 onSelect(language)
             }
-            .frame(minWidth: 180, alignment: .trailing)
-            .fixedSize(horizontal: true, vertical: false)
             .padding(.trailing, 18)
         }
         .background(

@@ -49,11 +49,13 @@ struct OnboardingOptions: View {
                 Button(localizationService.string("onboarding.skip_button")) {
                     onSkip()
                 }
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
-                .tint(Color.secondary.opacity(0.55))
+                .buttonStyle(.plain)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 6)
+                .background(Color.gray.opacity(0.15))
+                .cornerRadius(20)
+                .foregroundColor(.primary)
                 .help("Skip the onboarding for now")
-                .controlSize(.large)
                 .padding(.trailing, 40)
             }
         }

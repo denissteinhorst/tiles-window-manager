@@ -259,10 +259,28 @@ struct SettingsView: View {
 
                 HStack {
                     Button(LocalizationService.shared.string("settings.reset_general")) { showWipeGeneralModal = true }
+                        .buttonStyle(.plain)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(Color.gray.opacity(0.15))
+                        .cornerRadius(6)
+                        .foregroundColor(.primary)
                         .onHoverShowPointer()
                     Button(LocalizationService.shared.string("settings.reset_profiles")) { showWipeProfilesModal = true }
+                        .buttonStyle(.plain)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(Color.gray.opacity(0.15))
+                        .cornerRadius(6)
+                        .foregroundColor(.primary)
                         .onHoverShowPointer()
                     Button(LocalizationService.shared.string("settings.factory_reset")) { showWipeDatabaseModal = true }
+                        .buttonStyle(.plain)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(Color.gray.opacity(0.15))
+                        .cornerRadius(6)
+                        .foregroundColor(.primary)
                         .onHoverShowPointer()
                     Spacer()
                     Button {
