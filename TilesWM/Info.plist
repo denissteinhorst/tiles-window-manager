@@ -8,6 +8,8 @@
 	<string>dev.steinhorst.tileswm</string>
 	<key>CFBundleName</key>
 	<string>TilesWM</string>
+	<key>CFBundleExecutable</key>
+	<string>TilesWM</string>
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSPrincipalClass</key>
