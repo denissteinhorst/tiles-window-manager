@@ -960,13 +960,16 @@ private struct ProfileManagerRow: View {
     private func startDeletionTimer() {
         fillProgress = 0
         deleteTimer?.invalidate()
-        deleteTimer = Timer.scheduledTimer(withTimeInterval: 0.02, repeats: true) { timer in
-            fillProgress += 0.02 // fills in ~1 second
-            if fillProgress >= 1.0 {
-                timer.invalidate()
-                commitDeletion()
+        deleteTimer = Timer(timeInterval: 0.02, repeats: true) { [self] timer in
+            DispatchQueue.main.async {
+                fillProgress += 0.02 // fills in ~1 second
+                if fillProgress >= 1.0 {
+                    timer.invalidate()
+                    commitDeletion()
+                }
             }
         }
+        RunLoop.main.add(deleteTimer!, forMode: .common)
     }
     private func cancelDeletion() {
         deleteTimer?.invalidate(); deleteTimer = nil; isDeletionActive = false; fillProgress = 0

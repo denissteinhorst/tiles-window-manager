@@ -333,15 +333,18 @@ struct TilePreviewView: View {
     private func startDeletionTimer() {
         fillProgress = 0
         deleteTimer?.invalidate()
-        deleteTimer = Timer.scheduledTimer(withTimeInterval: 0.02, repeats: true) { timer in
-            fillProgress += 0.01
-            if fillProgress >= 1.0 {
-                timer.invalidate()
-                onDelete?()
-                isDeletionActive = false
-                fillProgress = 0
+        deleteTimer = Timer(timeInterval: 0.02, repeats: true) { [self] timer in
+            DispatchQueue.main.async {
+                fillProgress += 0.01
+                if fillProgress >= 1.0 {
+                    timer.invalidate()
+                    onDelete?()
+                    isDeletionActive = false
+                    fillProgress = 0
+                }
             }
         }
+        RunLoop.main.add(deleteTimer!, forMode: .common)
     }
 
     // Custom, wider drag handle glyph for better visual balance and affordance
