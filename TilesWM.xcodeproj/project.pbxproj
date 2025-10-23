@@ -287,10 +287,14 @@
 				DEVELOPMENT_ASSET_PATHS = "\"tileswm/Preview Content\"";
 				DEVELOPMENT_TEAM = 5U66ZD2D39;
 				ENABLE_PREVIEWS = YES;
-				GENERATE_INFOPLIST_FILE = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "Config/TilesWM-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "Tiles Window Manager";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_LSUIElement = YES;
+				INFOPLIST_KEY_NSAccessibilityUsageDescription = "TilesWM needs accessibility permissions to detect your activation Key press and manage your windows.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -319,10 +323,14 @@
 				DEVELOPMENT_ASSET_PATHS = "\"tileswm/Preview Content\"";
 				DEVELOPMENT_TEAM = 5U66ZD2D39;
 				ENABLE_PREVIEWS = YES;
-				GENERATE_INFOPLIST_FILE = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "Config/TilesWM-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "Tiles Window Manager";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_LSUIElement = YES;
+				INFOPLIST_KEY_NSAccessibilityUsageDescription = "TilesWM needs accessibility permissions to detect your activation Key press and manage your windows.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
