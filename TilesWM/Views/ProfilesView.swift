@@ -481,8 +481,6 @@ private struct ProfileManagerRow: View {
                 }
                 .frame(maxHeight: .infinity, alignment: .center)
 
-                Spacer().frame(width: 6)
-
                 VStack(alignment: .leading, spacing: 4) {
                     if !profile.monitors.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
