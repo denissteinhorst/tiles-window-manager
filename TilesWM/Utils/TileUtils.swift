@@ -261,7 +261,8 @@ class TileUtils {
         var updatedProfile = profile
 
         if let monitorIndex = updatedProfile.monitors.firstIndex(where: { $0.device == currentMonitor.device }) {
-            let zIndex = updatedProfile.monitors[monitorIndex].tiles.count
+            // Calculate next available zIndex by finding the maximum zIndex and adding 1
+            let zIndex = (updatedProfile.monitors[monitorIndex].tiles.map { $0.zIndex }.max() ?? -1) + 1
 
             let tile = Tile(
                 id: UUID(),
@@ -312,7 +313,8 @@ class TileUtils {
         var updatedProfile = profile
         guard let monitorIndex = updatedProfile.monitors.firstIndex(where: { $0.device == monitor.device }) else { return profile }
         var tiles = updatedProfile.monitors[monitorIndex].tiles
-        let nextZ = tiles.count
+        // Calculate next available zIndex by finding the maximum zIndex and adding 1
+        let nextZ = (tiles.map { $0.zIndex }.max() ?? -1) + 1
     // Slight offset (now doubled: 48pt right and 48pt down), clamped into monitor bounds and min size preserved
     let dx: CGFloat = 48
     let dy: CGFloat = 48
