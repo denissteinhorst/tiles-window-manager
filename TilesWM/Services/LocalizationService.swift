@@ -20,9 +20,13 @@ final class LocalizationService: ObservableObject {
     /// Flag to indicate if it's safe to use DebugStore
     private static var canUseDebugStore = false
 
+    /// Cache of missing translation keys to prevent spam logging
+    private var loggedMissingKeys = Set<String>()
+
     private init() {
-        // Load English as fallback
+        // Load English as both the active language and fallback
         loadLanguage(.english, asFallback: true)
+        loadLanguage(.english, asFallback: false)
         isInitialized = true
     }
 
@@ -49,6 +53,9 @@ final class LocalizationService: ObservableObject {
 
         loadLanguage(language, asFallback: false)
         currentLanguage = language
+
+        // Clear the logged missing keys cache for the new language
+        loggedMissingKeys.removeAll()
 
         // Notify observers of language change
         objectWillChange.send()
@@ -87,12 +94,19 @@ final class LocalizationService: ObservableObject {
 
         // Fallback to English
         if let value = traverse(dictionary: fallbackStrings, path: components) {
-            log("Missing translation for '\(key)' in \(currentLanguage.rawValue), using English fallback")
+            // Only log missing translations once to prevent spam
+            if !loggedMissingKeys.contains(key) {
+                log("Missing translation for '\(key)' in \(currentLanguage.rawValue), using English fallback")
+                loggedMissingKeys.insert(key)
+            }
             return value
         }
 
-        // No translation found at all - return key as fallback
-        log("❌ Missing translation key: '\(key)'")
+        // No translation found at all - log only once
+        if !loggedMissingKeys.contains(key) {
+            log("❌ Missing translation key: '\(key)'")
+            loggedMissingKeys.insert(key)
+        }
         return key
     }
 
