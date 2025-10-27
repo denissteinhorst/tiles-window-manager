@@ -2,13 +2,13 @@ import SwiftUI
 
 /// OnboardingPermissionRow presents a single permission call-to-action with status, help, and skip handling.
 struct OnboardingPermissionRow: View {
-    enum Status {
+    enum Status: Equatable {
         case pending
         case complete
         case skipped
     }
 
-    struct Model: Identifiable {
+    struct Model: Identifiable, Equatable {
         let id: String
         let status: Status
         let pendingText: String
@@ -45,6 +45,20 @@ struct OnboardingPermissionRow: View {
             self.onAction = onAction
             self.onSkip = onSkip
             self.skipButtonDisabled = skipButtonDisabled
+        }
+
+        // Equatable implementation comparing all display properties (excluding closures)
+        static func == (lhs: Model, rhs: Model) -> Bool {
+            lhs.id == rhs.id &&
+            lhs.status == rhs.status &&
+            lhs.pendingText == rhs.pendingText &&
+            lhs.completeText == rhs.completeText &&
+            lhs.skippedText == rhs.skippedText &&
+            lhs.buttonTitle == rhs.buttonTitle &&
+            lhs.helpText == rhs.helpText &&
+            lhs.buttonDisabled == rhs.buttonDisabled &&
+            lhs.skipButtonDisabled == rhs.skipButtonDisabled &&
+            (lhs.onSkip != nil) == (rhs.onSkip != nil)
         }
     }
 

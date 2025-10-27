@@ -71,6 +71,11 @@ struct OnboardingView: View {
         .onDisappear {
             removeEscMonitor()
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            // Refresh permission statuses when the app becomes active (user returns from System Settings)
+            autostartService.refreshStatus()
+            notificationService.refreshAuthorizationStatus()
+        }
         .onReceive(NotificationCenter.default.publisher(for: .windowTileApplied)) { notification in
             handleTileApplied(notification)
         }
@@ -153,6 +158,8 @@ struct OnboardingView: View {
             skipAutostart: { autostartSkipped = true },
             skipNotifications: { notificationsSkipped = true }
         )
+        // Note: This computed property will automatically re-evaluate when any of its dependencies change,
+        // including notificationStatus, autostartState, and the skip flags.
         return OnboardingPermissionBuilder.makeRows(from: input)
     }
 
