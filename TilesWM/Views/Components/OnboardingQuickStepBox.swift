@@ -46,9 +46,6 @@ struct OnboardingQuickStepBox: View {
                 collapsedContent
             }
         }
-        .animation(animationStyle, value: displayMode)
-        .animation(animationStyle, value: isActive)
-        .animation(animationStyle, value: isComplete)
         .contentShape(Rectangle())
         .onTapGesture {
             if displayMode == .collapsed, let onBadgeTapped = onBadgeTapped {
@@ -71,33 +68,45 @@ struct OnboardingQuickStepBox: View {
     ) -> some View {
         let cornerRadius: CGFloat = 22
 
-        return content()
-            .frame(maxWidth: .infinity, alignment: alignment)
-            .frame(maxHeight: .infinity, alignment: alignment)
-            .padding(insets)
-            .background(
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .fill(cardBackgroundColor)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .stroke(borderColor, lineWidth: 1.2)
-            )
-            .overlay(
-                Group {
-                    if isActive && !animationsDisabled {
-                        ZStack {
-                            MagicGlow(cornerRadius: cornerRadius, color: accent)
-                            RunningBorderGlow(cornerRadius: cornerRadius, color: accent)
+        return ZStack {
+            // Background layer with animations
+            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                .fill(cardBackgroundColor)
+                .overlay(
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .stroke(borderColor, lineWidth: 1.2)
+                )
+                .overlay(
+                    Group {
+                        if isActive && !animationsDisabled {
+                            ZStack {
+                                MagicGlow(cornerRadius: cornerRadius, color: accent)
+                                RunningBorderGlow(cornerRadius: cornerRadius, color: accent)
+                            }
+                            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+                            .allowsHitTesting(false)
                         }
-                        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-                        .allowsHitTesting(false)
                     }
+                )
+                .shadow(color: shadowColor, radius: shadowRadius, x: 0, y: shadowYOffset)
+                .opacity(cardOpacity)
+                .animation(animationStyle, value: cardBackgroundColor)
+                .animation(animationStyle, value: borderColor)
+                .animation(animationStyle, value: shadowColor)
+                .animation(animationStyle, value: shadowRadius)
+                .animation(animationStyle, value: shadowYOffset)
+                .animation(animationStyle, value: cardOpacity)
+
+            // Content layer with NO animations
+            content()
+                .frame(maxWidth: .infinity, alignment: alignment)
+                .frame(maxHeight: .infinity, alignment: alignment)
+                .padding(insets)
+                .transaction { transaction in
+                    transaction.animation = nil
                 }
-            )
-            .shadow(color: shadowColor, radius: shadowRadius, x: 0, y: shadowYOffset)
-            .opacity(cardOpacity)
-            .allowsHitTesting(!disabled || primaryAction != nil)
+        }
+        .allowsHitTesting(!disabled || primaryAction != nil)
     }
 
     @ViewBuilder
@@ -178,9 +187,15 @@ struct OnboardingQuickStepBox: View {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(permissionRows) { row in
                         OnboardingPermissionRow(accent: accent, model: row)
+                            .transaction { transaction in
+                                transaction.animation = nil
+                            }
                     }
                 }
                 .padding(.top, 12)
+                .transaction { transaction in
+                    transaction.animation = nil
+                }
             }
 
             // New API path: use header/body split so we can size the square button
@@ -216,8 +231,10 @@ struct OnboardingQuickStepBox: View {
                         if let label = primaryButtonTitle, let action = primaryAction {
                             squareActionButton(size: accessoryBodyHeight, label: label, action: action)
                                 .layoutPriority(2)
-                                .animation(animationStyle, value: accessoryBodyHeight)
                                 .padding(.trailing, 8)
+                                .transaction { transaction in
+                                    transaction.animation = nil
+                                }
                         }
                     }
                     .onPreferenceChange(AccessoryBodyHeightPreferenceKey.self) { value in
@@ -233,6 +250,9 @@ struct OnboardingQuickStepBox: View {
                     .tint(isActive ? accent : accent.opacity(0.45))
                     .disabled(disabled)
                     .frame(maxWidth: .infinity)
+                    .transaction { transaction in
+                        transaction.animation = nil
+                    }
             }
 
             // Footnote intentionally removed from rendering per product decision
@@ -385,6 +405,9 @@ private extension OnboardingQuickStepBox {
             .buttonStyle(.plain) // avoid intrinsic paddings from bordered styles
             .disabled(disabled)
             .help(label)
+            .transaction { transaction in
+                transaction.animation = nil
+            }
         }
     }
 }

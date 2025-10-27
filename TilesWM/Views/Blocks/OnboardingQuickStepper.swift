@@ -94,6 +94,7 @@ struct OnboardingQuickStepper: View {
                 }
             )
             .frame(width: widthForStep(1), alignment: .topLeading)
+            .animation(animationStyle, value: widthForStep(1))
 
             OnboardingQuickStepBox(
                 index: 2,
@@ -136,6 +137,7 @@ struct OnboardingQuickStepper: View {
                 } : nil
             )
             .frame(width: widthForStep(2), alignment: .topLeading)
+            .animation(animationStyle, value: widthForStep(2))
 
             OnboardingQuickStepBox(
                 index: 3,
@@ -181,14 +183,11 @@ struct OnboardingQuickStepper: View {
                 } : nil
             )
             .frame(width: widthForStep(3), alignment: .topLeading)
+            .animation(animationStyle, value: widthForStep(3))
         }
         .frame(width: usableWidth, alignment: .topLeading)
         .padding(.horizontal, (heroHorizontalPadding + wrapperPadding))
         .padding(.top, 16)
-        .animation(animationStyle, value: activeStep)
-        .animation(animationStyle, value: step1Complete)
-        .animation(animationStyle, value: step2Complete)
-        .animation(animationStyle, value: step3Completed)
         .onChange(of: progressStep) { _, _ in
             // Only auto-advance if user hasn't manually selected a step
             if !hasManualSelection {

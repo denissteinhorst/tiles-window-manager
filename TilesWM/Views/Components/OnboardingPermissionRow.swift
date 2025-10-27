@@ -122,6 +122,9 @@ struct OnboardingPermissionRow: View {
                 .controlSize(.small)
                 .tint(primaryTint)
                 .disabled(model.buttonDisabled)
+                .transaction { transaction in
+                    transaction.animation = nil
+                }
 
                 if let skipAction = model.onSkip, model.status == .pending {
                     Button(localizationService.string("common.buttons.skip")) {
@@ -133,9 +136,15 @@ struct OnboardingPermissionRow: View {
                     .tint(accent.opacity(0.55))
                     .disabled(model.skipButtonDisabled)
                     .help("Skip this step for now")
+                    .transaction { transaction in
+                        transaction.animation = nil
+                    }
                 }
             }
         }
         .padding(.vertical, 0)
+        .transaction { transaction in
+            transaction.animation = nil
+        }
     }
 }
