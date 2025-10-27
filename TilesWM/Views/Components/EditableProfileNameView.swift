@@ -45,6 +45,13 @@ struct EditableProfileNameView: View {
                 .help("Click to confirm name")
                 .pointerOnHover()
                 .allowsHitTesting(true)
+
+            // Invisible overlay that consumes all taps to prevent propagation to parent views
+            Color.clear
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    // Do nothing - just consume the tap to prevent parent handlers from firing
+                }
         }
         .frame(height: 24)
     }
@@ -64,14 +71,8 @@ struct CustomTextField: NSViewRepresentable {
         textField.drawsBackground = false
         textField.focusRingType = .none
 
-        // Reliable focus and selection handling with explicit QoS to avoid priority inversion
-        DispatchQueue.main.async(qos: .userInteractive) {
-            guard let window = textField.window else { return }
-            window.makeFirstResponder(textField)
-            if let editor = textField.currentEditor() {
-                editor.selectAll(nil)
-            }
-        }
+        // Focus and select all text when the field is created
+        context.coordinator.scheduleInitialFocusAndSelection(for: textField)
 
         return textField
     }
@@ -97,6 +98,41 @@ struct CustomTextField: NSViewRepresentable {
             self.onSubmit = onSubmit
             self.onCancel = onCancel
             super.init()
+        }
+
+        /// Schedule focus and select-all with retry logic to ensure it works reliably
+        func scheduleInitialFocusAndSelection(for textField: NSTextField) {
+            // Try multiple times with increasing delays to handle different layout timing scenarios
+            attemptFocusAndSelection(for: textField, attempt: 0, maxAttempts: 8)
+        }
+
+        private func attemptFocusAndSelection(for textField: NSTextField, attempt: Int, maxAttempts: Int) {
+            guard attempt < maxAttempts else { return }
+
+            // Calculate delay: start immediately, then use exponential backoff
+            let delay: TimeInterval = attempt == 0 ? 0 : TimeInterval(pow(1.5, Double(attempt - 1))) * 0.016
+
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak textField] in
+                guard let textField = textField else { return }
+
+                // Check if we have a window and the field is still visible
+                guard let window = textField.window, textField.superview != nil else {
+                    // Window not ready, try again
+                    self.attemptFocusAndSelection(for: textField, attempt: attempt + 1, maxAttempts: maxAttempts)
+                    return
+                }
+
+                // Attempt to make first responder and select all
+                let didBecomeFR = window.makeFirstResponder(textField)
+
+                if didBecomeFR, let editor = textField.currentEditor() {
+                    editor.selectAll(nil)
+                    // Success! We're done
+                } else if attempt < maxAttempts - 1 {
+                    // Not successful yet, try again
+                    self.attemptFocusAndSelection(for: textField, attempt: attempt + 1, maxAttempts: maxAttempts)
+                }
+            }
         }
 
         func controlTextDidChange(_ obj: Notification) {
