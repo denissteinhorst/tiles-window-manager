@@ -151,7 +151,19 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
     private func deliverProfileActivationNotification(for profile: Profile) {
         let content = UNMutableNotificationContent()
         content.title = "TilesWM"
-        content.body = LocalizationService.shared.string("notifications.profile_active_message", profile.name)
+        let baseMessage = LocalizationService.shared.string("notifications.profile_active_message", profile.name)
+        let quotedProfile = "\"\(profile.name)\""
+        if let range = baseMessage.range(of: profile.name) {
+            var remainder = baseMessage
+            remainder.replaceSubrange(range, with: "")
+            while remainder.contains("  ") {
+                remainder = remainder.replacingOccurrences(of: "  ", with: " ")
+            }
+            remainder = remainder.trimmingCharacters(in: .whitespacesAndNewlines)
+            content.body = remainder.isEmpty ? quotedProfile : "\(quotedProfile) - \(remainder)"
+        } else {
+            content.body = "\(quotedProfile) - \(baseMessage)"
+        }
         content.sound = nil
 
         var tempFileURL: URL?
