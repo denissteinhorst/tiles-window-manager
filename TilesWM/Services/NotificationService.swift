@@ -102,16 +102,16 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
         beginAuthorizationStatusPolling()
     }
 
-    func notifyProfileActivated(named profileName: String) {
+    func notifyProfileActivated(profile: Profile) {
         center.getNotificationSettings { [weak self] settings in
             guard let self else { return }
             switch settings.authorizationStatus {
             case .notDetermined:
                 self.requestAuthorization { granted in
-                    if granted { self.deliverProfileActivationNotification(profileName: profileName) }
+                    if granted { self.deliverProfileActivationNotification(for: profile) }
                 }
             case .authorized, .provisional:
-                self.deliverProfileActivationNotification(profileName: profileName)
+                self.deliverProfileActivationNotification(for: profile)
             default:
                 break
             }
@@ -148,11 +148,44 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
-    private func deliverProfileActivationNotification(profileName: String) {
+    private func deliverProfileActivationNotification(for profile: Profile) {
         let content = UNMutableNotificationContent()
         content.title = "TilesWM"
-        content.body = LocalizationService.shared.string("notifications.profile_active_message", profileName)
+        content.body = LocalizationService.shared.string("notifications.profile_active_message", profile.name)
         content.sound = nil
+
+        var tempFileURL: URL?
+
+        debugStore.addMessage(
+            source: "NotificationService",
+            message: "Profile '\(profile.name)' accentColorOverride: \(profile.accentColorOverride?.rawValue ?? "nil (using global)")",
+            group: "Informal"
+        )
+
+        if let override = profile.accentColorOverride {
+            let accentColor = override.nsColor
+
+            if let icon = createAccentColorNotificationIcon(color: accentColor, size: 64) {
+                let identifier = UUID().uuidString
+                if let imageURL = saveImageToTempFile(icon, identifier: identifier) {
+                    tempFileURL = imageURL
+                    do {
+                        let attachment = try UNNotificationAttachment(
+                            identifier: "accent-color-\(identifier)",
+                            url: imageURL,
+                            options: nil
+                        )
+                        content.attachments = [attachment]
+                    } catch {
+                        debugStore.addMessage(
+                            source: "NotificationService",
+                            message: "Failed to create notification attachment: \(error.localizedDescription)",
+                            group: "Error"
+                        )
+                    }
+                }
+            }
+        }
 
         let request = UNNotificationRequest(
             identifier: "profile-activated-\(UUID().uuidString)",
@@ -161,12 +194,22 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
         )
 
         center.add(request) { [weak self] error in
-            guard let self, let error else { return }
-            self.debugStore.addMessage(
-                source: "NotificationService",
-                message: "Failed to deliver profile notification: \(error.localizedDescription)",
-                group: "Error"
-            )
+            guard let self else { return }
+
+            if let error = error {
+                self.debugStore.addMessage(
+                    source: "NotificationService",
+                    message: "Failed to deliver profile notification: \(error.localizedDescription)",
+                    group: "Error"
+                )
+            }
+
+            // Clean up temporary file after a delay (notification system should have copied it by then)
+            if let fileURL = tempFileURL {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
+                    try? FileManager.default.removeItem(at: fileURL)
+                }
+            }
         }
     }
 

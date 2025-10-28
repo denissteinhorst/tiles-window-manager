@@ -404,7 +404,7 @@ final class ProfileListViewController: ObservableObject {
                 UserDefaults.standard.set(profile.id.uuidString, forKey: "activeProfileId")
                     self.globalStore.applyActiveProfileOverrides(profile)
                 if !self.suppressActivationNotification && !suppressNotification {
-                    self.notificationService.notifyProfileActivated(named: profile.name)
+                    self.notificationService.notifyProfileActivated(profile: profile)
                 }
             } else {
                 self.activeProfileId = nil
@@ -427,7 +427,7 @@ final class ProfileListViewController: ObservableObject {
 
         // Fetch the latest profile from the store to get the updated name
         if let profile = store.profiles.first(where: { $0.id == profileId }), profile.isActive {
-            notificationService.notifyProfileActivated(named: profile.name)
+            notificationService.notifyProfileActivated(profile: profile)
         }
     }
 
