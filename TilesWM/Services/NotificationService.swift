@@ -2,6 +2,7 @@ import Foundation
 import Combine
 import AppKit
 import UserNotifications
+import UniformTypeIdentifiers
 
 /// Centralised helper for delivering user notifications while accommodating the
 /// LSUIElement (menu bar) lifecycle.
@@ -22,6 +23,7 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
     private override init() {
         super.init()
         center.delegate = self
+        NotificationAccentIconCache.shared.prewarmCache()
         refreshAuthorizationStatus()
     }
 
@@ -149,79 +151,88 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
     }
 
     private func deliverProfileActivationNotification(for profile: Profile) {
-        let content = UNMutableNotificationContent()
-        content.title = "TilesWM"
-        let baseMessage = LocalizationService.shared.string("notifications.profile_active_message", profile.name)
-        let quotedProfile = "\"\(profile.name)\""
-        if let range = baseMessage.range(of: profile.name) {
-            var remainder = baseMessage
-            remainder.replaceSubrange(range, with: "")
-            while remainder.contains("  ") {
-                remainder = remainder.replacingOccurrences(of: "  ", with: " ")
+        let performDelivery = { [weak self] in
+            guard let self else { return }
+
+            let content = UNMutableNotificationContent()
+            content.title = "TilesWM"
+            let baseMessage = LocalizationService.shared.string("notifications.profile_active_message", profile.name)
+            let quotedProfile = "\"\(profile.name)\""
+            if let range = baseMessage.range(of: profile.name) {
+                var remainder = baseMessage
+                remainder.replaceSubrange(range, with: "")
+                while remainder.contains("  ") {
+                    remainder = remainder.replacingOccurrences(of: "  ", with: " ")
+                }
+                remainder = remainder.trimmingCharacters(in: .whitespacesAndNewlines)
+                content.body = remainder.isEmpty ? quotedProfile : "\(quotedProfile) - \(remainder)"
+            } else {
+                content.body = "\(quotedProfile) - \(baseMessage)"
             }
-            remainder = remainder.trimmingCharacters(in: .whitespacesAndNewlines)
-            content.body = remainder.isEmpty ? quotedProfile : "\(quotedProfile) - \(remainder)"
-        } else {
-            content.body = "\(quotedProfile) - \(baseMessage)"
-        }
-        content.sound = nil
+            content.sound = nil
 
-        var tempFileURL: URL?
+            self.debugStore.addMessage(
+                source: "NotificationService",
+                message: "Profile '\(profile.name)' accentColorOverride: \(profile.accentColorOverride?.rawValue ?? "nil (using global)")",
+                group: "Informal"
+            )
 
-        debugStore.addMessage(
-            source: "NotificationService",
-            message: "Profile '\(profile.name)' accentColorOverride: \(profile.accentColorOverride?.rawValue ?? "nil (using global)")",
-            group: "Informal"
-        )
+            var cleanupURL: URL?
 
-        if let override = profile.accentColorOverride {
-            let accentColor = override.nsColor
-
-            if let icon = createAccentColorNotificationIcon(color: accentColor, size: 64) {
-                let identifier = UUID().uuidString
-                if let imageURL = saveImageToTempFile(icon, identifier: identifier) {
-                    tempFileURL = imageURL
+            if let override = profile.accentColorOverride, override != .system {
+                if let iconURL = NotificationAccentIconCache.shared.attachmentURL(for: override) {
                     do {
                         let attachment = try UNNotificationAttachment(
-                            identifier: "accent-color-\(identifier)",
-                            url: imageURL,
-                            options: nil
+                            identifier: "accent-color-\(override.rawValue)",
+                            url: iconURL,
+                            options: [UNNotificationAttachmentOptionsTypeHintKey: UTType.png.identifier]
                         )
                         content.attachments = [attachment]
+                        cleanupURL = iconURL
                     } catch {
-                        debugStore.addMessage(
+                        self.debugStore.addMessage(
                             source: "NotificationService",
-                            message: "Failed to create notification attachment: \(error.localizedDescription)",
+                            message: "Failed to load cached notification icon: \(error.localizedDescription)",
                             group: "Error"
                         )
+                    }
+                } else {
+                    self.debugStore.addMessage(
+                        source: "NotificationService",
+                        message: "No cached notification icon available for preference \(override.rawValue)",
+                        group: "Warning"
+                    )
+                }
+            }
+
+            let request = UNNotificationRequest(
+                identifier: "profile-activated-\(UUID().uuidString)",
+                content: content,
+                trigger: nil
+            )
+
+            self.center.add(request) { [weak self] error in
+                guard let self else { return }
+                if let error = error {
+                    self.debugStore.addMessage(
+                        source: "NotificationService",
+                        message: "Failed to deliver profile notification: \(error.localizedDescription)",
+                        group: "Error"
+                    )
+                }
+
+                if let fileURL = cleanupURL {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 30) {
+                        try? FileManager.default.removeItem(at: fileURL)
                     }
                 }
             }
         }
 
-        let request = UNNotificationRequest(
-            identifier: "profile-activated-\(UUID().uuidString)",
-            content: content,
-            trigger: nil
-        )
-
-        center.add(request) { [weak self] error in
-            guard let self else { return }
-
-            if let error = error {
-                self.debugStore.addMessage(
-                    source: "NotificationService",
-                    message: "Failed to deliver profile notification: \(error.localizedDescription)",
-                    group: "Error"
-                )
-            }
-
-            // Clean up temporary file after a delay (notification system should have copied it by then)
-            if let fileURL = tempFileURL {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
-                    try? FileManager.default.removeItem(at: fileURL)
-                }
-            }
+        if Thread.isMainThread {
+            performDelivery()
+        } else {
+            DispatchQueue.main.async(execute: performDelivery)
         }
     }
 

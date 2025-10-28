@@ -1,61 +1,86 @@
 import AppKit
 import CoreGraphics
+import ImageIO
+import UniformTypeIdentifiers
 
-/// Generates a small colored square icon for notifications indicating the active accent color.
-/// The square is designed to align visually with the notification text baseline.
-func createAccentColorNotificationIcon(color: NSColor, size: CGFloat = 64) -> NSImage? {
-    // Create a square canvas with the specified size
-    let canvasSize = NSSize(width: size, height: size)
-    let image = NSImage(size: canvasSize)
+/// Generates a CPU-rendered PNG payload representing the active accent color indicator used in notifications.
+/// Using a bitmap context avoids implicit Metal dependencies that may be triggered by higher-level drawing APIs.
+func createAccentColorNotificationIcon(color: NSColor, size: CGFloat = 64) -> Data? {
+    let fallbackScale: CGFloat = 2.0
+    let effectiveScale: CGFloat = {
+        if Thread.isMainThread {
+            return NSScreen.main?.backingScaleFactor
+                ?? NSScreen.screens.first?.backingScaleFactor
+                ?? fallbackScale
+        }
 
-    image.lockFocus()
-    defer { image.unlockFocus() }
+        var resolved = fallbackScale
+        DispatchQueue.main.sync {
+            resolved = NSScreen.main?.backingScaleFactor
+                ?? NSScreen.screens.first?.backingScaleFactor
+                ?? fallbackScale
+        }
+        return resolved
+    }()
 
-    // Clear background
-    NSColor.clear.setFill()
-    NSBezierPath(rect: NSRect(origin: .zero, size: canvasSize)).fill()
+    let pixelSize = max(Int((size * effectiveScale).rounded()), 1)
 
-    // Calculate the square dimensions
-    // We want a smaller square that will align with text when macOS positions it
-    // The notification system typically adds padding and scales images
-    let squareSize: CGFloat = size * 0.75
+    guard
+        let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),
+        let context = CGContext(
+            data: nil,
+            width: pixelSize,
+            height: pixelSize,
+            bitsPerComponent: 8,
+            bytesPerRow: 0,
+            space: colorSpace,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        )
+    else { return nil }
+
+    context.scaleBy(x: effectiveScale, y: effectiveScale)
+
+    // Transparent background
+    context.setFillColor(NSColor.clear.cgColor)
+    context.fill(CGRect(origin: .zero, size: CGSize(width: size, height: size)))
+
+    let squareSize = size * 0.75
     let offset = (size - squareSize) / 2
-    let squareRect = NSRect(x: offset, y: offset, width: squareSize, height: squareSize)
+    let squareRect = CGRect(x: offset, y: offset, width: squareSize, height: squareSize)
+    let cornerRadius = squareSize * 0.15
+    let roundedRect = CGPath(
+        roundedRect: squareRect,
+        cornerWidth: cornerRadius,
+        cornerHeight: cornerRadius,
+        transform: nil
+    )
 
-    // Draw the colored square with rounded corners for a polished look
-    let cornerRadius: CGFloat = squareSize * 0.15
-    let path = NSBezierPath(roundedRect: squareRect, xRadius: cornerRadius, yRadius: cornerRadius)
+    context.addPath(roundedRect)
+    let fillColor = (color.usingColorSpace(.sRGB) ?? color).cgColor
+    context.setFillColor(fillColor)
+    context.fillPath()
 
-    // Fill with the accent color
-    color.setFill()
-    path.fill()
+    context.addPath(roundedRect)
+    let strokeColor = (NSColor.black.withAlphaComponent(0.15).usingColorSpace(.sRGB) ?? .black).cgColor
+    context.setStrokeColor(strokeColor)
+    context.setLineWidth(max(1.0 / effectiveScale, 0.5 / effectiveScale))
+    context.strokePath()
 
-    // Optional: Add a subtle border for better definition
-    let borderColor = NSColor.black.withAlphaComponent(0.15)
-    borderColor.setStroke()
-    path.lineWidth = 1.0
-    path.stroke()
+    guard let cgImage = context.makeImage() else { return nil }
 
-    return image
-}
+    guard
+        let mutableData = CFDataCreateMutable(nil, 0),
+        let destination = CGImageDestinationCreateWithData(
+            mutableData,
+            UTType.png.identifier as CFString,
+            1,
+            nil
+        )
+    else { return nil }
 
-/// Saves an NSImage to a temporary file location suitable for UNNotificationAttachment.
-/// Returns the file URL if successful, nil otherwise.
-func saveImageToTempFile(_ image: NSImage, identifier: String) -> URL? {
-    guard let tiffData = image.tiffRepresentation,
-          let bitmapImage = NSBitmapImageRep(data: tiffData),
-          let pngData = bitmapImage.representation(using: .png, properties: [:]) else {
-        return nil
-    }
+    CGImageDestinationAddImage(destination, cgImage, nil)
 
-    let tempDir = FileManager.default.temporaryDirectory
-    let fileName = "accent-color-\(identifier).png"
-    let fileURL = tempDir.appendingPathComponent(fileName)
+    guard CGImageDestinationFinalize(destination) else { return nil }
 
-    do {
-        try pngData.write(to: fileURL, options: .atomic)
-        return fileURL
-    } catch {
-        return nil
-    }
+    return mutableData as Data
 }
