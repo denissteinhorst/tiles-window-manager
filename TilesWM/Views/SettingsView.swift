@@ -284,7 +284,7 @@ struct SettingsView: View {
                         .onHoverShowPointer()
                     Spacer()
                     Button {
-                        handleReopenOnboarding()
+                        showHelpContextMenu()
                     } label: {
                         Image(systemName: "graduationcap.fill")
                             .font(.system(size: 18))
@@ -302,6 +302,51 @@ struct SettingsView: View {
     }
 
     // MARK: - Actions
+
+    private func showHelpContextMenu() {
+        let menu = NSMenu()
+
+        // TilesWM Website (FAQ)
+        let websiteItem = NSMenuItem(
+            title: "TilesWM Website (FAQ)",
+            action: #selector(SettingsViewCoordinator.openWebsite),
+            keyEquivalent: ""
+        )
+        websiteItem.target = SettingsViewCoordinator.shared
+        if let image = NSImage(systemSymbolName: "arrow.up.right.square", accessibilityDescription: "Open Website") {
+            let cfg = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
+            websiteItem.image = image.withSymbolConfiguration(cfg)
+        }
+        menu.addItem(websiteItem)
+
+        // Feedback Hub
+        let feedbackItem = NSMenuItem(
+            title: "Feedback Hub",
+            action: #selector(SettingsViewCoordinator.openFeedbackHub),
+            keyEquivalent: ""
+        )
+        feedbackItem.target = SettingsViewCoordinator.shared
+        if let image = NSImage(systemSymbolName: "arrow.up.right.square", accessibilityDescription: "Open Feedback Hub") {
+            let cfg = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
+            feedbackItem.image = image.withSymbolConfiguration(cfg)
+        }
+        menu.addItem(feedbackItem)
+
+        menu.addItem(.separator())
+
+        // Revisit Onboarding
+        let onboardingItem = NSMenuItem(
+            title: "Revisit Onboarding",
+            action: #selector(SettingsViewCoordinator.reopenOnboarding),
+            keyEquivalent: ""
+        )
+        onboardingItem.target = SettingsViewCoordinator.shared
+        menu.addItem(onboardingItem)
+
+        // Show menu at mouse location
+        let mouseLocation = NSEvent.mouseLocation
+        menu.popUp(positioning: nil, at: mouseLocation, in: nil)
+    }
 
     private func performResetGeneral() {
         EventTapManager.shared.endPreviousProfileShortcutCapture()
@@ -432,5 +477,71 @@ struct SettingsView: View {
         alertTitle = title
         alertMessage = message
         showAlert = true
+    }
+}
+
+// MARK: - Settings View Coordinator
+/// Coordinator to handle menu item actions for SettingsView context menu
+class SettingsViewCoordinator {
+    static let shared = SettingsViewCoordinator()
+    private init() {}
+
+    @objc func openWebsite() {
+        if let url = URL(string: "https://www.tileswm.app/#faq") {
+            NSWorkspace.shared.open(url)
+            DebugStore.shared.addMessage(
+                source: "SettingsViewCoordinator",
+                message: "Opened TilesWM website",
+                group: "Informal"
+            )
+        }
+    }
+
+    @objc func openFeedbackHub() {
+        if let url = URL(string: "https://github.com/denissteinhorst/tileswm-feedback-hub") {
+            NSWorkspace.shared.open(url)
+            DebugStore.shared.addMessage(
+                source: "SettingsViewCoordinator",
+                message: "Opened Feedback Hub",
+                group: "Informal"
+            )
+        }
+    }
+
+    @objc func reopenOnboarding() {
+        // Reset onboarding suppression if it was set
+        let globalStore = GlobalStore.shared
+        if globalStore.suppressOnboarding {
+            globalStore.updateSuppressOnboarding(false)
+            DebugStore.shared.addMessage(
+                source: "SettingsViewCoordinator",
+                message: "Onboarding suppression reset",
+                group: "Informal"
+            )
+        }
+
+        // Defer opening the onboarding window to prevent scroll jumping
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+            do {
+                try OnboardingWindowController.shared.showWindow()
+                if let win = OnboardingWindowController.shared.currentWindow {
+                    // Ensure the app is active and Onboarding becomes key and first responder
+                    NSApp.activate(ignoringOtherApps: true)
+                    win.makeKeyAndOrderFront(nil)
+                    win.makeFirstResponder(win.contentView)
+                }
+                DebugStore.shared.addMessage(
+                    source: "SettingsViewCoordinator",
+                    message: "Onboarding window reopened via context menu",
+                    group: "Informal"
+                )
+            } catch {
+                DebugStore.shared.addMessage(
+                    source: "SettingsViewCoordinator",
+                    message: "Failed to reopen onboarding: \(error.localizedDescription)",
+                    group: "Error"
+                )
+            }
+        }
     }
 }
