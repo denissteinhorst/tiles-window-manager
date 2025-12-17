@@ -83,16 +83,19 @@ final class MonitorManager: ObservableObject {
             guard let idNumber = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else { continue }
             let displayID = CGDirectDisplayID(truncating: idNumber)
 
-            // Use CGDisplayBounds (pixels) and convert to points using backing scale factor.
-            // This maintains a top-left oriented global space that matches CGWindow bounds.
+            // Use CGDisplayBounds for Y (top-left oriented) and AppKit frame for X/width (already in points
+            // and consistent across mixed-scale arrangements). Scaling the X origin by the monitor's own scale
+            // caused a horizontal shift when the primary display changed and the attached displays had a different
+            // backing scale. AppKit's `frame.origin.x` stays stable in point space regardless of which monitor is
+            // primary, so we use it for horizontal placement while still normalizing Y/height from CGDisplayBounds.
             let boundsPx = CGDisplayBounds(displayID)
             let scale = screen.backingScaleFactor
             let localSize = screen.frame.size // use AppKit points for local bounds (handles scaled modes)
 
             let globalBoundsPts = CGRect(
-                x: boundsPx.origin.x / max(scale, 1),
+                x: screen.frame.origin.x,
                 y: boundsPx.origin.y / max(scale, 1),
-                width: boundsPx.size.width / max(scale, 1),
+                width: screen.frame.size.width,
                 height: boundsPx.size.height / max(scale, 1)
             )
 
