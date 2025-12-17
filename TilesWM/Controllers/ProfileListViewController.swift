@@ -84,18 +84,19 @@ final class ProfileListViewController: ObservableObject {
         if let savedProfileId = UserDefaults.standard.string(forKey: "activeProfileId"),
            let uuid = UUID(uuidString: savedProfileId),
            let savedProfile = profiles.first(where: { $0.id == uuid }) {
-            setActiveProfile(savedProfile)
+            // Restoring persisted selection is not a user-initiated change; keep notifications silent here.
+            setActiveProfile(savedProfile, suppressNotification: true)
             enforceActiveProfileCompatibility()
         } else if let legacyValue = UserDefaults.standard.string(forKey: "activeProfileName") { // legacy (stored ID under wrong key previously)
             // Try interpreting legacy value first as UUID, else as a real name
             if let uuid = UUID(uuidString: legacyValue), let legacyProfile = profiles.first(where: { $0.id == uuid }) {
                 // Migrate to new key
                 UserDefaults.standard.set(uuid.uuidString, forKey: "activeProfileId")
-                setActiveProfile(legacyProfile)
+                setActiveProfile(legacyProfile, suppressNotification: true)
                 enforceActiveProfileCompatibility()
             } else if let byName = profiles.first(where: { $0.name == legacyValue }) {
                 UserDefaults.standard.set(byName.id.uuidString, forKey: "activeProfileId")
-                setActiveProfile(byName)
+                setActiveProfile(byName, suppressNotification: true)
                 enforceActiveProfileCompatibility()
             } else {
                 ensureActiveProfile()
@@ -114,7 +115,7 @@ final class ProfileListViewController: ObservableObject {
         guard !profiles.isEmpty else { return }
         if !profiles.contains(where: { $0.isActive }) {
             if let firstCompatible = profiles.sorted(by: { $0.order < $1.order }).first(where: { isProfileOrientationCompatible($0).compatible }) {
-                setActiveProfile(firstCompatible)
+                setActiveProfile(firstCompatible, suppressNotification: true)
             }
         }
     }
@@ -161,14 +162,14 @@ final class ProfileListViewController: ObservableObject {
             let compat = isProfileOrientationCompatible(active)
             if !compat.compatible {
                 // Active no longer compatible -> switch to best compatible if any, else clear
-                if let best { setActiveProfile(best) } else { setActiveProfile(nil) }
+                if let best { setActiveProfile(best, suppressNotification: true) } else { setActiveProfile(nil, suppressNotification: true) }
             } else if let best = best, best.id != active.id, best.monitors.count > active.monitors.count {
                 // Active is compatible but a higher-priority profile exists now (e.g., monitors reconnected)
-                setActiveProfile(best)
+                setActiveProfile(best, suppressNotification: true)
             }
         } else if let best = best {
             // No active profile -> set best compatible
-            setActiveProfile(best)
+            setActiveProfile(best, suppressNotification: true)
         }
     }
 
