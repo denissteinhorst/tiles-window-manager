@@ -272,7 +272,7 @@
                   <a
                     class="app-store-link app-store-button"
                     href="#download"
-                    aria-label="Download on the Mac App Store"
+                    aria-label="Download TilesWM for macOS"
                     data-download-modal="true"
                     data-download-url="https://github.com/denissteinhorst/tiles-window-manager/releases/download/v1.0.0/tiles-window-manager-v1.0.0.zip"
                   >
@@ -1876,7 +1876,7 @@
                 <a
                   class="app-store-link app-store-button"
                   href="#download"
-                  aria-label="Download on the Mac App Store"
+                  aria-label="Download TilesWM for macOS"
                   data-download-modal="true"
                   data-download-url="https://github.com/denissteinhorst/tiles-window-manager/releases/download/v1.0.0/tiles-window-manager-v1.0.0.zip"
                 >
@@ -2029,17 +2029,30 @@
               > | <small>or download directly from the <a href="https://github.com/denissteinhorst/tiles-window-manager" target="_blank" rel="noopener noreferrer">Github-Repository</a></small>
             </div>
 
+            <div class="download-firstlaunch-notice" role="note">
+              <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+              <div class="download-firstlaunch-content">
+                <h4>Important: macOS blocks the first launch</h4>
+                <p>TilesWM is free and not signed with a paid Apple Developer ID, so macOS stops the first launch once. This is expected, and the app is not damaged.</p>
+                <ol>
+                  <li>Unzip the download and drag <strong>TilesWM.app</strong> from the <strong>TilesWM</strong> folder into <strong>Applications</strong>.</li>
+                  <li>Open TilesWM. When macOS says it can’t verify the app, click <strong>Done</strong>. Do not click “Move to Trash”.</li>
+                  <li>Open <strong>System Settings → Privacy &amp; Security</strong>, scroll down and click <strong>Open Anyway</strong> next to TilesWM. Confirm with your password or Touch ID.</li>
+                </ol>
+                <p class="download-firstlaunch-alt">You only need to do this once. Alternatively, run <code>xattr -dr com.apple.quarantine /Applications/TilesWM.app</code> in Terminal.</p>
+              </div>
+            </div>
+
             <div class="download-security-notice">
               <i class="bi bi-shield-check"></i>
               <div class="download-security-content">
-                <h4>Free, open source and unsigned</h4>
+                <h4>Verify your download</h4>
                 <p>
-                  TilesWM is not signed with an Apple Developer ID, so macOS blocks the first launch once (see step 2 below).
-                  Only download from this page or the GitHub releases, and compare the checksum below if you want to verify the file.
+                  Only download TilesWM from this page or the GitHub releases. Compare the checksum below if you want to verify the file.
                 </p>
                 <div class="download-hash-inline">
                   <div class="download-hash-label">SHA256</div>
-                  <code class="download-hash-code">b7b1ec1de1f298e228a9573c2f5f829f9d62f63043a9fd98e73816de2ec4703a</code>
+                  <code class="download-hash-code">dfd377ebf1f0d2e0d4aba3e9f1fa8dd839030e791243a9dd2a336ad5456bd97b</code>
                 </div>
               </div>
             </div>
@@ -2054,14 +2067,14 @@
                 <div class="download-step-number">1</div>
                 <div class="download-step-content">
                   <h5>Move to Applications</h5>
-                  <p>Unzip if needed, then drag TilesWM.app to your Applications folder.</p>
+                  <p>Drag TilesWM.app from the unzipped TilesWM folder into your Applications folder.</p>
                 </div>
               </div>
               <div class="download-step">
                 <div class="download-step-number">2</div>
                 <div class="download-step-content">
                   <h5>Allow the first launch</h5>
-                  <p>Open TilesWM once. When macOS blocks it, go to System Settings → Privacy &amp; Security and click “Open Anyway”. Alternatively run <code>xattr -dr com.apple.quarantine /Applications/TilesWM.app</code> in Terminal.</p>
+                  <p>Open TilesWM and follow the three steps in the orange box above. You only need to do this once.</p>
                 </div>
               </div>
               <div class="download-step">

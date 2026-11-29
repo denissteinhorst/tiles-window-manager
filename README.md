@@ -78,6 +78,15 @@ For building from source additionally:
 
 ## Installation
 
+> [!IMPORTANT]
+> **macOS blocks the first launch, and that is expected.** TilesWM is free and not signed with a paid Apple Developer ID, so macOS stops the first launch once. The app is not damaged. To open it:
+>
+> 1. Unzip the download and drag `TilesWM.app` from the `TilesWM` folder into `Applications`.
+> 2. Open TilesWM. When macOS says it can't verify the app, click **Done**. Do not click "Move to Trash".
+> 3. Open **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to TilesWM. Confirm with your password or Touch ID.
+>
+> You only need to do this once. The full guide, including a Terminal alternative, is below.
+
 <details>
 <summary>Click here to expand the Installation Guide</summary>
 <br>
@@ -88,7 +97,7 @@ For building from source additionally:
 
 1. Download the latest `tiles-window-manager-v<version>.zip` from the [Releases](https://github.com/denissteinhorst/tiles-window-manager/releases/latest) or the [Website](https://denissteinhorst.github.io/tiles-window-manager/)
 2. Unzip it and drag `TilesWM.app` from the extracted `TilesWM` folder into your `Applications` folder
-3. Open TilesWM. macOS will block the first launch because the app is not signed with an Apple Developer ID. This is expected for a free, open-source app. To allow it once:
+3. Open TilesWM. macOS will block the first launch because the app is not signed with an Apple Developer ID. This is expected for a free, open-source app. In the macOS message, click **Done**, not "Move to Trash". Then allow the app once:
    - Open **System Settings → Privacy & Security**, scroll down to the security message about TilesWM, and click **Open Anyway**. Confirm with your password or Touch ID.
    - Or run this in Terminal instead:
 
