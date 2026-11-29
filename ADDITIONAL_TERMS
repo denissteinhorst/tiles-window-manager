@@ -1,10 +1,14 @@
 TilesWM: Additional Terms under Section 7 of the GNU GPL v3
-============================================================
+===========================================================
+
+Copyright (C) 2025-2026 Denis Steinhorst and TilesWM contributors
 
 TilesWM is free software: you can redistribute it and/or modify it under
 the terms of the GNU General Public License as published by the Free
 Software Foundation, either version 3 of the License, or (at your option)
-any later version (see LICENSE).
+any later version (see LICENSE). It is distributed in the hope that it
+will be useful, but WITHOUT ANY WARRANTY; without even the implied
+warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 
 As permitted by Section 7 of the GNU GPL v3, the following additional
 terms apply to TilesWM and to every work based on it.
@@ -14,28 +18,31 @@ terms apply to TilesWM and to every work based on it.
 
    Any conveyed version of TilesWM, modified or unmodified, must preserve
    the following attribution in its Appropriate Legal Notices, for example
-   in an "About" window or wherever the program shows its copyright and
+   in an "About" screen or wherever the program shows its copyright and
    license information:
 
        Based on TilesWM by Denis Steinhorst
        https://github.com/denissteinhorst/tiles-window-manager
 
-   All existing copyright notices in the source code and documentation
-   must be preserved as well.
+   All existing copyright notices in the source code and documentation,
+   this file and the LICENSE file must be preserved as well.
 
 
 2. Marking of modified versions (Section 7(c))
 
    Modified versions must be marked in a reasonable way as different from
    the original version, and must not be presented as the original
-   TilesWM or as published by its author.
+   TilesWM, as an official release, or as published or endorsed by its
+   author. A distributed modified version must use a bundle identifier
+   different from "dev.steinhorst.tileswm", so that it never installs over
+   or updates the original.
 
 
 3. Name and logo (Section 7(e))
 
    This license grants no rights to use the name "TilesWM" or the TilesWM
-   logo and app icon as trade names, trademarks or service marks.
-   Modified versions must therefore be distributed under a different name
-   and with a different logo and app icon, unless Denis Steinhorst has
-   given written permission. Stating that a work is based on TilesWM, as
+   logo and app icon as trade names, trademarks or service marks. Modified
+   versions must therefore be distributed under a different name and with
+   a different logo and app icon, unless Denis Steinhorst has given
+   written permission. Stating that a work is based on TilesWM, as
    required by term 1, is permitted.

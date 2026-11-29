@@ -44,7 +44,7 @@ struct AboutView: View {
             Spacer()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .standardWindowStyle(width: 340, height: 380)
+        .standardWindowStyle(width: 340, height: 400)
         .accentColor(ColorStore.shared.accentColor)
         .tint(ColorStore.shared.accentColor)
     }
@@ -124,22 +124,27 @@ private struct ProductLinks: View {
 }
 
 private struct CopyrightInfo: View {
-    private var currentYear: String {
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .none
-        return formatter.string(from: Calendar.current.component(.year, from: Date()) as NSNumber) ?? "2025"
-    }
+    private let licenseUrl = URL(string: "https://github.com/denissteinhorst/tiles-window-manager/blob/main/LICENSE")!
 
     var body: some View {
         VStack(spacing: 2) {
-            Text("© \(currentYear) Denis Steinhorst")
+            Text(verbatim: "© 2025–2026 Denis Steinhorst")
                 .font(.system(size: 11, weight: .regular))
                 .foregroundColor(.secondary)
 
-            Text(verbatim: "Licensed under GPL-3.0-or-later")
+            Text(verbatim: "Free software under GPL-3.0-or-later, without any warranty.")
                 .font(.system(size: 11, weight: .regular))
                 .foregroundColor(.secondary.opacity(0.7))
+
+            Link(destination: licenseUrl) {
+                Text(verbatim: "License")
+                    .font(.system(size: 11, weight: .regular))
+                    .foregroundColor(.accentColor)
+            }
+            .buttonStyle(.plain)
+            .onHoverShowPointer()
         }
         .multilineTextAlignment(.center)
+        .padding(.horizontal, 16)
     }
 }

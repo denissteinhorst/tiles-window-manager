@@ -337,7 +337,7 @@ In short, you may use, study, modify and share TilesWM. If you distribute it or 
 - The complete source code must be available under the same license, so TilesWM and every fork stay open source.
 - Keep the attribution **"Based on TilesWM by Denis Steinhorst"** with a link to this repository in the About window or wherever your version shows its license information.
 - Mark modified versions as different from the original.
-- Use your own name, logo and app icon (see [Trademark](#trademark)).
+- Use your own name, logo and app icon (see [Trademark](#trademark)), and your own bundle identifier instead of `dev.steinhorst.tileswm`.
 
 Third-party components keep their own licenses, listed in [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES).
 
