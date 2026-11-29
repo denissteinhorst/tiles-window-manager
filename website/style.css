@@ -2275,6 +2275,78 @@ header {
   border: 1px solid var(--border-subtle);
 }
 
+/* Developer's Note (open source announcement) */
+.developer-note {
+  position: relative;
+  padding: clamp(1.5rem, 3vw, 2rem);
+  margin-bottom: 3rem;
+  background: rgba(0, 113, 227, 0.06);
+  border: 1px solid rgba(0, 113, 227, 0.2);
+  border-left: 4px solid #0071e3;
+  border-radius: var(--radius-2xl, 20px);
+}
+
+.developer-note-label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #0071e3;
+  margin: 0 0 0.5rem;
+}
+
+.developer-note-title {
+  font-size: var(--font-size-2xl);
+  font-weight: 650;
+  color: var(--text-emphasized);
+  letter-spacing: -0.01em;
+  margin: 0 0 1rem;
+}
+
+.developer-note p {
+  font-size: var(--font-size-lg);
+  line-height: 1.7;
+  color: var(--text);
+  margin-bottom: 1rem;
+}
+
+.developer-note strong {
+  font-weight: 600;
+  color: var(--text-emphasized);
+}
+
+.developer-note a {
+  color: var(--link);
+  font-weight: 500;
+}
+
+.developer-note .developer-note-signature {
+  font-weight: 600;
+  color: var(--text-emphasized);
+  margin: 1.25rem 0 0;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .developer-note {
+    background: rgba(10, 132, 255, 0.1);
+    border-color: rgba(10, 132, 255, 0.3);
+    border-left-color: #0a84ff;
+  }
+  :root:not([data-theme="light"]) .developer-note-label {
+    color: #0a84ff;
+  }
+}
+
+:root[data-theme="dark"] .developer-note {
+  background: rgba(10, 132, 255, 0.1);
+  border-color: rgba(10, 132, 255, 0.3);
+  border-left-color: #0a84ff;
+}
+
+:root[data-theme="dark"] .developer-note-label {
+  color: #0a84ff;
+}
+
 /* Intro section */
 .app-store-note-intro {
   margin-bottom: 3rem;

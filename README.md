@@ -30,6 +30,8 @@ It was born from genuine frustration: 3 monitors at the office, an ultra-wide sc
 
 BUT: TilesWM is crafted exclusively for macOS. There are no plans for a Windows version. If you're on Windows, [FancyZones](https://learn.microsoft.com/en-us/windows/powertoys/fancyzones) (part of Microsoft PowerToys) is already there for you, and it's excellent.
 
+TilesWM is now free and open source. [Read why](#why-not-in-the-app-store).
+
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
 ## Features
@@ -296,7 +298,13 @@ This is rare. Simply delete the app from your `Applications` folder and install 
 
 Apple's current guidelines require every new submission to be sandboxed. Unfortunately, a sandbox blocks access to the Accessibility (AX) APIs a window manager must use. Without them TilesWM can't move or resize other windows, nor listen for global hotkeys. Legacy apps like Magnet, Divvy and BetterSnapTool were approved before that rule existed.
 
-Because I refuse to ship a crippled product, TilesWM is distributed outside the Store, for now. Follow the progress in the [Apple Developer Forums](https://developer.apple.com/forums/thread/805780).
+> **Developer's Note:** A lot has happened over the past year, at work, in my personal life and everywhere in between. On Apple's side, however, nothing has changed: the "grandfathered" apps may still be listed and sold in the App Store. My app, on the other hand, still isn't approved because of the changed sandbox rules. As I said before, I thought that paying the same Apple Developer fee as everyone else would give me the same "rights" as everyone else. Apparently I was wrong. So I've decided to leave the Apple Developer Program, stop paying the $99 a year and stop fighting windmills. TilesWM is now open source under the GPL-3.0-or-later license, and this is how I give something back to the community. Enjoy the app, and I hope it makes your everyday work easier too!
+>
+> PS: Of course I'll keep developing TilesWM and fixing bugs. Just because it can't be "sold" doesn't mean I care any less about this project.
+>
+> Denis
+
+The original discussion with Apple is still available in the [Apple Developer Forums](https://developer.apple.com/forums/thread/805780).
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 

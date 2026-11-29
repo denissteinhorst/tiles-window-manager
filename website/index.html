@@ -166,7 +166,7 @@
                 <a class="nav-link" href="#resources" data-text="Resources">Resources</a>
               </li>
               <li class="nav-item">
-                <a class="nav-link" href="#app-store-availability" data-text="App Store">App Store</a>
+                <a class="nav-link" href="#app-store-availability" data-text="Developer's Note">Developer's Note</a>
               </li>
               <li class="nav-item">
                 <a class="nav-link" href="#support" data-text="Support">Support</a>
@@ -210,7 +210,7 @@
               <a class="nav-link" href="#resources" data-bs-dismiss="offcanvas">Resources</a>
             </li>
             <li class="nav-item">
-              <a class="nav-link" href="#app-store-availability" data-bs-dismiss="offcanvas">App Store</a>
+              <a class="nav-link" href="#app-store-availability" data-bs-dismiss="offcanvas">Developer's Note</a>
             </li>
             <li class="nav-item">
               <a class="nav-link" href="#support" data-bs-dismiss="offcanvas">Support</a>
@@ -1229,11 +1229,7 @@
                 </svg>
               </summary>
               <div class="faq-answer">
-                This is rare, but if TilesWM won't open, the Mac App Store
-                might've gotten confused during installation. Simply delete the
-                app from your Applications folder and download it again from the
-                App Store. You won't be charged twice, and your settings will be
-                preserved.
+                This is rare. First make sure you allowed the first launch under System Settings → Privacy &amp; Security → “Open Anyway”. If it still won't open, delete the app from your Applications folder and download it again from the <a href="https://github.com/denissteinhorst/tiles-window-manager/releases/latest" target="_blank" rel="noopener noreferrer">GitHub releases</a>. Your settings will be preserved.
               </div>
             </details>
 
@@ -1551,6 +1547,23 @@
           <div class="row justify-content-center" data-aos="fade-up" data-aos-delay="100">
             <div class="col-12 col-lg-10 col-xl-9">
               <div class="app-store-note-card">
+                <div class="developer-note" id="developer-note">
+                  <p class="developer-note-label">Update · November 2026</p>
+                  <h3 class="developer-note-title">Developer's Note</h3>
+                  <p>
+                    A lot has happened over the past year, at work, in my personal life and everywhere in between. On Apple's side, however, nothing has changed: the “grandfathered” apps may still be listed and sold in the App Store. My app, on the other hand, still isn't approved because of the changed sandbox rules.
+                  </p>
+                  <p>
+                    As I said before, I thought that paying the same Apple Developer fee as everyone else would give me the same “rights” as everyone else. Apparently I was wrong. So I've decided to leave the Apple Developer Program, stop paying the $99 a year and stop fighting windmills.
+                  </p>
+                  <p>
+                    <strong>TilesWM is now open source</strong> under the <a href="https://github.com/denissteinhorst/tiles-window-manager/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">GPL-3.0-or-later</a> license, and this is how I give something back to the community. Enjoy the app, and I hope it makes your everyday work easier too!
+                  </p>
+                  <p>
+                    PS: Of course I'll keep developing TilesWM and fixing bugs. Just because it can't be “sold” doesn't mean I care any less about this project.
+                  </p>
+                  <p class="developer-note-signature">Denis</p>
+                </div>
                 <div class="app-store-note-intro">
                   <p class="app-store-greeting">Hey Tiles WM Community,</p>
                   <p>
@@ -1588,7 +1601,7 @@
                       >
                         <div class="accordion-button-content">
                           <span class="accordion-label">The Challenge</span>
-                          <span class="accordion-title">Why you'll need to download TilesWM from our website (for now)</span>
+                          <span class="accordion-title">Why TilesWM is not in the App Store</span>
                         </div>
                       </button>
                     </h3>
@@ -1606,7 +1619,7 @@
                           Unfortunately, a sandbox blocks access to the Accessibility (AX) APIs that a window manager must use – without them Tiles WM can't move or resize other windows, nor listen for global hot-keys.
                         </p>
                         <p>
-                          Because I refuse to ship a crippled product, I'm distributing Tiles WM outside the Store, for now. The app is:
+                          Because I refuse to ship a crippled product, TilesWM is distributed outside the Store. The app is:
                         </p>
                         <p>
                           <span class="story-feature">✓ Free and open source</span>
@@ -1632,7 +1645,7 @@
                         aria-controls="collapseTwo"
                       >
                         <div class="accordion-button-content">
-                          <span class="accordion-label">Looking Ahead</span>
+                          <span class="accordion-label">Background</span>
                           <span class="accordion-title">The sandbox paradox & my stance</span>
                         </div>
                       </button>
@@ -1650,14 +1663,10 @@
                           This sandbox requirement doesn't just affect me – it limits choice for every macOS user who might benefit from a different workflow and runs counter to Apple's promise of an open, diverse ecosystem.
                         </p>
                         <p>
-                          I'm optimistic that things can change and have already reached out through Apple's developer channels:
+                          I reached out through Apple's developer channels and asked for a clear exception (or a relaxed sandbox rule) for window managers that need the Accessibility APIs, or for the same rules to apply to everyone. Nothing has changed since, which is why TilesWM is now free and open source (see the Developer's Note above).
                         </p>
-                        <ul>
-                          <li>If Apple creates a clear exception (or relaxes the sandbox rule) for window managers that need Accessibility APIs, I'll submit TilesWM to the Store without hesitation.</li>
-                          <li>If existing non‑sandboxed competitors are required to conform, the playing field will be level again and everyone wins.</li>
-                        </ul>
                         <p class="story-paragraph mb-0">
-                          Until then, I'll continue to distribute TilesWM manually. If you want to follow the progress on this topic, I've opened a discussion thread in the Apple Developer Forums: <a href="https://developer.apple.com/forums/thread/805780" target="_blank" rel="noopener noreferrer">https://developer.apple.com/forums/thread/805780</a>
+                          The original discussion is still available in the Apple Developer Forums: <a href="https://developer.apple.com/forums/thread/805780" target="_blank" rel="noopener noreferrer">https://developer.apple.com/forums/thread/805780</a>
                         </p>
                       </div>
                     </div>
@@ -2055,10 +2064,6 @@
                   <code class="download-hash-code">8fd09d6233b606b5f07ffc881d0d5e506498b29eeb3380f62a68826e18943c50</code>
                 </div>
               </div>
-            </div>
-
-            <div class="download-app-store-notice">
-              <p>TilesWM will be available on the App Store once Apple resolves distribution limitations affecting window management apps like Magnet, Divvy, and BetterSnapTool.</p>
             </div>
 
             <div class="download-steps">
