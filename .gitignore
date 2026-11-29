@@ -18,6 +18,9 @@
 **/Packages/
 **/.swiftpm/xcode/package.xcworkspace
 
+# Local signing settings (see Config/Local.xcconfig.example)
+Config/Local.xcconfig
+
 # App support files
 *.swp
 *.swo

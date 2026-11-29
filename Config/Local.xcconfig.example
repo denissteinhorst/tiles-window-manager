@@ -1,0 +1,6 @@
+// Copy this file to Local.xcconfig (ignored by Git) and enter your team ID
+// to sign local builds with your own Apple Development certificate.
+
+CODE_SIGN_STYLE = Automatic
+CODE_SIGN_IDENTITY = Apple Development
+DEVELOPMENT_TEAM = YOUR_TEAM_ID

@@ -1,0 +1,14 @@
+// Code signing for the TilesWM target.
+//
+// Default: ad-hoc signing ("Sign to Run Locally"). Builds work without an
+// Apple Developer account.
+//
+// To sign with your own team (keeps the Accessibility permission stable
+// across builds), copy Local.xcconfig.example to Local.xcconfig in this
+// folder and enter your team ID. Local.xcconfig is ignored by Git.
+
+CODE_SIGN_STYLE = Manual
+CODE_SIGN_IDENTITY = -
+DEVELOPMENT_TEAM =
+
+#include? "Local.xcconfig"
