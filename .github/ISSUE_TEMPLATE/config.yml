@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Knowledge Base
+    url: https://denissteinhorst.github.io/tiles-window-manager/knowledge-base.html
+    about: Step-by-step guides with screenshots for every feature.

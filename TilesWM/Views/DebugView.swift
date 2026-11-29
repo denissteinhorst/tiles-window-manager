@@ -78,7 +78,7 @@ struct DebugView: View {
             HStack(spacing: 12) {
 
                  Button(LocalizationService.shared.string("debug.feedback_hub")) {
-                    openFeedbackURL("https://github.com/denissteinhorst/tileswm-feedback-hub", label: "Feedback Hub")
+                    openFeedbackURL("https://github.com/denissteinhorst/tiles-window-manager/issues", label: "Feedback Hub")
                 }
                 .controlSize(.small)
                 .help(LocalizationService.shared.string("debug.feedback_hub_help"))
@@ -87,19 +87,19 @@ struct DebugView: View {
                     .frame(height: 16)
 
                 Button(LocalizationService.shared.string("debug.report_bug")) {
-                    openFeedbackURL("https://github.com/denissteinhorst/tileswm-feedback-hub/issues/new?template=bug-report.md", label: "Bug report")
+                    openFeedbackURL("https://github.com/denissteinhorst/tiles-window-manager/issues/new?template=bug_report.md", label: "Bug report")
                 }
                 .controlSize(.small)
                 .help(LocalizationService.shared.string("debug.report_bug_help"))
 
                 Button(LocalizationService.shared.string("debug.request_feature")) {
-                    openFeedbackURL("https://github.com/denissteinhorst/tileswm-feedback-hub/issues/new?template=feature-request.md", label: "Feature request")
+                    openFeedbackURL("https://github.com/denissteinhorst/tiles-window-manager/issues/new?template=feature_request.md", label: "Feature request")
                 }
                 .controlSize(.small)
                 .help(LocalizationService.shared.string("debug.request_feature_help"))
 
                 Button(LocalizationService.shared.string("debug.ask_question")) {
-                    openFeedbackURL("https://github.com/denissteinhorst/tileswm-feedback-hub/discussions/new?category=q-a", label: "Question")
+                    openFeedbackURL("https://github.com/denissteinhorst/tiles-window-manager/issues/new?template=ask-a-question.md", label: "Question")
                 }
                 .controlSize(.small)
                 .help(LocalizationService.shared.string("debug.ask_question_help"))

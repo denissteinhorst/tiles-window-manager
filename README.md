@@ -17,7 +17,7 @@
     <a href="https://denissteinhorst.github.io/tiles-window-manager/"><b>Website</b></a> ·
     <a href="https://denissteinhorst.github.io/tiles-window-manager/knowledge-base.html"><b>Knowledge Base</b></a> ·
     <a href="https://github.com/denissteinhorst/tiles-window-manager/releases/latest"><b>Download</b></a> ·
-    <a href="https://github.com/denissteinhorst/tileswm-feedback-hub"><b>Feedback Hub</b></a>
+    <a href="https://github.com/denissteinhorst/tiles-window-manager/issues"><b>Feedback Hub</b></a>
   </p>
   <h1 align="center">&nbsp;</h1>
 </div>
@@ -306,17 +306,17 @@ TilesWM speaks 21 languages with the help of modern AI translation:
 
 English, Simplified Chinese, Japanese, Spanish, German, French, Korean, Portuguese, Italian, Russian, Dutch, Turkish, Swedish, Polish, Danish, Norwegian, Finnish, Czech, Hungarian, Greek, Arabic
 
-Spotted a phrase that misses the mark or a missing language? The language files live in the [TilesWM Feedback Hub](https://github.com/denissteinhorst/tileswm-feedback-hub). Just open a pull request with your improved translation.
+Spotted a phrase that misses the mark or a missing language? The language files live in [`TilesWM/Locales`](TilesWM/Locales). Just open a pull request with your improved translation.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
 ## Contributing
 
-Found a bug, have a feature idea, or need clarification? Head over to the [TilesWM Feedback Hub](https://github.com/denissteinhorst/tileswm-feedback-hub). Each submission gets reviewed, and high-impact fixes ship first.
+Found a bug, have a feature idea, or need clarification? Open an issue in the [Feedback Hub](https://github.com/denissteinhorst/tiles-window-manager/issues). Each submission gets reviewed, and high-impact fixes ship first. Pull requests are welcome, too.
 
-- [Report a Bug](https://github.com/denissteinhorst/tileswm-feedback-hub/issues/new?template=bug-report.md)
-- [Request a Feature](https://github.com/denissteinhorst/tileswm-feedback-hub/issues/new?template=feature-request.md)
-- [Ask a Question](https://github.com/denissteinhorst/tileswm-feedback-hub/discussions/new?category=q-a)
+- [Report a Bug](https://github.com/denissteinhorst/tiles-window-manager/issues/new?template=bug_report.md)
+- [Request a Feature](https://github.com/denissteinhorst/tiles-window-manager/issues/new?template=feature_request.md)
+- [Ask a Question](https://github.com/denissteinhorst/tiles-window-manager/issues/new?template=ask-a-question.md)
 
   <p align="right">(<a href="#readme-top">back to top</a>)</p>
 

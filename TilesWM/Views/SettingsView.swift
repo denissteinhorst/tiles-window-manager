@@ -491,7 +491,7 @@ class SettingsViewCoordinator {
     private init() {}
 
     @objc func openWebsite() {
-        if let url = URL(string: "https://www.tileswm.app/#faq") {
+        if let url = URL(string: "https://denissteinhorst.github.io/tiles-window-manager/#faq") {
             NSWorkspace.shared.open(url)
             DebugStore.shared.addMessage(
                 source: "SettingsViewCoordinator",
@@ -502,7 +502,7 @@ class SettingsViewCoordinator {
     }
 
     @objc func openFeedbackHub() {
-        if let url = URL(string: "https://github.com/denissteinhorst/tileswm-feedback-hub") {
+        if let url = URL(string: "https://github.com/denissteinhorst/tiles-window-manager/issues") {
             NSWorkspace.shared.open(url)
             DebugStore.shared.addMessage(
                 source: "SettingsViewCoordinator",

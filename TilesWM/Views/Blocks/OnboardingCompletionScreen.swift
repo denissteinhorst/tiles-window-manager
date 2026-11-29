@@ -52,7 +52,7 @@ struct OnboardingCompletionScreen: View {
                     icon: "sparkles",
                     prefix: LocalizationService.shared.string("onboarding.completion.help_prefix"),
                     linkTitle: LocalizationService.shared.string("onboarding.completion.help_link"),
-                    link: "https://www.tileswm.app",
+                    link: "https://denissteinhorst.github.io/tiles-window-manager/",
                     suffix: LocalizationService.shared.string("onboarding.completion.help_suffix")
                 )
 
@@ -60,7 +60,7 @@ struct OnboardingCompletionScreen: View {
                     icon: "person.2.fill",
                     prefix: LocalizationService.shared.string("onboarding.completion.feedback_prefix"),
                     linkTitle: LocalizationService.shared.string("onboarding.completion.feedback_link"),
-                    link: "https://github.com/denissteinhorst/tileswm-feedback-hub",
+                    link: "https://github.com/denissteinhorst/tiles-window-manager/issues",
                     suffix: LocalizationService.shared.string("onboarding.completion.feedback_suffix")
                 )
             }

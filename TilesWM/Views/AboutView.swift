@@ -15,8 +15,8 @@ struct AboutView: View {
     init(profileController: ProfileListViewController) {
         self.profileController = profileController
         self.appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
-        self.productUrl = URL(string: "https://www.tileswm.app")!
-        self.feedbackUrl = URL(string: "https://github.com/denissteinhorst/tileswm-feedback-hub")!
+        self.productUrl = URL(string: "https://denissteinhorst.github.io/tiles-window-manager/")!
+        self.feedbackUrl = URL(string: "https://github.com/denissteinhorst/tiles-window-manager/issues")!
     }
 
     var body: some View {
