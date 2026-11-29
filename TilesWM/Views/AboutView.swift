@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) Denis Steinhorst and TilesWM contributors
+// TilesWM is free software; see LICENSE and ADDITIONAL_TERMS for details.
+
 import SwiftUI
 import AppKit
 import UniformTypeIdentifiers
@@ -132,7 +136,7 @@ private struct CopyrightInfo: View {
                 .font(.system(size: 11, weight: .regular))
                 .foregroundColor(.secondary)
 
-            Text("All Rights Reserved")
+            Text(verbatim: "Licensed under GPL-3.0-or-later")
                 .font(.system(size: 11, weight: .regular))
                 .foregroundColor(.secondary.opacity(0.7))
         }

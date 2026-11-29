@@ -87,7 +87,7 @@ For building from source additionally:
   <br> <br>
 
 1. Download `TilesWM.app.zip` from the [Releases](https://github.com/denissteinhorst/tileswm-app-release/releases) or the [Website](https://denissteinhorst.github.io/tileswm-application/)
-2. Unzip it and drag `TilesWM.app` into your `Applications` folder
+2. Unzip it and drag `TilesWM.app` from the extracted `TilesWM` folder into your `Applications` folder
 3. Open TilesWM. macOS will block the first launch because the app is not signed with an Apple Developer ID. This is expected for a free, open-source app. To allow it once:
    - Open **System Settings → Privacy & Security**, scroll down to the security message about TilesWM, and click **Open Anyway**. Confirm with your password or Touch ID.
    - Or run this in Terminal instead:
@@ -116,7 +116,7 @@ cd tileswm-application
 open TilesWM.xcodeproj
 ```
 
-In Xcode, open **Signing & Capabilities** for the `TilesWM` target and select your own team, or choose a local signing option. Then select the `tileswm` scheme and run it (⌘R).
+Select the `tileswm` scheme and run it (⌘R). The project signs ad-hoc by default, so no Apple Developer account is needed. To sign with your own team instead, copy `Config/Local.xcconfig.example` to `Config/Local.xcconfig` and enter your team ID. This keeps the Accessibility permission stable across rebuilds.
 
 </li>
 </ul>
@@ -213,6 +213,14 @@ TilesWM stores tiles in monitor-local coordinates (0,0 at each display's top-lef
 
 More details: [docs/PerMonitorCoordinateSystem.md](docs/PerMonitorCoordinateSystem.md)
 
+### Release Build
+
+```bash
+./scripts/build-release.sh
+```
+
+Builds a universal Release, seals it with an ad-hoc signature and writes `TilesWM.app.zip` (app, `LICENSE`, `ADDITIONAL_TERMS` and `THIRD_PARTY_NOTICES`) plus its SHA-256 checksum to `build/release/`. Upload that exact ZIP, since every build produces a new checksum.
+
 ### Project Structure
 
 ```
@@ -221,6 +229,7 @@ tileswm-application/
 ├── TilesWM.xcodeproj/    # Xcode project
 ├── Assets/               # App icon & design sources
 ├── docs/                 # Technical documentation
+├── scripts/              # Release build script
 ├── website/              # Product page (GitHub Pages)
 └── FEATURES.md           # Complete feature list
 ```
@@ -282,6 +291,27 @@ Found a bug, have a feature idea, or need clarification? Head over to the [Tiles
 - [Ask a Question](https://github.com/denissteinhorst/tileswm-feedback-hub/discussions/new?category=q-a)
 
   <p align="right">(<a href="#readme-top">back to top</a>)</p>
+
+## License
+
+TilesWM is free and open source software, built by the community, for the community. It is licensed under the [GNU General Public License v3.0 or later](LICENSE) (`GPL-3.0-or-later`) with [additional terms](ADDITIONAL_TERMS) under Section 7 of the GPL.
+
+In short, you may use, study, modify and share TilesWM. If you distribute it or a modified version:
+
+- The complete source code must be available under the same license, so TilesWM and every fork stay open source.
+- Keep the attribution **"Based on TilesWM by Denis Steinhorst"** with a link to this repository in the About window or wherever your version shows its license information.
+- Mark modified versions as different from the original.
+- Use your own name, logo and app icon (see [Trademark](#trademark)).
+
+Third-party components keep their own licenses, listed in [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES).
+
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
+
+## Trademark
+
+The name "TilesWM", the TilesWM logo and the app icon identify the original project and are not covered by the open source license. Forks and modified versions must use a different name, logo and app icon. Saying that your project is "based on TilesWM" is welcome and required by the license. For any other use of the name or logo, please ask first.
+
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
 
 ## Contact
 

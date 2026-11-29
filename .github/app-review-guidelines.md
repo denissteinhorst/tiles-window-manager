@@ -1,3 +1,7 @@
+> Unofficial summary of Apple's App Review Guidelines in our own words, kept as a
+> development checklist. It is not Apple's text and may be outdated. The official
+> guidelines are at https://developer.apple.com/app-store/review/guidelines/.
+
 # Before You Submit (Pre-Submission Checks)
 
 - Test your app thoroughly: no crashes, no blocking bugs
@@ -8,7 +12,6 @@
 - In review notes, explain any non-obvious features, flows, or in-app purchases
 - Remove placeholder content, stub pages, or skeleton UIs
 - Verify compliance with all related guides (Design, APIs, Marketing, etc.)
-- Apple Developer
 
 ## 1. Safety
 
@@ -20,7 +23,6 @@
 - No pornography or overt sexual content
 - No inflammatory religious commentary or mis-quoting religious texts
 - No false, deceptive, or prank features (e.g. “fake location tracker”)
-- Apple Developer
 
 ### 1.2 User-Generated Content (UGC)
 
@@ -32,7 +34,6 @@ If your app allows users to submit content:
 - Must publish valid contact information
 - Apps dominated by explicit, bullying, or “hot-or-not” content are disallowed
 - If external content may include “NSFW,” it must be hidden by default and only shown after user opt-in
-- Apple Developer
 
 ### 1.3 Kids Category (if targeting children)
 
@@ -41,7 +42,6 @@ If your app allows users to submit content:
 - Cannot send identifiable or device info to third parties
 - Limit analytics and ad collection to non-identifiable data; no IDFA from kids
 - Ads must follow safe practices, be age-appropriate, and human reviewed
-- Apple Developer
 
 ### 1.4 Physical Harm & Health
 
@@ -49,26 +49,22 @@ If your app allows users to submit content:
 - Drug dosage calculators require verified backing or regulatory approval
 - Apps must not encourage use of illegal drugs, excessive alcohol, or tobacco
 - Must not promote physically risky behaviors (e.g. “challenges” encouraging harm)
-- Apple Developer
 
 ### 1.5 Developer Information
 
 - App & support pages must provide reliable contact methods
 - Passes (Wallet passes) must include valid contact and correct certificates
-- Apple Developer
 
 ### 1.6 Data Security
 
 - Collected user data must be stored securely
 - Prevent unauthorized access, disclosure, or misuse
 - Third-party SDKs or analytics must follow same security rules
-- Apple Developer
 
 ### 1.7 Reporting Criminal Activity
 
 - Apps for crime reporting must involve local law enforcement
 - Only allowed in jurisdictions where law enforcement is active
-- Apple Developer
 
 ## 2. Performance
 
@@ -78,14 +74,12 @@ If your app allows users to submit content:
 - Demo mode or test accounts must show full features
 - Crash-prone, broken, or partial apps will be rejected
 - In-app purchases must be live, visible, functional, and testable by reviewers
-- Apple Developer
 
 ### 2.2 Beta / Test Versions
 
 - Betas or trials should be done via TestFlight
 - TestFlight builds must comply with guidelines too
 - You cannot exchange TestFlight access for payments or incentives
-- Apple Developer
 
 ### 2.3 Metadata Accuracy
 
@@ -98,7 +92,6 @@ If your app allows users to submit content:
 - Use correct age rating; no misleading or disallowed words in metadata
 - New features must be described in “What’s New” notes
 - In-app events metadata must match actual events and be accurate
-- Apple Developer
 
 ### 2.4 Hardware & System Compatibility
 
@@ -109,7 +102,6 @@ If your app allows users to submit content:
 - Apps must run on the current OS, avoid deprecated or optional technologies
 - No modifying system settings or requiring restarts for normal use
 - No auto-launch, no continuous background processes after quit, no hidden code execution
-- Apple Developer
 
 ### 2.5 Software & APIs
 
@@ -132,7 +124,6 @@ If your app allows users to submit content:
 - Ads should only appear in main app binary (not in extensions, widgets, keyboards)
 - Targeting based on sensitive data (health, classroom, kids) is disallowed unless explicit consent
 - Ads must show clearly, allow easy dismissal, disclose targeting parameters and opt-out
-- Apple Developer
 
 ## 3. Business / Monetization
 
@@ -157,7 +148,6 @@ If your app allows users to submit content:
 - Reader apps (e.g. books, audio, video) may allow external account access under rules
 - Apps that offer NFT-based features may display NFTs but not use external purchase mechanisms
 - Hardware-required features can unlock without IAP only in limited cases and must still offer IAP path
-- Apple Developer
 
 ### 3.2 Other Business Considerations
 
@@ -168,7 +158,6 @@ If your app allows users to submit content:
 - Financial service apps must be from legitimate institutions with correct licenses
 - Apps for personal loans must fully disclose APR, terms, and abide by limits
 - Review or manipulate visibility rankings only through permitted methods
-- Apple Developer
 
 ## 4. Design & UX
 
@@ -177,7 +166,6 @@ If your app allows users to submit content:
 - Do not clone other apps, UI, or themes
 - Do not impersonate other services, or mislead users
 - Violations may result in removal from Developer Program
-- Apple Developer
 
 ### 4.2 Minimum Functionality
 
@@ -186,14 +174,12 @@ If your app allows users to submit content:
 - If additional downloads are needed at launch, disclose size and ask consent
 - Apps based on templates: must add meaningful custom behavior
 - Remote desktop or streaming client apps: must be properly constrained per guidelines
-- Apple Developer
 
 ### 4.3 Spam / App Store Fraud
 
 - Don’t create many versions of the same app under different bundle IDs
 - Avoid flooding categories with minimal-difference apps
 - Do not try to manipulate visibility via fake reviews or other tricks
-- Apple Developer
 
 ### 4.4 Extensions (e.g. keyboards, Safari, etc.)
 
@@ -202,7 +188,6 @@ If your app allows users to submit content:
 - Extensions cannot contain ads or IAPs
 - Keyboard extensions: must provide typing, not launch external apps or hijack UI
 - Safari extensions: must run in modern Safari, not interfere with UI, no malicious behavior
-- Apple Developer
 
 ### 4.5 Apple Services & APIs
 
@@ -216,7 +201,6 @@ If your app allows users to submit content:
 - No references to non-Apple platforms unless justified
 - Apple Pay: full, correct disclosure of terms, renewal, cancellation, charges
 - Do not monetize built-in OS features (camera, push, iCloud APIs, etc.)
-- Apple Developer
 
 ### 4.6 Mini Apps, Chatbots, Emulators, Plugins
 
@@ -225,27 +209,23 @@ If your app allows users to submit content:
 - Cannot expose native APIs unless approved
 - You must index and provide metadata for embedded software
 - App must use the age rating of the most restrictive content included
-- Apple Developer
 
 ### 4.7 Login / Authentication
 
 - If offering social / third-party login (Facebook, Google, etc.), also offer an alternative login method
 - Third-party login must limit data collected (name, email) and allow privacy (e.g. hide email)
 - No tracking via social login data without explicit consent
-- Apple Developer
 
 ### 4.8 Apple Pay & Transactions
 
 - All purchase terms (renewal, charges, cancellation) must be clear before payment
 - Use correct Apple Pay UI & branding
 - Recurring payments via Apple Pay must disclose term, cancellation, billing, etc.
-- Apple Developer
 
 ### 4.9 Monetization of Built-in Features
 
 - You cannot charge for or gate OS-native capabilities (e.g. camera, gyroscope, screen time)
 - No monetization of Apple services (iCloud, Apple Music access) unless allowed under licensing
-- Apple Developer
 
 ## 5. Legal, Privacy & Intellectual Property
 
@@ -254,7 +234,6 @@ If your app allows users to submit content:
 - The app must obey local laws in all regions it is distributed
 - Apps promoting criminal or reckless acts will be rejected
 - Severe violations (trafficking, child exploitation) may trigger authority notifications
-- Apple Developer
 
 ### 5.1 Privacy & Data Handling
 
@@ -293,7 +272,6 @@ If your app allows users to submit content:
 - Must follow COPPA / GDPR or regional laws regarding children’s data
 - Parental consent and stricter limitations apply
 
-- Apple Developer
 
 ### 5.2 Intellectual Property & Content Rights
 
@@ -306,13 +284,11 @@ If your app allows users to submit content:
 - Do not replicate Apple products or UI too closely
 - No use of Apple emoji outside approved contexts
 - For Apple Music or iTunes content, display the proper links and attribution
-- Apple Developer
 
 ### 5.3 Games, Gambling & Lotteries
 
 - Must follow applicable regulation for gambling or financial games
 - Many types of betting or speculative services are disallowed unless properly licensed
-- Apple Developer
 
 ### 5.5 Mobile Device Management (MDM)
 
@@ -320,7 +296,6 @@ If your app allows users to submit content:
 - MDM apps must declare data use clearly in interface
 - Prohibited from selling or disclosing user device/app data to third parties
 - Configuration profiles must conform to privacy and usage rules
-- Apple Developer
 
 ### 5.6 Developer Code of Conduct & Trust
 
@@ -331,7 +306,6 @@ If your app allows users to submit content:
 - Responses to App Store reviews must remain on point—not marketing or spam
 - Use the official API to prompt ratings, not custom review funnels
 - Maintain account identity and business transparency
-- Apple Developer
 
 ## After Submission & Review Process
 

@@ -292,7 +292,7 @@
               <div
                 class="small system-requirements mt-4 mb-5"
               >
-                  <a href="https://github.com/denissteinhorst/tileswm-feedback-hub/releases" target="_blank" rel="noopener noreferrer">v1.0.2</a> • macOS 15+ • <button type="button" class="homebrew-link" data-homebrew-trigger aria-controls="homebrewModal" aria-haspopup="dialog">Install via homebrew</button>
+                  <a href="https://github.com/denissteinhorst/tileswm-feedback-hub/releases" target="_blank" rel="noopener noreferrer">v1.0.2</a> • macOS 15+ • Free &amp; open source
               </div>
             </div>
 
@@ -1604,12 +1604,15 @@
                           Unfortunately, a sandbox blocks access to the Accessibility (AX) APIs that a window manager must use – without them Tiles WM can't move or resize other windows, nor listen for global hot-keys.
                         </p>
                         <p>
-                          Because I refuse to ship a crippled product, I'm distributing Tiles WM outside the Store, for now. The binary is:
+                          Because I refuse to ship a crippled product, I'm distributing Tiles WM outside the Store, for now. The app is:
                         </p>
                         <p>
-                          <span class="story-feature">✓ Signed with my Developer ID</span>
-                          <span class="story-feature">✓ Notarized by Apple</span>
-                          <span class="story-feature">✓ Clean on <a href="https://www.virustotal.com/gui/url/a969be31accf3b79b332391f5737a37256cef255582932abec8ea3b540f6cb74" target="_blank" rel=“noopener noreferrer“>VirusTotal</a></span>
+                          <span class="story-feature">✓ Free and open source</span>
+                          <span class="story-feature">✓ Built from the public source code</span>
+                          <span class="story-feature">✓ Published with a SHA-256 checksum</span>
+                        </p>
+                        <p>
+                          It is not signed with an Apple Developer ID, so macOS asks you to confirm the first launch once.
                         </p>
                       </div>
                     </div>
@@ -1914,7 +1917,7 @@
       <div class="footer-bottom">
         <div class="container-xxl">
           <div class="footer-bottom__inner small">
-            <span class="footer-copy">© <span id="year"></span> Denis Steinhorst. All rights reserved.</span>
+            <span class="footer-copy">© <span id="year"></span> Denis Steinhorst. Licensed under <a href="https://github.com/denissteinhorst/tileswm-application/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">GPL-3.0-or-later</a>.</span>
             <a href="imprint.html" class="footer-imprint">Imprint</a>
           </div>
         </div>
@@ -2027,14 +2030,14 @@
             <div class="download-security-notice">
               <i class="bi bi-shield-check"></i>
               <div class="download-security-content">
-                <h4>Verified and secure</h4>
+                <h4>Free, open source and unsigned</h4>
                 <p>
-                  Signed with Apple Developer ID, notarized by Apple, and <a href="https://www.virustotal.com/gui/url/a969be31accf3b79b332391f5737a37256cef255582932abec8ea3b540f6cb74" target="_blank" rel="noopener noreferrer">verified by VirusTotal</a>.
-                  Only download from this page, GitHub releases, or the official Homebrew formula.
+                  TilesWM is not signed with an Apple Developer ID, so macOS blocks the first launch once (see step 2 below).
+                  Only download from this page or the GitHub releases, and compare the checksum below if you want to verify the file.
                 </p>
                 <div class="download-hash-inline">
                   <div class="download-hash-label">SHA256</div>
-                  <code class="download-hash-code">c9f5862712d0f684514e2b339408e8878f4a9bf136d12f7bf653adb6e236cca9</code>
+                  <code class="download-hash-code">6150004d206d30d5327f4124982dc44b2e573bd0685a87928067d702911163ec</code>
                 </div>
               </div>
             </div>
@@ -2055,12 +2058,19 @@
               <div class="download-step">
                 <div class="download-step-number">2</div>
                 <div class="download-step-content">
-                  <h5>Launch and follow the onboarding</h5>
-                  <p>Open TilesWM and follow the setup guide to enable window management.</p>
+                  <h5>Allow the first launch</h5>
+                  <p>Open TilesWM once. When macOS blocks it, go to System Settings → Privacy &amp; Security and click “Open Anyway”. Alternatively run <code>xattr -dr com.apple.quarantine /Applications/TilesWM.app</code> in Terminal.</p>
                 </div>
               </div>
               <div class="download-step">
                 <div class="download-step-number">3</div>
+                <div class="download-step-content">
+                  <h5>Follow the onboarding</h5>
+                  <p>Follow the setup guide and grant Accessibility permission to enable window management.</p>
+                </div>
+              </div>
+              <div class="download-step">
+                <div class="download-step-number">4</div>
                 <div class="download-step-content">
                   <h5>Start organizing</h5>
                   <p>Adjust everything to your needs, enjoy TilesWM.</p>
@@ -2083,8 +2093,8 @@
       <div class="modal-dialog modal-dialog-centered homebrew-modal-dialog">
         <div class="modal-content">
           <div class="modal-body">
-            <h3 class="homebrew-modal-title" id="homebrewModalTitle">Install via Homebew</h3>
-            <p class="homebrew-modal-subtitle">To install TilesWM, run the followinh command in your terminal:</p>
+            <h3 class="homebrew-modal-title" id="homebrewModalTitle">Install via Homebrew</h3>
+            <p class="homebrew-modal-subtitle">To install TilesWM, run the following command in your terminal:</p>
             <div class="homebrew-command-group">
               <div class="input-group homebrew-input-group">
                 <span class="input-group-text homebrew-input-prefix" aria-hidden="true">$</span>

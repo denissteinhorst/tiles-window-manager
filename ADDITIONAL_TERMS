@@ -1,0 +1,41 @@
+TilesWM: Additional Terms under Section 7 of the GNU GPL v3
+============================================================
+
+TilesWM is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option)
+any later version (see LICENSE).
+
+As permitted by Section 7 of the GNU GPL v3, the following additional
+terms apply to TilesWM and to every work based on it.
+
+
+1. Author attribution (Section 7(b))
+
+   Any conveyed version of TilesWM, modified or unmodified, must preserve
+   the following attribution in its Appropriate Legal Notices, for example
+   in an "About" window or wherever the program shows its copyright and
+   license information:
+
+       Based on TilesWM by Denis Steinhorst
+       https://github.com/denissteinhorst/tileswm-application
+
+   All existing copyright notices in the source code and documentation
+   must be preserved as well.
+
+
+2. Marking of modified versions (Section 7(c))
+
+   Modified versions must be marked in a reasonable way as different from
+   the original version, and must not be presented as the original
+   TilesWM or as published by its author.
+
+
+3. Name and logo (Section 7(e))
+
+   This license grants no rights to use the name "TilesWM" or the TilesWM
+   logo and app icon as trade names, trademarks or service marks.
+   Modified versions must therefore be distributed under a different name
+   and with a different logo and app icon, unless Denis Steinhorst has
+   given written permission. Stating that a work is based on TilesWM, as
+   required by term 1, is permitted.
