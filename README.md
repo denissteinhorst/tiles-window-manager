@@ -83,28 +83,29 @@ For building from source additionally:
 <br>
 <ul>
 <li>
-  <b>Option A) Install via Homebrew (recommended)</b>
-
-```bash
-brew install --cask denissteinhorst/tap/tileswm
-```
-
-</li>
-  <br>
-<li>
-  <b>Option B) Download manually</b>
+  <b>Option A) Download manually (recommended)</b>
   <br> <br>
 
 1. Download `TilesWM.app.zip` from the [Releases](https://github.com/denissteinhorst/tileswm-app-release/releases) or the [Website](https://denissteinhorst.github.io/tileswm-application/)
 2. Unzip it and drag `TilesWM.app` into your `Applications` folder
-3. Launch TilesWM and follow the onboarding to enable window management
+3. Open TilesWM. macOS will block the first launch because the app is not signed with an Apple Developer ID. This is expected for a free, open-source app. To allow it once:
+   - Open **System Settings → Privacy & Security**, scroll down to the security message about TilesWM, and click **Open Anyway**. Confirm with your password or Touch ID.
+   - Or run this in Terminal instead:
 
-The binary is signed with an Apple Developer ID, notarized by Apple and clean on [VirusTotal](https://www.virustotal.com/gui/url/a969be31accf3b79b332391f5737a37256cef255582932abec8ea3b540f6cb74). Only download from the website, GitHub releases, or the official Homebrew formula.
+     ```bash
+     xattr -dr com.apple.quarantine /Applications/TilesWM.app
+     ```
+
+4. Follow the onboarding to grant Accessibility permission
+
+Only download from the [Releases](https://github.com/denissteinhorst/tileswm-app-release/releases) or the [Website](https://denissteinhorst.github.io/tileswm-application/).
+
+Homebrew installation is planned and will be listed here once available.
 
 </li>
   <br>
 <li>
-  <b>Option C) Build from source</b>
+  <b>Option B) Build from source</b>
 
 ```bash
 git clone https://github.com/denissteinhorst/tileswm-application.git
@@ -115,7 +116,7 @@ cd tileswm-application
 open TilesWM.xcodeproj
 ```
 
-Select the `tileswm` scheme and run it (⌘R).
+In Xcode, open **Signing & Capabilities** for the `TilesWM` target and select your own team, or choose a local signing option. Then select the `tileswm` scheme and run it (⌘R).
 
 </li>
 </ul>
