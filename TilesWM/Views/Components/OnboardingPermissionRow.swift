@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) Denis Steinhorst and TilesWM contributors
+// TilesWM is free software; see LICENSE and ADDITIONAL_TERMS for details.
+
 import SwiftUI
 
 /// OnboardingPermissionRow presents a single permission call-to-action with status, help, and skip handling.
