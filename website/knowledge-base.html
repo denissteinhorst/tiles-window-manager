@@ -1,0 +1,3005 @@
+<!DOCTYPE html>
+<html lang="en" class="guides-page">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="TilesWM Knowledge Base - Step-by-step walkthroughs for every feature. Learn how to set up, configure, and master TilesWM window manager for macOS."
+    />
+    <link rel="canonical" href="https://denissteinhorst.github.io/tileswm-application/knowledge-base.html" />
+    <meta name="robots" content="index, follow" />
+    <meta name="author" content="Denis Steinhorst" />
+    <meta
+      property="og:title"
+      content="TilesWM Knowledge Base — Visual Walkthroughs"
+    />
+    <meta
+      property="og:description"
+      content="Step-by-step visual knowledge base articles for mastering TilesWM. Learn onboarding, profile creation, settings, and advanced features."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://denissteinhorst.github.io/tileswm-application/knowledge-base.html" />
+    <meta property="og:site_name" content="TilesWM" />
+    <meta
+      property="og:image"
+      content="https://denissteinhorst.github.io/tileswm-application/assets/denis-steinhorst.256x256.jpg"
+    />
+    <meta property="og:image:width" content="256" />
+    <meta property="og:image:height" content="256" />
+    <meta
+      property="og:image:alt"
+      content="TilesWM knowledge base and tutorials"
+    />
+    <meta property="og:locale" content="en_US" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="TilesWM Knowledge Base — Visual Walkthroughs"
+    />
+    <meta
+      name="twitter:description"
+      content="Step-by-step visual knowledge base articles for mastering TilesWM. Learn onboarding, profile creation, settings, and advanced features."
+    />
+    <meta
+      name="twitter:image"
+      content="https://denissteinhorst.github.io/tileswm-application/assets/denis-steinhorst.256x256.jpg"
+    />
+    <meta
+      name="twitter:image:alt"
+      content="TilesWM knowledge base and tutorials"
+    />
+    <meta name="apple-mobile-web-app-title" content="TilesWM Knowledge Base" />
+    <title>TilesWM Knowledge Base — Visual Walkthroughs</title>
+
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="assets/favicon-light.svg"
+      media="(prefers-color-scheme: light)"
+    />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="assets/favicon-dark.svg"
+      media="(prefers-color-scheme: dark)"
+    />
+    <link rel="icon" type="image/svg+xml" href="assets/favicon-light.svg" />
+
+    <!-- Bootstrap CSS -->
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+    />
+
+    <!-- Bootstrap Icons -->
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css"
+    />
+
+    <!-- AOS (Animate On Scroll) CSS -->
+    <link href="https://unpkg.com/aos@2.3.4/dist/aos.css" rel="stylesheet" />
+
+    <script>
+      // Mark JS-enabled as early as possible to avoid any flash of fallback copy
+      (function () {
+        try {
+          document.documentElement.classList.add("js");
+        } catch (e) {}
+      })();
+    </script>
+    <script>
+      (function () {
+        try {
+          var storedTheme = localStorage.getItem("tileswm-theme");
+          if (storedTheme === "dark" || storedTheme === "light") {
+            document.documentElement.setAttribute("data-theme", storedTheme);
+          }
+        } catch (error) {
+          // localStorage may be disabled
+        }
+      })();
+    </script>
+
+    <!-- App Styles -->
+    <link rel="stylesheet" href="style.css" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        "name": "TilesWM Knowledge Base",
+        "url": "https://denissteinhorst.github.io/tileswm-application/knowledge-base.html",
+        "description": "Step-by-step visual knowledge base articles for mastering TilesWM window manager for macOS. Learn onboarding, profile creation, settings, and advanced features.",
+        "isPartOf": {
+          "@type": "WebSite",
+          "name": "TilesWM",
+          "url": "https://denissteinhorst.github.io/tileswm-application/"
+        },
+        "about": {
+          "@type": "SoftwareApplication",
+          "name": "TilesWM",
+          "operatingSystem": "macOS 15 Sequoia or later",
+          "applicationCategory": "ProductivityApplication"
+        }
+      }
+    </script>
+  </head>
+  <body class="badges-ready">
+    <header>
+      <nav class="navbar navbar-expand-lg" aria-label="Primary navigation">
+        <div class="container-xxl">
+          <a class="navbar-brand fw-semibold" href="index.html">
+            <span class="brand-logo theme-switch" aria-hidden="true">
+              <img
+                class="brand-logo-img theme-light"
+                src="assets/TilesWmAppIcon_light.png"
+                alt=""
+              />
+              <img
+                class="brand-logo-img theme-dark"
+                src="assets/TilesWmAppIcon_dark.png"
+                alt=""
+              />
+            </span>
+            <span class="brand-copy">
+              <span class="brand-full">Tiles: Window Manager</span>
+              <span class="brand-short">TilesWM</span>
+              <span class="navbar-brand-subtitle"> — for macOS</span>
+            </span>
+          </a>
+          <button
+            class="navbar-toggler d-lg-none"
+            type="button"
+            data-bs-toggle="offcanvas"
+            data-bs-target="#navOffcanvas"
+            aria-controls="navOffcanvas"
+            aria-label="Toggle navigation"
+          >
+            <span class="navbar-toggler-icon"></span>
+          </button>
+          <div class="collapse navbar-collapse d-none d-lg-flex" id="navMain">
+            <ul class="navbar-nav ms-auto mb-2 mb-lg-0 align-items-lg-center">
+              <li class="nav-item">
+                <a
+                  class="nav-link"
+                  href="index.html#comparison"
+                  data-text="Comparison"
+                  >Comparison</a
+                >
+              </li>
+              <li class="nav-item">
+                <a
+                  class="nav-link"
+                  href="index.html#user-stories"
+                  data-text="User Stories"
+                  >User Stories</a
+                >
+              </li>
+              <li class="nav-item">
+                <a
+                  class="nav-link"
+                  href="index.html#features"
+                  data-text="Feature-Overview"
+                  >Feature-Overview</a
+                >
+              </li>
+              <li class="nav-item">
+                <a class="nav-link" href="index.html#faq" data-text="FAQ"
+                  >FAQ</a
+                >
+              </li>
+              <li class="nav-item">
+                <a
+                  class="nav-link"
+                  href="index.html#resources"
+                  data-text="Resources"
+                  >Resources</a
+                >
+              </li>
+              <li class="nav-item">
+                <a
+                  class="nav-link"
+                  href="index.html#app-store-availability"
+                  data-text="App Store"
+                  >App Store</a
+                >
+              </li>
+              <li class="nav-item">
+                <a
+                  class="nav-link"
+                  href="index.html#support"
+                  data-text="Support"
+                  >Support</a
+                >
+              </li>
+              <li class="nav-item ms-lg-2">
+                <a
+                  class="btn btn-primary btn-xs"
+                  href="#download"
+                  role="button"
+                  data-download-modal="true"
+                  data-download-url="https://github.com/denissteinhorst/tileswm-app-release/releases/download/1.0.2/TilesWM.app.zip"
+                  ><i class="bi bi-apple me-1" aria-hidden="true"></i
+                  >Download</a
+                >
+              </li>
+            </ul>
+          </div>
+        </div>
+      </nav>
+
+      <!-- Bootstrap Offcanvas for Mobile -->
+      <div
+        class="offcanvas offcanvas-end d-lg-none"
+        tabindex="-1"
+        id="navOffcanvas"
+        aria-labelledby="navOffcanvasLabel"
+      >
+        <div class="offcanvas-header">
+          <h5 class="offcanvas-title" id="navOffcanvasLabel">Menu</h5>
+          <button
+            type="button"
+            class="btn-close"
+            data-bs-dismiss="offcanvas"
+            aria-label="Close"
+          ></button>
+        </div>
+        <div class="offcanvas-body">
+          <ul class="navbar-nav">
+            <li class="nav-item">
+              <a
+                class="nav-link"
+                href="index.html#comparison"
+                data-bs-dismiss="offcanvas"
+                >Comparison</a
+              >
+            </li>
+            <li class="nav-item">
+              <a
+                class="nav-link"
+                href="index.html#user-stories"
+                data-bs-dismiss="offcanvas"
+                >User Stories</a
+              >
+            </li>
+            <li class="nav-item">
+              <a
+                class="nav-link"
+                href="index.html#features"
+                data-bs-dismiss="offcanvas"
+                >Feature-Overview</a
+              >
+            </li>
+            <li class="nav-item">
+              <a
+                class="nav-link"
+                href="index.html#faq"
+                data-bs-dismiss="offcanvas"
+                >FAQ</a
+              >
+            </li>
+            <li class="nav-item">
+              <a
+                class="nav-link"
+                href="index.html#resources"
+                data-bs-dismiss="offcanvas"
+                >Resources</a
+              >
+            </li>
+            <li class="nav-item">
+              <a
+                class="nav-link"
+                href="index.html#app-store-availability"
+                data-bs-dismiss="offcanvas"
+                >App Store</a
+              >
+            </li>
+            <li class="nav-item">
+              <a
+                class="nav-link"
+                href="index.html#support"
+                data-bs-dismiss="offcanvas"
+                >Support</a
+              >
+            </li>
+            <li class="nav-item mt-3">
+              <a
+                class="btn btn-primary w-100"
+                href="#download"
+                data-bs-dismiss="offcanvas"
+                data-download-modal="true"
+                data-download-url="https://github.com/denissteinhorst/tileswm-app-release/releases/download/1.0.2/TilesWM.app.zip"
+                >Download</a
+              >
+            </li>
+          </ul>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <!-- Apple-like Header for Knowledge Base Page -->
+      <section class="guides-hero">
+        <div class="container-xxl">
+          <div class="row">
+            <div class="col-lg-10 mx-auto text-center">
+              <h1 class="guides-hero__title">
+                Your One-Stop Reference for TilesWM
+              </h1>
+              <p class="guides-hero__lead">
+                From onboarding basics to advanced debug techniques, every topic
+                is presented with brief, actionable text paired with clear
+                visuals. Find the answer you need without wading through
+                unnecessary fluff.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tour Navigation Grid -->
+      <section class="section-spacing" id="tour-navigation">
+        <div class="container-xxl">
+          <div class="tour-navigation-grid">
+            <!-- 0. Onboarding -->
+            <div class="tour-nav-card" data-aos="fade-up" data-aos-delay="0">
+              <div class="tour-nav-card__header">
+                <div class="tour-nav-card__icon">
+                  <i class="bi bi-rocket-takeoff"></i>
+                </div>
+                <div class="tour-nav-card__content">
+                  <h2 class="tour-nav-card__title">
+                    <a href="#tour-onboarding">0. Onboarding</a>
+                  </h2>
+                  <p class="tour-nav-card__desc">
+                    Get up and running in minutes
+                  </p>
+                </div>
+              </div>
+              <ul class="tour-nav-card__list">
+                <li>
+                  <a href="#onboarding-prerequisites">0.1 Prerequisites</a>
+                </li>
+                <li>
+                  <a href="#onboarding-accessibility"
+                    >0.2 Accessibility Permissions</a
+                  >
+                </li>
+                <li><a href="#onboarding-autostart">0.3 Autostart</a></li>
+                <li>
+                  <a href="#onboarding-notifications">0.4 Notifications</a>
+                </li>
+                <li>
+                  <a href="#onboarding-first-profile">0.5 Your First Profile</a>
+                </li>
+                <li><a href="#onboarding-using">0.6 Using TilesWM</a></li>
+              </ul>
+            </div>
+
+            <!-- 1. Context Menu -->
+            <div class="tour-nav-card" data-aos="fade-up" data-aos-delay="50">
+              <div class="tour-nav-card__header">
+                <div class="tour-nav-card__icon">
+                  <i class="bi bi-list-ul"></i>
+                </div>
+                <div class="tour-nav-card__content">
+                  <h2 class="tour-nav-card__title">
+                    <a href="#tour-context-menu">1. Context Menu</a>
+                  </h2>
+                  <p class="tour-nav-card__desc">Quick access from menu bar</p>
+                </div>
+              </div>
+              <ul class="tour-nav-card__list">
+                <li><a href="#context-menu-overview">1.1 Overview</a></li>
+                <li>
+                  <a href="#context-menu-quick-access">1.2 Quick Access</a>
+                </li>
+                <li>
+                  <a href="#context-menu-status-awareness"
+                    >1.3 Status Awareness</a
+                  >
+                </li>
+                <li>
+                  <a href="#context-menu-permission-status"
+                    >1.4 Permission Status</a
+                  >
+                </li>
+                <li><a href="#context-menu-shortcuts">1.5 Shortcuts</a></li>
+                <li><a href="#context-menu-information">1.6 Information</a></li>
+                <li><a href="#context-menu-navigation">1.7 Navigation</a></li>
+              </ul>
+            </div>
+
+            <!-- 2. Settings -->
+            <div class="tour-nav-card" data-aos="fade-up" data-aos-delay="100">
+              <div class="tour-nav-card__header">
+                <div class="tour-nav-card__icon">
+                  <i class="bi bi-sliders"></i>
+                </div>
+                <div class="tour-nav-card__content">
+                  <h2 class="tour-nav-card__title">
+                    <a href="#tour-settings">2. Settings</a>
+                  </h2>
+                  <p class="tour-nav-card__desc">Personalize your experience</p>
+                </div>
+              </div>
+              <ul class="tour-nav-card__list">
+                <li><a href="#settings-language">2.1 Language & Region</a></li>
+                <li><a href="#settings-input">2.2 Input</a></li>
+                <li>
+                  <a href="#settings-shortcuts">2.3 Keyboard Shortcuts</a>
+                </li>
+                <li>
+                  <a href="#settings-appearance">2.4 Color and Appearance</a>
+                </li>
+                <li><a href="#settings-debug">2.5 Debug Mode</a></li>
+                <li>
+                  <a href="#settings-reset-general"
+                    >2.6 Reset general settings</a
+                  >
+                </li>
+                <li>
+                  <a href="#settings-reset-profiles">2.7 Reset profile data</a>
+                </li>
+                <li>
+                  <a href="#settings-reset-everything"
+                    >2.8 Reset everything (wipe)</a
+                  >
+                </li>
+                <li>
+                  <a href="#settings-graduation-icon">2.9 The Graduation-Cap</a>
+                </li>
+              </ul>
+            </div>
+
+            <!-- 3. Profiles -->
+            <div class="tour-nav-card" data-aos="fade-up" data-aos-delay="150">
+              <div class="tour-nav-card__header">
+                <div class="tour-nav-card__icon">
+                  <i class="bi bi-collection"></i>
+                </div>
+                <div class="tour-nav-card__content">
+                  <h2 class="tour-nav-card__title">
+                    <a href="#tour-profiles">3. Profiles</a>
+                  </h2>
+                  <p class="tour-nav-card__desc">Create and manage layouts</p>
+                </div>
+              </div>
+              <ul class="tour-nav-card__list">
+                <li><a href="#profiles-creating">3.1 Creating Profiles</a></li>
+                <li><a href="#profiles-auto-mapping">3.2 Auto Mapping</a></li>
+                <li><a href="#profiles-editor">3.3 Profile Editor</a></li>
+                <li><a href="#profiles-options">3.4 Profile Options</a></li>
+                <li><a href="#profiles-deleting">3.5 Deleting Profiles</a></li>
+                <li><a href="#profiles-sorting">3.6 Sorting Profiles</a></li>
+              </ul>
+            </div>
+
+            <!-- 4. Backup & Restore -->
+            <div class="tour-nav-card" data-aos="fade-up" data-aos-delay="200">
+              <div class="tour-nav-card__header">
+                <div class="tour-nav-card__icon">
+                  <i class="bi bi-arrow-repeat"></i>
+                </div>
+                <div class="tour-nav-card__content">
+                  <h2 class="tour-nav-card__title">
+                    <a href="#tour-backup">4. Backup & Restore</a>
+                  </h2>
+                  <p class="tour-nav-card__desc">Protect your configurations</p>
+                </div>
+              </div>
+              <ul class="tour-nav-card__list">
+                <li><a href="#backup-overview">4.1 Overview</a></li>
+                <li><a href="#backup-creating">4.2 Creating Backups</a></li>
+                <li><a href="#backup-restoring">4.3 Restoring Backups</a></li>
+              </ul>
+            </div>
+
+            <!-- 5. Debug -->
+            <div class="tour-nav-card" data-aos="fade-up" data-aos-delay="250">
+              <div class="tour-nav-card__header">
+                <div class="tour-nav-card__icon">
+                  <i class="bi bi-bug"></i>
+                </div>
+                <div class="tour-nav-card__content">
+                  <h2 class="tour-nav-card__title">
+                    <a href="#tour-debug">5. Debug</a>
+                  </h2>
+                  <p class="tour-nav-card__desc">Advanced troubleshooting</p>
+                </div>
+              </div>
+              <ul class="tour-nav-card__list">
+                <li><a href="#debug-overview">5.1 Debug Overview</a></li>
+                <li><a href="#debug-advanced">5.2 Advanced Debugging</a></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Visual Tours Section -->
+      <section id="visual-tours" class="section-spacing tour-guides">
+        <div class="container-xxl">
+          <article
+            id="tour-onboarding"
+            class="tour-guide"
+            data-tour="onboarding"
+            data-aos="fade-up"
+          >
+            <span class="tour-guide-badge">Onboarding</span>
+            <div class="tour-guide-header">
+              <h3 class="tour-guide-title">Welcome home</h3>
+              <p class="tour-guide-lead">
+                From the moment you launch TilesWM, a guided journey takes you
+                from first steps to perfectly organized windows. Every
+                permission, every setting—explained clearly and granted
+                effortlessly.
+              </p>
+            </div>
+            <div class="tour-guide-steps">
+              <!-- Prerequisites Section -->
+              <div class="tour-section" id="onboarding-prerequisites">
+                <div class="tour-section-header">
+                  <h4 class="tour-section-title">0.1 Prerequisites</h4>
+                  <p class="tour-section-desc">
+                    The things you see when launching TilesWM the first time
+                  </p>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/0-app-start.png"
+                      alt="TilesWM welcome screen at first launch"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <h5>Launch and follow the onboarding</h5>
+                    <p>
+                      Open TilesWM and follow the setup guide to enable window
+                      management.
+                    </p>
+                    >
+                    <h4>First things first</h4>
+                    <p>
+                      Launch TilesWM for the first time. The welcome screen
+                      greets you with a clean, focused interface that sets the
+                      tone for everything ahead.
+                    </p>
+
+                    <p>Adjust everything to your needs, enjoy TilesWM.</p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/0-app-start-language-select.png"
+                      alt="Language selection dialog"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Step 2</span
+                    >
+                    <h4>Speak your language</h4>
+                    <p>
+                      If TilesWM couldn't detect your preferred language, choose
+                      the one you're most comfortable with. Every word matters.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Accessibility Permissions Section -->
+              <div class="tour-section" id="onboarding-accessibility">
+                <div class="tour-section-header">
+                  <h4 class="tour-section-title">
+                    0.2 Accessibility Permissions
+                  </h4>
+                  <p class="tour-section-desc">
+                    Grant TilesWM the power to control window positions and
+                    respond to hotkeys
+                  </p>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/1-ax-permission-system-request.png"
+                      alt="System prompt requesting accessibility access"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Step 1</span
+                    >
+                    <h4>Grant the power to control</h4>
+                    <p>
+                      To manage window positions, sizes, and respond to hotkeys,
+                      TilesWM needs Accessibility permissions. Click "Enable
+                      Accessibility," then choose "Open System Settings" in the
+                      prompt.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/1-ax-permission-system-settings.png"
+                      alt="System Settings showing TilesWM in Accessibility list"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Step 2</span
+                    >
+                    <h4>Activate the toggle</h4>
+                    <p>
+                      You'll find TilesWM waiting in the Accessibility list.
+                      Turn it on. Simple as that.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/1-ax-permission-system-settings-pw.png"
+                      alt="Password prompt for system changes"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Step 3</span
+                    >
+                    <h4>Authenticate with Touch ID</h4>
+                    <p>
+                      Your Mac wants to make sure it's really you. Use Touch ID
+                      or enter your password to confirm the change.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/1-ax-permission-done.png"
+                      alt="Accessibility permission successfully granted"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Step 4</span
+                    >
+                    <h4>All set</h4>
+                    <p>
+                      The toggle indicator is now active. TilesWM is now fully
+                      authorized to manage your windows with precision.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Autostart Section -->
+              <div class="tour-section" id="onboarding-autostart">
+                <div class="tour-section-header">
+                  <h4 class="tour-section-title">
+                    0.3 Autostart
+                    <span style="opacity: 0.6; font-weight: 400"
+                      >(Optional but Recommended)</span
+                    >
+                  </h4>
+                  <p class="tour-section-desc">
+                    Have TilesWM ready every time you sign in
+                  </p>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/2-autostart-notification.png"
+                      alt="Autostart notification prompt"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Step 1</span
+                    >
+                    <h4>Launch at login</h4>
+                    <p>
+                      Click "Open at login" and watch the notification appear.
+                      That's it, you're done. TilesWM will be ready every time
+                      you sign in.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/2-autostart-system-settings.png"
+                      alt="System Settings confirming TilesWM in login items"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Step 2</span
+                    >
+                    <h4>See it in action</h4>
+                    <p>
+                      You don't need to, but if curiosity strikes, click the
+                      notification to see TilesWM listed successfully in your
+                      login items.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Notifications Section -->
+              <div class="tour-section" id="onboarding-notifications">
+                <div class="tour-section-header">
+                  <h4 class="tour-section-title">
+                    0.4 Notifications
+                    <span style="opacity: 0.6; font-weight: 400"
+                      >(Optional but Suggested)</span
+                    >
+                  </h4>
+                  <p class="tour-section-desc">
+                    Stay informed when layouts change
+                  </p>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/3-notification-notification.png"
+                      alt="Notification permission request"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Step 1</span
+                    >
+                    <h4>Stay informed</h4>
+                    <p>
+                      Click "Allow notifications" and the system prompt appears.
+                      Notifications keep you in the loop when layouts change or
+                      permissions need attention.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/3-notification-notification-allow.png"
+                      alt="Allowing notifications in system prompt"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Step 2</span
+                    >
+                    <h4>Grant permission</h4>
+                    <p>
+                      Hover to reveal the options, then click "Allow." Done.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/3-notification-system-settings-1.png"
+                      alt="System Settings notifications list"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Troubleshooting</span
+                    >
+                    <h4>Missed the prompt?</h4>
+                    <p>
+                      No worries. Click "Allow Notifications" again. System
+                      Settings opens automatically. Scroll down until you find
+                      TilesWM.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/3-notification-system-settings-2.png"
+                      alt="TilesWM notification settings detail view"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Troubleshooting</span
+                    >
+                    <h4>Enable manually</h4>
+                    <p>
+                      Open the TilesWM entry and toggle notifications on. Simple
+                      fix.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step" id="onboarding-completion">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/3-notification-done.png"
+                      alt="Notification setup completed"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Step 3</span
+                    >
+                    <h4>Notifications ready</h4>
+                    <p>
+                      Notification setup complete. TilesWM can now keep you
+                      updated with helpful, non-intrusive alerts.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Profile Creation Section -->
+              <div class="tour-section" id="onboarding-first-profile">
+                <div class="tour-section-header">
+                  <h4 class="tour-section-title">0.5 Your First Profile</h4>
+                  <p class="tour-section-desc">
+                    Create a custom window layout tailored to how you work
+                  </p>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/3-notification-done.png"
+                      alt="Onboarding guiding to profile creation"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Step 1</span
+                    >
+                    <h4>Time to create</h4>
+                    <p>
+                      The onboarding guides you forward. Click "Open Profiles"
+                      to begin designing your first layout.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/4-profile-creation-add-profile.png"
+                      alt="Add profile button highlighted"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Step 2</span
+                    >
+                    <h4>Add your profile</h4>
+                    <p>
+                      Follow the guidance. Click "Add Profile" to start with a
+                      blank canvas.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/4-profile-creation-start-typing.png"
+                      alt="Naming a new profile"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Step 3</span
+                    >
+                    <h4>Name it something</h4>
+                    <p>
+                      Type a name for your profile. Press Enter or click away
+                      when you're satisfied. Hint: A double-click lets you
+                      rename it later.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/4-profile-creation-before-edit.png"
+                      alt="Opening the profile editor"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Step 4</span
+                    >
+                    <h4>Enter the editor</h4>
+                    <p>
+                      As the onboarding guides, tap to enter the profile editor
+                      for your newly created profile.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/4-profile-creation-first-tile.png"
+                      alt="Drawing the first tile"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Step 5</span
+                    >
+                    <h4>Draw your first tile</h4>
+                    <p>
+                      Hold your primary mouse button, drag across the canvas,
+                      and release.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/4-profile-creation-first-tile-resized.png"
+                      alt="Resizing a tile in the editor"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Step 6</span
+                    >
+                    <h4>Refine it</h4>
+                    <p>
+                      Try resizing. Drag the edges until it feels right. When
+                      you're ready, press Escape or click the X in the top-right
+                      corner. Your first profile is complete.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Using TilesWM Section -->
+              <div class="tour-section" id="onboarding-using">
+                <div class="tour-section-header">
+                  <h4 class="tour-section-title">0.6 Using TilesWM</h4>
+                  <p class="tour-section-desc">
+                    Experience the magic—snap windows into your custom layout
+                  </p>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/5-actually-use-tileswm.png"
+                      alt="Guidance to activate TilesWM by dragging a window"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Step 1</span
+                    >
+                    <h4>Time to try it out!</h4>
+                    <p>
+                      With your profile active, the onboarding guides you one
+                      more time. Drag the onboarding window itself to see
+                      TilesWM in action.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/5-actually-use-tileswm-shift-drag.png"
+                      alt="Holding Shift while dragging a window"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Step 2</span
+                    >
+                    <h4>Hold your activation key</h4>
+                    <p>
+                      As the settings haven't been changed yet, press and hold
+                      Shift while you drag. The overlay appears, showing your
+                      tiles.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/5-actually-use-tileswm-done.png"
+                      alt="Window successfully snapped to a tile"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Step 3</span
+                    >
+                    <h4>Success</h4>
+                    <p>
+                      Release over a highlighted tile and watch your window snap
+                      perfectly into place. That's TilesWM. That's the moment
+                      everything clicks.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <a class="tour-guide-return" href="#visual-tours">Back to top</a>
+          </article>
+
+          <article
+            id="tour-context-menu"
+            class="tour-guide"
+            data-tour="context-menu"
+            data-aos="fade-up"
+            data-aos-delay="50"
+          >
+            <span class="tour-guide-badge">Context Menu</span>
+            <div class="tour-guide-header">
+              <h3 class="tour-guide-title">Everything within reach</h3>
+              <p class="tour-guide-lead">
+                Your command center lives in the menu bar. Quick edits, status
+                checks, and settings—all one click away.
+              </p>
+            </div>
+            <div class="tour-guide-steps">
+              <div class="tour-section" id="context-menu-section">
+                <div class="tour-step" id="context-menu-overview">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-context-menu.png"
+                      alt="Context menu in its regular state"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-number="1.1"
+                      >Overview</span
+                    >
+                    <h4>The Context Menu</h4>
+                    <p>
+                      After completing onboarding and granting all permissions,
+                      this is the screen you’ll see first. Beyond instantly
+                      switching between your profiles, a whole suite of features
+                      awaits discovery.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step" id="context-menu-quick-access">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-context-menu-tileswm-website.png"
+                      alt="TilesWM website link in context menu"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-number="1.2"
+                      >Quick Access</span
+                    >
+                    <h4>Visit the product page</h4>
+                    <p>
+                      Tap the icon next to TilesWM to open its web portal—your
+                      central spot for updates, news, an extensive FAQ &
+                      Knowledge Base, plus a Feedback Hub for any help you need.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step" id="context-menu-status-awareness">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-context-menu-no-autostart-no-notification.png"
+                      alt="Context menu showing missing autostart and notifications"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-number="1.3"
+                      >Status Awareness</span
+                    >
+                    <h4>Know what's missing</h4>
+                    <p>
+                      If Autostart or Notifications aren't enabled, TilesWM
+                      tells you directly. You can trigger the request prompts
+                      right from here to enable them with ease.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step" id="context-menu-permission-status">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-context-menu-no-ax-permissions.png"
+                      alt="Context menu when accessibility permissions are revoked"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-number="1.4"
+                      >Permission Status</span
+                    >
+                    <h4>When permissions are revoked</h4>
+                    <p>
+                      If Accessibility permissions get revoked, TilesWM is
+                      unable to operate. The menu makes it crystal clear and
+                      offers quick access to fix it.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step" id="context-menu-shortcuts">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-context-menu-quick-edit.png"
+                      alt="Quick edit option in context menu"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-number="1.5"
+                      >Shortcuts</span
+                    >
+                    <h4>Quick edit your active profile</h4>
+                    <p>
+                      Opens the editor for your currently active profile
+                      instantly, no need to navigate through Settings → Profiles
+                      → Editor. It's a shortcut that saves time.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step" id="context-menu-information">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-context-menu-about.png"
+                      alt="About dialog showing version and links"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-number="1.6"
+                      >Information</span
+                    >
+                    <h4>Check version and updates</h4>
+                    <p>
+                      The About dialog shows version notes and provides links to
+                      the product page and Feedback Hub. Stay informed, stay
+                      connected.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step" id="context-menu-navigation">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-context-menu-settings.png"
+                      alt="Settings option highlighted in context menu"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-number="1.7"
+                      >Navigation</span
+                    >
+                    <h4>Open Settings</h4>
+                    <p>
+                      Click Settings to access General Settings, Profile
+                      Settings, Backup and Restore options, and Debug Mode when
+                      enabled.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <a class="tour-guide-return" href="#visual-tours">Back to top</a>
+          </article>
+
+          <article
+            id="tour-settings"
+            class="tour-guide"
+            data-tour="settings"
+            data-aos="fade-up"
+            data-aos-delay="100"
+          >
+            <span class="tour-guide-badge">Settings</span>
+            <div class="tour-guide-header">
+              <h3 class="tour-guide-title">Make it yours</h3>
+              <p class="tour-guide-lead">
+                From language selection to color palettes, every detail can be
+                tuned. TilesWM adapts to the way you work, not the other way
+                around.
+              </p>
+            </div>
+            <div class="tour-guide-steps">
+              <div class="tour-section">
+                <!-- Language & Region -->
+                <div class="tour-step" id="settings-language">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-settings-language-select.png"
+                      alt="Language selection in settings"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-number="2.1"
+                      >Language & Region</span
+                    >
+                    <h4>Switch languages anytime</h4>
+                    <p>
+                      Change your locale whenever inspiration strikes. TilesWM
+                      speaks your language, literally.
+                    </p>
+                  </div>
+                </div>
+
+                <!-- Input -->
+                <div class="tour-step" id="settings-input">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-settings-activation-key.png"
+                      alt="Activation key selection interface"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-number="2.2">Input</span>
+                    <h4>Choose your activation key</h4>
+                    <p>
+                      Default is Left Shift, but you're in control. Pick the key
+                      that feels natural to you, or even go keyless with
+                      <a href="#settings-input">Always Active-Mode</a>.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-settings-activation-working.png"
+                      alt="Overlay delay adjustment slider"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Input</span
+                    >
+                    <h4>Fine-tune the overlay delay</h4>
+                    <p>
+                      Adjust how long the overlay stays visible after you press
+                      your activation key. The green indicator shows the timing
+                      in real-time. If you often miss the tile highlight,
+                      increase the window.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-settings-always-active-mode.png"
+                      alt="Always Active Mode toggle"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Input</span
+                    >
+                    <h4>Try Always Active Mode</h4>
+                    <p>
+                      No need to hold a key, the overlay appears automatically
+                      when dragging any window. But when you want to move
+                      windows freely, choose a deactivation key to hide the
+                      overlay temporarily.
+                    </p>
+                  </div>
+                </div>
+
+                <!-- Keyboard Shortcuts -->
+                <div class="tour-step" id="settings-debug">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-settings-shortcut-before-edit.png"
+                      alt="Keyboard shortcuts list"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-number="2.3"
+                      >Keyboard Shortcuts</span
+                    >
+                    <h4>Review your shortcuts</h4>
+                    <p>
+                      See all your keyboard shortcuts at a glance. Use the trash
+                      can icon to disable any shortcut you don't need.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step" id="settings-shortcuts">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-settings-shortcut-editing.png"
+                      alt="Editing a keyboard shortcut"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Keyboard Shortcuts</span
+                    >
+                    <h4>Customize your Hotkeys</h4>
+                    <p>
+                      Click the pencil to enter edit mode. TilesWM waits for
+                      your key combination. Press Escape to cancel if you change
+                      your mind.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-settings-shortcut-edit-done.png"
+                      alt="Shortcut successfully updated"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Keyboard Shortcuts</span
+                    >
+                    <h4>Instant activation</h4>
+                    <p>
+                      Once set, your new shortcut works immediately. No restart
+                      required.
+                    </p>
+                  </div>
+                </div>
+
+                <!-- Color and Appearance -->
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-settings-overlay-brightness-90.png"
+                      alt="Overlay brightness at 90 percent"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy" id="settings-appearance">
+                    <span class="tour-step-label" data-number="2.4"
+                      >2.4 Color and Appearance</span
+                    >
+                    <h4>Dial up the drama</h4>
+                    <p>
+                      Crank the overlay brightness to 90% for a bold, dimmed
+                      desktop that puts full focus on your tiles.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-settings-overlay-brightness-10.png"
+                      alt="Overlay brightness at 10 percent"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Color and Appearance</span
+                    >
+                    <h4>Keep it subtle</h4>
+                    <p>
+                      Lower it to 10% for a nearly invisible overlay. The tile
+                      highlights still guide you without overwhelming your view.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-settings-tile-opacity-90.png"
+                      alt="Tile opacity at 90 percent"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Color and Appearance</span
+                    >
+                    <h4>Bold tile visibility</h4>
+                    <p>
+                      Bump tile opacity to 90% and tiles become almost
+                      opaque—highly visible, unmissable.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-settings-tile-opacity-10.png"
+                      alt="Tile opacity at 10 percent"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Color and Appearance</span
+                    >
+                    <h4>Gentle guidance</h4>
+                    <p>
+                      At 10%, tiles are almost invisible but present enough to
+                      place your windows with precision.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-settings-accent-color.png"
+                      alt="Accent color applied to tiles"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Color and Appearance</span
+                    >
+                    <h4>Express yourself with color</h4>
+                    <p>
+                      The accent color applies to the UI and the tile
+                      highlights, helping you identify profiles at a glance.
+                    </p>
+                  </div>
+                </div>
+
+                <!-- Debug Mode -->
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-settings-debug-mode.png"
+                      alt="Debug mode toggle in settings"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-number="2.5"
+                      >Debug Mode</span
+                    >
+                    <h4>Enable basic debugging</h4>
+                    <p>
+                      Usually only needed when something doesn't work as
+                      expected. Activating this adds the Debug tab to the
+                      top-right corner.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-settings-advanced-debug-view-modal.png"
+                      alt="Advanced debug mode restart prompt"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Debug Mode</span
+                    >
+                    <h4>Advanced debugging requires restart</h4>
+                    <p>
+                      Enabling Advanced Debug mode prompts you to restart. It
+                      works without restarting, but for capturing initialization
+                      issues, a restart is recommended.
+                    </p>
+                  </div>
+                </div>
+
+                <!-- Reset General Settings -->
+                <div class="tour-step" id="settings-reset-general">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-settings-view-reset-general-modal.png"
+                      alt="Reset general settings confirmation dialog"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-number="2.6"
+                      >Reset General Settings</span
+                    >
+                    <h4>It became messy?</h4>
+                    <p>
+                      Resetting only affects the General tab settings—nothing
+                      more, nothing less. A 3-second grace period prevents
+                      accidental clicks. You may want to make a backup first.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-settings-view-reset-general-modal-ready.png"
+                      alt="Reset button ready to proceed"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Reset General Settings</span
+                    >
+                    <h4>3-second grace period</h4>
+                    <p>
+                      After 3 seconds, the button activates. You can proceed or
+                      abort.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-settings-view-reset-general-modal-done.png"
+                      alt="Reset complete confirmation"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Reset General Settings</span
+                    >
+                    <h4>Back to normal</h4>
+                    <p>
+                      Your general settings return to their default state. Fresh
+                      start.
+                    </p>
+                  </div>
+                </div>
+
+                <!-- Reset Profile Settings -->
+                <div class="tour-step" id="settings-reset-profiles">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-settings-view-reset-profiles-modal.png"
+                      alt="Reset profiles confirmation dialog"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-number="2.7"
+                      >Reset Profile Settings</span
+                    >
+                    <h4>Profiles need a cleanup?</h4>
+                    <p>
+                      This deletes all your profiles. The same 3-second grace
+                      period applies. Make a backup if these layouts matter.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-settings-view-reset-profiles-modal-ready.png"
+                      alt="Profile reset button ready"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Reset Profile Settings</span
+                    >
+                    <h4>Wait 3 seconds...</h4>
+                    <p>
+                      When ready, the button activates. Take a breath, then
+                      decide.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-settings-view-reset-profiles-modal-done.png"
+                      alt="Profiles reset complete"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Reset Profile Settings</span
+                    >
+                    <h4>Profiles cleared</h4>
+                    <p>
+                      All your profiles are gone. Time to rebuild or restore
+                      from backup.
+                    </p>
+                  </div>
+                </div>
+
+                <!-- Reset Everything -->
+                <div class="tour-step" id="settings-reset-everything">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-settings-view-reset-everything-modal.png"
+                      alt="Reset everything confirmation dialog"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-number="2.8"
+                      >Reset Default Settings</span
+                    >
+                    <h4>The nuclear option</h4>
+                    <p>
+                      This wipes everything—settings, profiles, the whole
+                      database. Make absolutely sure you have a backup.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-settings-view-reset-everything-modal-ready.png"
+                      alt="Reset everything button ready"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Reset Default Settings</span
+                    >
+                    <h4>Last chance</h4>
+                    <p>
+                      The 3-second grace period passes. Click to wipe everything
+                      clean.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-settings-view-reset-everything-modal-done.png"
+                      alt="Complete reset finished, onboarding appears"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Reset Default Settings</span
+                    >
+                    <h4>Factory clean</h4>
+                    <p>
+                      The database is wiped. TilesWM returns to the onboarding
+                      screen. You're starting fresh.
+                    </p>
+                  </div>
+                </div>
+
+                <!-- Teaching Icon -->
+                <div class="tour-step" id="settings-graduation-icon">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-settings-view-teaching-icon.png"
+                      alt="Teaching icon help menu"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-number="2.9"
+                      >The Graduation-Cap</span
+                    >
+                    <h4>Help & Support</h4>
+                    <p>
+                      The teaching icon gives you instant access to FAQs, the
+                      Feedback Hub, and the onboarding guide. Help is always one
+                      click away.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <a class="tour-guide-return" href="#visual-tours">Back to top</a>
+          </article>
+
+          <article
+            id="tour-profiles"
+            class="tour-guide"
+            data-tour="profiles"
+            data-aos="fade-up"
+            data-aos-delay="150"
+          >
+            <span class="tour-guide-badge">Profiles</span>
+            <div class="tour-guide-header">
+              <h3 class="tour-guide-title">Your layouts, your way</h3>
+              <p class="tour-guide-lead">
+                Create, edit, organize, and perfect your window layouts.
+                Profiles give you the power to switch contexts instantly and
+                work with purpose.
+              </p>
+            </div>
+            <div class="tour-guide-steps">
+              <div class="tour-section">
+                <!-- Regular Profile Creation -->
+                <div class="tour-step" id="profiles-creating">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/4-profile-creation-add-profile.png"
+                      alt="Add Profile button highlighted"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-number="3.1"
+                      >Creating Profiles</span
+                    >
+                    <h4>Add a new profile</h4>
+                    <p>
+                      Just like in onboarding, click "Add Profile" to start
+                      building a new layout from scratch.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step" id="profiles-auto-mapping">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/4-profile-creation-start-typing.png"
+                      alt="Naming a new profile"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Creating Profiles</span
+                    >
+                    <h4>Give it a name</h4>
+                    <p>
+                      Type a descriptive name. Hit Enter or click away. Done.
+                      (You can always rename it later by double-clicking the
+                      name.)
+                    </p>
+                  </div>
+                </div>
+
+                <!-- Auto Mapping -->
+                <div class="tour-step" id="profiles-editor">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-profile-view-auto-mapping.png"
+                      alt="Auto mapping modal instructions"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-number="3.2"
+                      >Auto Mapping</span
+                    >
+                    <h4>Let TilesWM map your windows</h4>
+                    <p>
+                      Click "Create Profile from Layout." The modal asks you to
+                      arrange your windows the way you want your profile to be.
+                      Ignore the TilesWM window and modal, they don't count.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step" id="profiles-options">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-profile-view-auto-mapping-prep.png"
+                      alt="Windows arranged for auto mapping"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Auto Mapping</span
+                    >
+                    <h4>Arrange your windows</h4>
+                    <p>
+                      For example, three windows at the bottom. Position them
+                      exactly how you envision your tiles.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step" id="profiles-deleting">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-profile-view-auto-mapping-rename.png"
+                      alt="Naming the auto-mapped profile"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Auto Mapping</span
+                    >
+                    <h4>Name your creation</h4>
+                    <p>
+                      Once you hit "Create Profile," TilesWM analyzes your
+                      window positions and generates tiles. Give it a name.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step" id="profiles-sorting">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-profile-view-auto-mapping-test.png"
+                      alt="Testing the auto-mapped profile"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Auto Mapping</span
+                    >
+                    <h4>See the result</h4>
+                    <p>
+                      Make sure the profile is active. You'll see the new layout
+                      based on your window arrangement.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-profile-view-auto-mapping-done.png"
+                      alt="Windows snapping to auto-mapped tiles"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Auto Mapping</span
+                    >
+                    <h4>Magic in action</h4>
+                    <p>
+                      Windows snap right in. Remember: every window fits in any
+                      tile, not just the ones you used during creation.
+                    </p>
+                  </div>
+                </div>
+
+                <!-- Profile Editor Features -->
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-profile-editor-invalid-tile-xy.png"
+                      alt="Invalid tile dimensions warning"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-number="3.3"
+                      >Profile Editor</span
+                    >
+                    <h4>Mind the minimums</h4>
+                    <p>
+                      Tiles can be too small. This example shows a tile that's
+                      neither tall enough nor wide enough to be usable.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-profile-editor-invalid-tile-y.png"
+                      alt="Tile with insufficient height"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Profile Editor</span
+                    >
+                    <h4>Too short</h4>
+                    <p>Insufficient height. Adjust until TilesWM is happy.</p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-profile-editor-invalid-tile-x.png"
+                      alt="Tile with insufficient width"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Profile Editor</span
+                    >
+                    <h4>Too narrow</h4>
+                    <p>Insufficient width. Make it wider.</p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-profile-editor-aspect-ratio.png"
+                      alt="Tile showing aspect ratio information"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Profile Editor</span
+                    >
+                    <h4>Know your dimensions</h4>
+                    <p>
+                      Each tile displays its exact dimensions and aspect ratio
+                      at the bottom. Precision at a glance.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-profile-editor-duplicate.png"
+                      alt="Duplicating a tile"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Profile Editor</span
+                    >
+                    <h4>Duplicate with ease</h4>
+                    <p>
+                      Found the perfect tile? Duplicate it and adjust. Saves
+                      time.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-profile-editor-dual-resize-1.png"
+                      alt="Dual resize handles between tiles"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Profile Editor</span
+                    >
+                    <h4>Resize two at once</h4>
+                    <p>
+                      When two tiles touch, you can resize both simultaneously
+                      by dragging their shared edge.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-profile-editor-dual-resize-2.png"
+                      alt="Dual resize in both directions"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Profile Editor</span
+                    >
+                    <h4>Works both ways</h4>
+                    <p>
+                      Horizontal or vertical—dual resize adapts to the tiles
+                      you're working with.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-profile-editor-guide-x.png"
+                      alt="Horizontal alignment guide"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Profile Editor</span
+                    >
+                    <h4>Stay aligned horizontally</h4>
+                    <p>
+                      As you arrange tiles, guidelines appear with magnetic
+                      snapping to help you position everything perfectly along
+                      the X axis.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-profile-editor-guide-y.png"
+                      alt="Vertical alignment guide"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Profile Editor</span
+                    >
+                    <h4>Stay aligned vertically</h4>
+                    <p>
+                      The guide works for the Y axis too. Precision without
+                      effort.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-profile-editor-hold-and-hover-for-precission.png"
+                      alt="Precision mode by holding ⌘"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Profile Editor</span
+                    >
+                    <h4>Go granular with ⌘</h4>
+                    <p>
+                      Hold ⌘ for pixel-perfect positioning. No snapping, no dual
+                      resize—just pure precision.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-profile-editor-hold-cmd-to-insta-delete.png"
+                      alt="Instant delete with ⌘ held"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Profile Editor</span
+                    >
+                    <h4>Instant delete, use carefully</h4>
+                    <p>
+                      While holding ⌘, you can also instantly delete tiles. No
+                      confirmation. Be careful with this power.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-profile-editor-hold-to-delete.png"
+                      alt="Hold to delete confirmation"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Profile Editor</span
+                    >
+                    <h4>Hold to delete safely</h4>
+                    <p>
+                      Without ⌘, you need to hold the delete button
+                      (trashcan-icon). Prevents accidents.
+                    </p>
+                  </div>
+                </div>
+
+                <!-- Profile Options -->
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-profile-view-per-profile-activation-key.png"
+                      alt="Per-profile activation key setting"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-number="3.4"
+                      >Profile Options</span
+                    >
+                    <h4>Custom activation keys</h4>
+                    <p>
+                      Assign a dedicated activation key for each profile.
+                      Overrides the global setting when this profile is active.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-profile-view-per-profile-activation-key-active.png"
+                      alt="Deactivation key for Always Active Mode"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Profile Options</span
+                    >
+                    <h4>Deactivation in Always Active Mode</h4>
+                    <p>
+                      Using Always Active Mode? The deactivation key setting
+                      becomes available here too, of course.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-profile-view-per-profile-accent-color.png"
+                      alt="Per-profile accent color picker"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Profile Options</span
+                    >
+                    <h4>Color-code your profiles</h4>
+                    <p>
+                      Each profile can have its own accent color, overriding the
+                      global setting. Makes switching profiles visually
+                      intuitive.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-settings-accent-color-demo.png"
+                      alt="Accent color applied to profile"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Profile Options</span
+                    >
+                    <h4>See the difference</h4>
+                    <p>
+                      The accent color applies to highlights, helping you
+                      identify which profile is active at a glance.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-profile-view-duplicate-profile.png"
+                      alt="Duplicate profile option"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Profile Options</span
+                    >
+                    <h4>Experiment with duplicates</h4>
+                    <p>
+                      Duplicate a profile to create variations. Maybe give it a
+                      new name and tweak it without touching the original.
+                    </p>
+                  </div>
+                </div>
+
+                <!-- Deleting Profiles -->
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-profile-view-hold-to-delete.png"
+                      alt="Hold to delete a profile"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-number="3.5"
+                      >Deleting Profiles</span
+                    >
+                    <h4>Hold to delete</h4>
+                    <p>
+                      Just like in the editor—hold the button until the profile
+                      is gone. No accidental deletions.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-profile-view-hold-cmd-to-insta-delete.png"
+                      alt="Instant delete profile with ⌘"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Deleting Profiles</span
+                    >
+                    <h4>Quick delete with ⌘</h4>
+                    <p>
+                      Hold ⌘ and click to instantly delete. Use with caution,
+                      mate.
+                    </p>
+                  </div>
+                </div>
+
+                <!-- Sorting Profiles -->
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-profile-view-order-default.png"
+                      alt="Profile order example, default position"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-number="3.6"
+                      >Sorting Profiles</span
+                    >
+                    <h4>Organize your way</h4>
+                    <p>
+                      The order of profiles is mirrored in the system context
+                      menu. Use the arrows to arrange them as you like. Position
+                      example 1/3.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-profile-view-order-one-down.png"
+                      alt="Profile moved one position down"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Sorting Profiles</span
+                    >
+                    <h4>One step down</h4>
+                    <p>Press the down arrow once. Position example 2/3.</p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-profile-view-order-two-down.png"
+                      alt="Profile moved two positions down"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Sorting Profiles</span
+                    >
+                    <h4>And another</h4>
+                    <p>
+                      Press again. Position example 3/3. Your order, your rules.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <a class="tour-guide-return" href="#visual-tours">Back to top</a>
+          </article>
+
+          <article
+            id="tour-backup"
+            class="tour-guide"
+            data-tour="backup"
+            data-aos="fade-up"
+            data-aos-delay="200"
+          >
+            <span class="tour-guide-badge">Backup & Restore</span>
+            <div class="tour-guide-header">
+              <h3 class="tour-guide-title">Protect what you've built</h3>
+              <p class="tour-guide-lead">
+                Your profiles and settings represent hours of fine-tuning. Back
+                them up before major changes, restore them on a new Mac, or
+                share them with teammates. It's all seamless.
+              </p>
+            </div>
+            <div class="tour-guide-steps">
+              <div class="tour-section">
+                <div class="tour-step" id="backup-overview">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-backup-view-overview.png"
+                      alt="Backup view overview"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-number="4.1"
+                      >Overview</span
+                    >
+                    <h4>Your backup command center</h4>
+                    <p>
+                      The overview provides Backup and Restore functions and
+                      shows the actual contents of your backup, securely saved
+                      on your machine.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step" id="backup-creating">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-backup-view-create-backup.png"
+                      alt="Create backup file dialog"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-number="4.2"
+                      >Creating Backups</span
+                    >
+                    <h4>Choose your destination</h4>
+                    <p>
+                      Click the Backup button and a file dialog opens. Choose
+                      where to save your backup—Desktop, Documents, external
+                      drive, wherever feels safe.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-backup-view-create-backup-done.png"
+                      alt="Backup creation success message"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Creating Backups</span
+                    >
+                    <h4>Confirmation in seconds</h4>
+                    <p>
+                      If the backup saves correctly, TilesWM tells you
+                      immediately. Peace of mind, delivered.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step" id="backup-restoring">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-backup-view-restore-backup-before.png"
+                      alt="Profile view before restore"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-number="4.3"
+                      >Restoring Backups</span
+                    >
+                    <h4>Starting fresh</h4>
+                    <p>
+                      Imagine you just installed TilesWM on a new Mac or wiped
+                      your profiles. This is what you see—empty, ready for
+                      restoration.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-backup-view-restore-backup-dialog.png"
+                      alt="File dialog for selecting backup file"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Restoring Backups</span
+                    >
+                    <h4>Select your backup file</h4>
+                    <p>
+                      Click Restore and the file dialog appears. Find your
+                      backup file and select it.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-backup-view-restore-backup-done.png"
+                      alt="Profiles successfully restored"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-substep="true"
+                      >Restoring Backups</span
+                    >
+                    <h4>Everything's back</h4>
+                    <p>
+                      If your backup is valid, everything just got
+                      restored—profiles, settings, shortcuts. Like you never
+                      left.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <a class="tour-guide-return" href="#visual-tours">Back to top</a>
+          </article>
+
+          <article
+            id="tour-debug"
+            class="tour-guide"
+            data-tour="debug"
+            data-aos="fade-up"
+            data-aos-delay="250"
+          >
+            <span class="tour-guide-badge">Debug</span>
+            <div class="tour-guide-header">
+              <h3 class="tour-guide-title">When things go sideways</h3>
+              <p class="tour-guide-lead">
+                Sometimes the app misbehaves. Or maybe you're just curious about
+                what's happening under the hood. Debug Mode gives you visibility
+                and control.
+              </p>
+            </div>
+            <div class="tour-guide-steps">
+              <div class="tour-section">
+                <div class="tour-step" id="debug-overview">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-debug-view-overview.png"
+                      alt="Debug overview showing key values"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-number="5.1"
+                      >Debug Overview</span
+                    >
+                    <h4>Behind the curtain</h4>
+                    <p>
+                      The base Debug overview provides insights into all the key
+                      values TilesWM operates with—activation keys, window
+                      positions, timers, delays, database location. Everything
+                      that powers the app, laid bare.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="tour-step" id="debug-advanced">
+                  <figure class="tour-step-media">
+                    <img
+                      src="assets/tour/the-debug-view-advanced-mode.png"
+                      alt="Advanced debug mode with runtime log"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="tour-step-copy">
+                    <span class="tour-step-label" data-number="5.2"
+                      >Advanced Debugging</span
+                    >
+                    <h4>Watch it live</h4>
+                    <p>
+                      Turn on Advanced Debugging and the log shows real-time
+                      information about the app—background events, actions,
+                      window resizes, everything. If you encounter issues,
+                      export this log for the Feedback Hub so bugs can be
+                      properly fixed.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <a class="tour-guide-return" href="#visual-tours">Back to top</a>
+          </article>
+        </div>
+      </section>
+
+      <!-- Download CTA -->
+      <section id="download" class="section-spacing border-top">
+        <div class="container-xxl">
+          <div
+            class="row align-items-center g-4 text-center"
+            data-aos="fade-up"
+          >
+            <div class="col-lg-8 mx-auto">
+              <h2 class="section-heading">
+                Ready to transform your workspace?
+              </h2>
+              <p class="section-lead">
+                Coming soon. Order for your desktop is on the way.
+              </p>
+              <div class="app-store-link-wrapper">
+                <a
+                  class="app-store-link app-store-button"
+                  href="#download"
+                  aria-label="Download on the Mac App Store"
+                  data-download-modal="true"
+                  data-download-url="https://github.com/denissteinhorst/tileswm-app-release/releases/download/1.0.2/TilesWM.app.zip"
+                >
+                  <svg
+                    class="app-store-icon"
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    fill="currentColor"
+                  >
+                    <path
+                      d="M18.71 19.5C17.88 20.74 17 21.95 15.66 21.97C14.32 22 13.89 21.18 12.37 21.18C10.84 21.18 10.37 21.95 9.1 22C7.79 22.05 6.8 20.68 5.96 19.47C4.25 17 2.94 12.45 4.7 9.39C5.57 7.87 7.13 6.91 8.82 6.88C10.1 6.86 11.32 7.75 12.11 7.75C12.89 7.75 14.37 6.68 15.92 6.84C16.57 6.87 18.39 7.1 19.56 8.82C19.47 8.88 17.39 10.1 17.41 12.63C17.44 15.65 20.06 16.66 20.09 16.67C20.06 16.74 19.67 18.11 18.71 19.5ZM13 3.5C13.73 2.67 14.94 2.04 15.94 2C16.07 3.17 15.6 4.35 14.9 5.19C14.21 6.04 13.07 6.7 11.95 6.61C11.8 5.46 12.36 4.26 13 3.5Z"
+                    />
+                  </svg>
+                  <div class="app-store-text">
+                    <span class="app-store-subtitle">Download for</span>
+                    <span class="app-store-title">macOS</span>
+                  </div>
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container-xxl">
+        <div class="footer-shell">
+          <div class="footer-shell__top">
+            <div class="footer-brand-block">
+              <a class="footer-brand" href="index.html#hero">
+                <span class="brand-logo theme-switch" aria-hidden="true">
+                  <img
+                    class="brand-logo-img theme-light"
+                    src="assets/TilesWmAppIcon_light.png"
+                    alt=""
+                  />
+                  <img
+                    class="brand-logo-img theme-dark"
+                    src="assets/TilesWmAppIcon_dark.png"
+                    alt=""
+                  />
+                </span>
+                <span class="brand-copy">
+                  <span class="brand-full">Tiles: Window Manager</span>
+                  <span class="brand-short">TilesWM</span>
+                  <span class="navbar-brand-subtitle">— for macOS</span>
+                </span>
+              </a>
+              <p class="footer-tagline">
+                Purpose-built for multi-monitor pros, Mac power-users, and
+                anyone who wants their desktop to snap perfectly into place.
+              </p>
+              <div class="app-store-link-wrapper footer-app-store">
+                <a
+                  class="app-store-link app-store-button"
+                  href="#download"
+                  aria-label="Download on the Mac App Store"
+                  data-download-modal="true"
+                  data-download-url="https://github.com/denissteinhorst/tileswm-app-release/releases/download/1.0.2/TilesWM.app.zip"
+                >
+                  <svg
+                    class="app-store-icon"
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    fill="currentColor"
+                  >
+                    <path
+                      d="M18.71 19.5C17.88 20.74 17 21.95 15.66 21.97C14.32 22 13.89 21.18 12.37 21.18C10.84 21.18 10.37 21.95 9.1 22C7.79 22.05 6.8 20.68 5.96 19.47C4.25 17 2.94 12.45 4.7 9.39C5.57 7.87 7.13 6.91 8.82 6.88C10.1 6.86 11.32 7.75 12.11 7.75C12.89 7.75 14.37 6.68 15.92 6.84C16.57 6.87 18.39 7.1 19.56 8.82C19.47 8.88 17.39 10.1 17.41 12.63C17.44 15.65 20.06 16.66 20.09 16.67C20.06 16.74 19.67 18.11 18.71 19.5ZM13 3.5C13.73 2.67 14.94 2.04 15.94 2C16.07 3.17 15.6 4.35 14.9 5.19C14.21 6.04 13.07 6.7 11.95 6.61C11.8 5.46 12.36 4.26 13 3.5Z"
+                    />
+                  </svg>
+                  <div class="app-store-text">
+                    <span class="app-store-subtitle">Download for</span>
+                    <span class="app-store-title">macOS</span>
+                  </div>
+                </a>
+              </div>
+            </div>
+            <div class="footer-links-grid" aria-label="Footer navigation">
+              <div class="footer-links-group">
+                <span class="footer-links-title">Product</span>
+                <ul class="footer-links-list">
+                  <li><a href="index.html#features">Features</a></li>
+                  <li><a href="index.html#download">Download</a></li>
+                  <li><a href="knowledge-base.html">Knowledge Base</a></li>
+                </ul>
+              </div>
+              <div class="footer-links-group">
+                <span class="footer-links-title">Support</span>
+                <ul class="footer-links-list">
+                  <li><a href="index.html#faq">FAQ</a></li>
+                  <li><a href="index.html#feedback-hub">Feedback Hub</a></li>
+                  <li>
+                    <a
+                      href="https://steinhorst.dev"
+                      target="_blank"
+                      rel="noopener"
+                      >steinhorst.dev</a
+                    >
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </div>
+          <div class="footer-shell__meta">
+            <p class="footer-disclaimer small">
+              FancyZones is a trademark of Microsoft Corporation. TilesWM is an
+              independent product not affiliated with, endorsed by, or sponsored
+              by Microsoft. <br />References to FancyZones are made under
+              nominative fair use for descriptive and comparative purposes only.
+            </p>
+          </div>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <div class="container-xxl">
+          <div class="footer-bottom__inner small">
+            <span class="footer-copy"
+              >© <span id="year"></span> Denis Steinhorst. All rights
+              reserved.</span
+            >
+            <a href="imprint.html" class="footer-imprint">Imprint</a>
+          </div>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Scroll Companion -->
+    <aside
+      id="scrollCompanion"
+      class="scroll-companion"
+      role="complementary"
+      aria-label="Scroll controls and utilities"
+    >
+      <div class="scroll-companion__glow"></div>
+      <div class="scroll-companion__inner">
+        <div class="scroll-companion__content">
+          <!-- Scroll to Top Button -->
+          <div class="scroll-companion__section">
+            <button
+              type="button"
+              class="scroll-companion__button"
+              aria-label="Scroll to top"
+              title="Scroll to top"
+            >
+              <svg
+                class="scroll-companion__icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <path d="M16 12l-4-4-4 4M12 16V8" />
+              </svg>
+            </button>
+          </div>
+
+          <!-- Theme Toggle -->
+          <div class="scroll-companion__section">
+            <button
+              type="button"
+              id="companionThemeToggle"
+              class="scroll-companion__theme-button"
+              aria-label="Toggle theme"
+              title="Toggle theme"
+            >
+              <svg
+                class="scroll-companion__icon icon-sun"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <circle cx="12" cy="12" r="4" />
+                <path
+                  d="M12 2v2M12 20v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M2 12h2M20 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"
+                />
+              </svg>
+              <svg
+                class="scroll-companion__icon icon-moon"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+              >
+                <path d="M21 12.79A9 9 0 0 1 11.21 3 7 7 0 1 0 21 12.79Z" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Download Modal -->
+    <div
+      class="modal fade"
+      id="downloadModal"
+      tabindex="-1"
+      aria-labelledby="downloadModalLabel"
+      aria-hidden="true"
+    >
+      <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h2 class="modal-title" id="downloadModalLabel">
+              Download TilesWM
+            </h2>
+            <button
+              type="button"
+              class="btn-close"
+              data-bs-dismiss="modal"
+              aria-label="Close"
+            ></button>
+          </div>
+          <div class="modal-body">
+            <div class="download-status-section">
+              <div class="download-icon-wrapper">
+                <i class="bi bi-arrow-down-circle-fill"></i>
+              </div>
+              <h3 class="download-heading">Your download has started</h3>
+              <p class="download-subheading">
+                <span id="downloadStatusText"
+                  >TilesWM.app.zip is being downloaded to your Mac.</span
+                >
+              </p>
+              <a
+                id="downloadDirectLink"
+                class="download-retry-link"
+                href="https://github.com/denissteinhorst/tileswm-app-release/releases/download/1.0.2/TilesWM.app.zip"
+                target="_blank"
+                rel="noopener noreferrer"
+                >Download didn't start? Try again</a
+              >
+            </div>
+
+            <div class="download-security-notice">
+              <i class="bi bi-shield-check"></i>
+              <div class="download-security-content">
+                <h4>Verified and secure</h4>
+                <p>
+                  Signed with Apple Developer ID, notarized by Apple, and
+                  <a
+                    href="https://www.virustotal.com/gui/url/a969be31accf3b79b332391f5737a37256cef255582932abec8ea3b540f6cb74"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    >verified by VirusTotal</a
+                  >. Only download from this page, GitHub releases, or the
+                  official Homebrew formula.
+                </p>
+                <div class="download-hash-inline">
+                  <div class="download-hash-label">SHA256</div>
+                  <code class="download-hash-code"
+                    >c9f5862712d0f684514e2b339408e8878f4a9bf136d12f7bf653adb6e236cca9</code
+                  >
+                </div>
+              </div>
+            </div>
+
+            <div class="download-app-store-notice">
+              <p>
+                TilesWM will be available on the App Store once Apple resolves
+                distribution limitations affecting window management apps like
+                Magnet, Divvy, and BetterSnapTool.
+              </p>
+            </div>
+
+            <div class="download-steps">
+              <h4 class="download-steps-title">Getting Started</h4>
+              <div class="download-step">
+                <div class="download-step-number">1</div>
+                <div class="download-step-content">
+                  <h5>Move to Applications</h5>
+                  <p>
+                    Unzip if needed, then drag TilesWM.app to your Applications
+                    folder.
+                  </p>
+                </div>
+              </div>
+              <div class="download-step">
+                <div class="download-step-number">2</div>
+                <div class="download-step-content">
+                  <h5>Launch and follow the onboarding</h5>
+                  <p>
+                    Open TilesWM and follow the setup guide to enable window
+                    management.
+                  </p>
+                </div>
+              </div>
+              <div class="download-step">
+                <div class="download-step-number">3</div>
+                <div class="download-step-content">
+                  <h5>Start organizing</h5>
+                  <p>Adjust everything to your needs, enjoy TilesWM.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bootstrap JS (bundle includes Popper) -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- AOS (Animate On Scroll) JS -->
+    <script defer src="https://unpkg.com/aos@2.3.4/dist/aos.js"></script>
+    <!-- App Script (kept minimal) -->
+    <script src="script.js" defer></script>
+    <!-- Scroll Companion -->
+    <script src="scrollcompanion.js" defer></script>
+
+    <script>
+      document.addEventListener("DOMContentLoaded", () => {
+        const y = document.getElementById("year");
+        if (y) y.textContent = new Date().getFullYear();
+      });
+    </script>
+  </body>
+</html>
