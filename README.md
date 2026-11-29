@@ -17,7 +17,7 @@
     <a href="https://denissteinhorst.github.io/tiles-window-manager/"><b>Website</b></a> ·
     <a href="https://denissteinhorst.github.io/tiles-window-manager/knowledge-base.html"><b>Knowledge Base</b></a> ·
     <a href="https://github.com/denissteinhorst/tiles-window-manager/releases/latest"><b>Download</b></a> ·
-    <a href="https://github.com/denissteinhorst/tiles-window-manager/issues"><b>Feedback Hub</b></a>
+    <a href="https://github.com/denissteinhorst/tiles-window-manager/issues"><b>Issues</b></a>
   </p>
   <h1 align="center">&nbsp;</h1>
 </div>
@@ -312,7 +312,7 @@ Spotted a phrase that misses the mark or a missing language? The language files 
 
 ## Contributing
 
-Found a bug, have a feature idea, or need clarification? Open an issue in the [Feedback Hub](https://github.com/denissteinhorst/tiles-window-manager/issues). Each submission gets reviewed, and high-impact fixes ship first. Pull requests are welcome, too.
+Found a bug, have a feature idea, or need clarification? [Open an issue](https://github.com/denissteinhorst/tiles-window-manager/issues/new/choose) in this repository and pick the matching template. Each submission gets reviewed, and high-impact fixes ship first. Pull requests are welcome, too.
 
 - [Report a Bug](https://github.com/denissteinhorst/tiles-window-manager/issues/new?template=bug_report.md)
 - [Request a Feature](https://github.com/denissteinhorst/tiles-window-manager/issues/new?template=feature_request.md)
