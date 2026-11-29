@@ -4,7 +4,7 @@
 
 <div align="center">
   <br>
-  <a href="https://denissteinhorst.github.io/tileswm-application/">
+  <a href="https://denissteinhorst.github.io/tiles-window-manager/">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="website/assets/TilesWmAppIcon_dark.png">
       <img src="website/assets/TilesWmAppIcon_light.png" alt="TilesWM Logo" height="128">
@@ -14,9 +14,9 @@
   <br>
   <p>- The Window Manager built around You. FancyZones-Inspired. For macOS. -</p>
   <p>
-    <a href="https://denissteinhorst.github.io/tileswm-application/"><b>Website</b></a> ·
-    <a href="https://denissteinhorst.github.io/tileswm-application/knowledge-base.html"><b>Knowledge Base</b></a> ·
-    <a href="https://github.com/denissteinhorst/tileswm-app-release"><b>Download</b></a> ·
+    <a href="https://denissteinhorst.github.io/tiles-window-manager/"><b>Website</b></a> ·
+    <a href="https://denissteinhorst.github.io/tiles-window-manager/knowledge-base.html"><b>Knowledge Base</b></a> ·
+    <a href="https://github.com/denissteinhorst/tiles-window-manager/releases/latest"><b>Download</b></a> ·
     <a href="https://github.com/denissteinhorst/tileswm-feedback-hub"><b>Feedback Hub</b></a>
   </p>
   <h1 align="center">&nbsp;</h1>
@@ -57,7 +57,7 @@ BUT: TilesWM is crafted exclusively for macOS. There are no plans for a Windows 
 | Privacy by Default              | Runs entirely offline. No telemetry, no analytics, no data collection, no transmission.                    |
 | Speaks the World's Language     | Adopts the macOS system language automatically (21 languages, see [Translations](#translations)).          |
 
-...the complete, detailed list lives in [FEATURES.md](FEATURES.md). A comparison with Moom, BetterSnapTool, Divvy, Rectangle and Magnet can be found on the [Website](https://denissteinhorst.github.io/tileswm-application/#comparison).
+...the complete, detailed list lives in [FEATURES.md](FEATURES.md). A comparison with Moom, BetterSnapTool, Divvy, Rectangle and Magnet can be found on the [Website](https://denissteinhorst.github.io/tiles-window-manager/#comparison).
 
 </details>
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
@@ -86,7 +86,7 @@ For building from source additionally:
   <b>Option A) Download manually (recommended)</b>
   <br> <br>
 
-1. Download `TilesWM.app.zip` from the [Releases](https://github.com/denissteinhorst/tileswm-app-release/releases) or the [Website](https://denissteinhorst.github.io/tileswm-application/)
+1. Download the latest `tiles-window-manager-v<version>.zip` from the [Releases](https://github.com/denissteinhorst/tiles-window-manager/releases/latest) or the [Website](https://denissteinhorst.github.io/tiles-window-manager/)
 2. Unzip it and drag `TilesWM.app` from the extracted `TilesWM` folder into your `Applications` folder
 3. Open TilesWM. macOS will block the first launch because the app is not signed with an Apple Developer ID. This is expected for a free, open-source app. To allow it once:
    - Open **System Settings → Privacy & Security**, scroll down to the security message about TilesWM, and click **Open Anyway**. Confirm with your password or Touch ID.
@@ -98,7 +98,7 @@ For building from source additionally:
 
 4. Follow the onboarding to grant Accessibility permission
 
-Only download from the [Releases](https://github.com/denissteinhorst/tileswm-app-release/releases) or the [Website](https://denissteinhorst.github.io/tileswm-application/).
+Only download from the [Releases](https://github.com/denissteinhorst/tiles-window-manager/releases) or the [Website](https://denissteinhorst.github.io/tiles-window-manager/).
 
 Homebrew installation is planned and will be listed here once available.
 
@@ -108,11 +108,11 @@ Homebrew installation is planned and will be listed here once available.
   <b>Option B) Build from source</b>
 
 ```bash
-git clone https://github.com/denissteinhorst/tileswm-application.git
+git clone https://github.com/denissteinhorst/tiles-window-manager.git
 ```
 
 ```bash
-cd tileswm-application
+cd tiles-window-manager
 open TilesWM.xcodeproj
 ```
 
@@ -156,7 +156,7 @@ Cycle profiles via keyboard shortcut or the menu bar. When you connect or discon
 <br>
 </ul>
 
-...every topic in detail (Onboarding, Context Menu, Settings, Profiles, Backup & Restore, Debug) is covered by more than 90 articles in the <a href="https://denissteinhorst.github.io/tileswm-application/knowledge-base.html">Knowledge Base</a>.
+...every topic in detail (Onboarding, Context Menu, Settings, Profiles, Backup & Restore, Debug) is covered by more than 90 articles in the <a href="https://denissteinhorst.github.io/tiles-window-manager/knowledge-base.html">Knowledge Base</a>.
 
 </details>
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
@@ -172,7 +172,7 @@ Cycle profiles via keyboard shortcut or the menu bar. When you connect or discon
   <br> <br>
 
 The product page is plain static HTML / CSS / JS (no build step) inside [`website/`](website/) and is published via GitHub Pages at:
-[https://denissteinhorst.github.io/tileswm-application/](https://denissteinhorst.github.io/tileswm-application/)
+[https://denissteinhorst.github.io/tiles-window-manager/](https://denissteinhorst.github.io/tiles-window-manager/)
 
 </li>
 <br>
@@ -213,18 +213,37 @@ TilesWM stores tiles in monitor-local coordinates (0,0 at each display's top-lef
 
 More details: [docs/PerMonitorCoordinateSystem.md](docs/PerMonitorCoordinateSystem.md)
 
-### Release Build
+### Releasing
+
+Versions follow semver, and the tag is always `v<MARKETING_VERSION>` (for example `v1.0.0`).
+
+1. Bump `MARKETING_VERSION` (and `CURRENT_PROJECT_VERSION`) in the Xcode project.
+2. Add the release notes as `docs/release-notes/v<version>.md`. The release workflow uses this file as the release text.
+3. Commit, push, then tag and push the tag:
+
+   ```bash
+   git tag -a v1.0.0 -m "TilesWM 1.0.0"
+   ```
+
+   ```bash
+   git push origin v1.0.0
+   ```
+
+4. [`.github/workflows/release.yml`](.github/workflows/release.yml) checks that the tag matches the app version, builds the app and publishes `tiles-window-manager-v<version>.zip` plus its `.sha256` checksum.
+5. Update the version and SHA-256 checksum on the website to match the published file.
+
+To build the same ZIP locally, run:
 
 ```bash
 ./scripts/build-release.sh
 ```
 
-Builds a universal Release, seals it with an ad-hoc signature and writes `TilesWM.app.zip` (app, `LICENSE`, `ADDITIONAL_TERMS` and `THIRD_PARTY_NOTICES`) plus its SHA-256 checksum to `build/release/`. Upload that exact ZIP, since every build produces a new checksum.
+It builds a universal Release, seals it with an ad-hoc signature and writes the ZIP (app, `LICENSE`, `ADDITIONAL_TERMS` and `THIRD_PARTY_NOTICES`) and its checksum to `build/release/`. Every build produces a new checksum, so the website always lists the checksum of the published release file.
 
 ### Project Structure
 
 ```
-tileswm-application/
+tiles-window-manager/
 ├── TilesWM/              # Swift / SwiftUI sources (Controllers, Models, Services, Stores, Views, Locales)
 ├── TilesWM.xcodeproj/    # Xcode project
 ├── Assets/               # App icon & design sources
@@ -317,13 +336,13 @@ The name "TilesWM", the TilesWM logo and the app icon identify the original proj
 
 Denis Steinhorst - [steinhorst.dev](https://www.steinhorst.dev) · [GitHub](https://github.com/denissteinhorst) · [LinkedIn](https://linkedin.com/in/denissteinhorst) · [Xing](https://www.xing.com/profile/Denis_Steinhorst)
 
-Project Link: [https://denissteinhorst.github.io/tileswm-application/](https://denissteinhorst.github.io/tileswm-application/)
+Project Link: [https://denissteinhorst.github.io/tiles-window-manager/](https://denissteinhorst.github.io/tiles-window-manager/)
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
 ## Closing words
 
-TilesWM is a solo indie project without ads, telemetry or tracking. Your workflow is yours alone. If you love TilesWM, the best way to support it is to share it with your circle and grant a ⭐️ on the [release repository](https://github.com/denissteinhorst/tileswm-app-release).
+TilesWM is a free, open source project without ads, telemetry or tracking. Your workflow is yours alone. If you love TilesWM, the best way to support it is to share it with your circle and grant a ⭐️ on [GitHub](https://github.com/denissteinhorst/tiles-window-manager).
 
   <p align="right">(<a href="#readme-top">back to top</a>)</p>
 

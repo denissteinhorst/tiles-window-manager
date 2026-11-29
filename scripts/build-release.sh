@@ -5,9 +5,12 @@
 # ad-hoc signature seals the whole bundle, so macOS shows the regular
 # "Open Anyway" flow instead of reporting the app as damaged.
 #
-# Output (in build/release/):
-#   TilesWM.app.zip         the file to upload to the GitHub release
-#   TilesWM.app.zip.sha256  checksum to publish alongside it
+# Output (in build/release/), named after the app version like the release tag:
+#   tiles-window-manager-v<version>.zip         app plus license files
+#   tiles-window-manager-v<version>.zip.sha256  checksum of the ZIP
+#
+# Used locally and by .github/workflows/release.yml. On GitHub Actions the
+# asset paths are also written to $GITHUB_OUTPUT.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -15,7 +18,6 @@ BUILD_DIR="$ROOT/build"
 DERIVED="$BUILD_DIR/DerivedData"
 OUT="$BUILD_DIR/release"
 APP="$DERIVED/Build/Products/Release/TilesWM.app"
-ZIP="$OUT/TilesWM.app.zip"
 
 rm -rf "$DERIVED" "$OUT"
 mkdir -p "$OUT"
@@ -43,6 +45,7 @@ codesign --verify --deep --strict "$APP"
 
 VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")"
 BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Contents/Info.plist")"
+ZIP="$OUT/tiles-window-manager-v$VERSION.zip"
 
 # Package the app together with the license files required for distribution.
 STAGE="$BUILD_DIR/stage"
@@ -53,6 +56,14 @@ cp "$ROOT/LICENSE" "$ROOT/ADDITIONAL_TERMS" "$ROOT/THIRD_PARTY_NOTICES" "$STAGE/
 (cd "$STAGE" && ditto -c -k --sequesterRsrc --keepParent TilesWM "$ZIP")
 rm -rf "$STAGE"
 (cd "$OUT" && shasum -a 256 "$(basename "$ZIP")" > "$(basename "$ZIP").sha256")
+
+if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
+  {
+    echo "version=$VERSION"
+    echo "zip=$ZIP"
+    echo "sha256=$ZIP.sha256"
+  } >> "$GITHUB_OUTPUT"
+fi
 
 echo
 echo "TilesWM $VERSION ($BUILD), ad-hoc signed"

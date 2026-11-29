@@ -7,7 +7,7 @@
       name="description"
       content="TilesWM is the FancyZones alternative for Mac—snap windows into custom tiles, save multi-monitor layouts, and control macOS with fast shortcuts."
     />
-    <link rel="canonical" href="https://denissteinhorst.github.io/tileswm-application/" />
+    <link rel="canonical" href="https://denissteinhorst.github.io/tiles-window-manager/" />
     <meta name="robots" content="index, follow" />
     <meta name="author" content="Denis Steinhorst" />
     <meta property="og:title" content="TilesWM — Window Manager for macOS" />
@@ -16,11 +16,11 @@
       content="TilesWM is the FancyZones alternative for Mac. Snap windows into custom tiles, save multi-monitor layouts, and control macOS with fast shortcuts."
     />
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://denissteinhorst.github.io/tileswm-application/" />
+    <meta property="og:url" content="https://denissteinhorst.github.io/tiles-window-manager/" />
     <meta property="og:site_name" content="TilesWM" />
     <meta
       property="og:image"
-      content="https://denissteinhorst.github.io/tileswm-application/assets/denis-steinhorst.256x256.jpg"
+      content="https://denissteinhorst.github.io/tiles-window-manager/assets/denis-steinhorst.256x256.jpg"
     />
     <meta property="og:image:width" content="256" />
     <meta property="og:image:height" content="256" />
@@ -34,7 +34,7 @@
     />
     <meta
       name="twitter:image"
-      content="https://denissteinhorst.github.io/tileswm-application/assets/denis-steinhorst.256x256.jpg"
+      content="https://denissteinhorst.github.io/tiles-window-manager/assets/denis-steinhorst.256x256.jpg"
     />
     <meta name="twitter:image:alt" content="TilesWM macOS window manager interface preview" />
     <meta name="apple-mobile-web-app-title" content="TilesWM" />
@@ -86,8 +86,10 @@
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
         "name": "TilesWM",
-        "url": "https://denissteinhorst.github.io/tileswm-application/",
+        "url": "https://denissteinhorst.github.io/tiles-window-manager/",
         "operatingSystem": "macOS 15 Sequoia or later",
+        "softwareVersion": "1.0.0",
+        "license": "https://www.gnu.org/licenses/gpl-3.0.html",
         "applicationCategory": "ProductivityApplication",
   "description": "TilesWM is the FancyZones alternative for Mac. Snap windows into custom tiles, save multi-monitor layouts, and control macOS with fast shortcuts.",
         "creator": {
@@ -100,14 +102,14 @@
           ]
         },
         "image": [
-          "https://denissteinhorst.github.io/tileswm-application/assets/denis-steinhorst.256x256.jpg"
+          "https://denissteinhorst.github.io/tiles-window-manager/assets/denis-steinhorst.256x256.jpg"
         ],
         "offers": {
           "@type": "Offer",
-          "price": "4.99",
+          "price": "0",
           "priceCurrency": "USD",
-          "availability": "https://schema.org/PreOrder",
-          "url": "https://denissteinhorst.github.io/tileswm-application/#download"
+          "availability": "https://schema.org/InStock",
+          "url": "https://denissteinhorst.github.io/tiles-window-manager/#download"
         }
       }
     </script>
@@ -175,7 +177,7 @@
                   href="#download"
                   role="button"
                   data-download-modal="true"
-                  data-download-url="https://github.com/denissteinhorst/tileswm-app-release/releases/download/1.0.2/TilesWM.app.zip"
+                  data-download-url="https://github.com/denissteinhorst/tiles-window-manager/releases/download/v1.0.0/tiles-window-manager-v1.0.0.zip"
                   ><i class="bi bi-apple me-1" aria-hidden="true"></i>Download</a
                 >
               </li>
@@ -216,7 +218,7 @@
             <li class="nav-item mt-3">
               <a class="btn btn-primary w-100" href="#download" data-bs-dismiss="offcanvas"
                 data-download-modal="true"
-                data-download-url="https://github.com/denissteinhorst/tileswm-app-release/releases/download/1.0.2/TilesWM.app.zip"
+                data-download-url="https://github.com/denissteinhorst/tiles-window-manager/releases/download/v1.0.0/tiles-window-manager-v1.0.0.zip"
                 >Download</a>
             </li>
           </ul>
@@ -272,7 +274,7 @@
                     href="#download"
                     aria-label="Download on the Mac App Store"
                     data-download-modal="true"
-                    data-download-url="https://github.com/denissteinhorst/tileswm-app-release/releases/download/1.0.2/TilesWM.app.zip"
+                    data-download-url="https://github.com/denissteinhorst/tiles-window-manager/releases/download/v1.0.0/tiles-window-manager-v1.0.0.zip"
                   >
                     <svg class="app-store-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
                       <path d="M18.71 19.5C17.88 20.74 17 21.95 15.66 21.97C14.32 22 13.89 21.18 12.37 21.18C10.84 21.18 10.37 21.95 9.1 22C7.79 22.05 6.8 20.68 5.96 19.47C4.25 17 2.94 12.45 4.7 9.39C5.57 7.87 7.13 6.91 8.82 6.88C10.1 6.86 11.32 7.75 12.11 7.75C12.89 7.75 14.37 6.68 15.92 6.84C16.57 6.87 18.39 7.1 19.56 8.82C19.47 8.88 17.39 10.1 17.41 12.63C17.44 15.65 20.06 16.66 20.09 16.67C20.06 16.74 19.67 18.11 18.71 19.5ZM13 3.5C13.73 2.67 14.94 2.04 15.94 2C16.07 3.17 15.6 4.35 14.9 5.19C14.21 6.04 13.07 6.7 11.95 6.61C11.8 5.46 12.36 4.26 13 3.5Z"/>
@@ -292,7 +294,7 @@
               <div
                 class="small system-requirements mt-4 mb-5"
               >
-                  <a href="https://github.com/denissteinhorst/tileswm-feedback-hub/releases" target="_blank" rel="noopener noreferrer">v1.0.2</a> • macOS 15+ • Free &amp; open source
+                  <a href="https://github.com/denissteinhorst/tiles-window-manager/releases/tag/v1.0.0" target="_blank" rel="noopener noreferrer">v1.0.0</a> • macOS 15+ • Free &amp; open source
               </div>
             </div>
 
@@ -1698,7 +1700,7 @@
                     Surface the project for other builders and show your support with a single tap.
                   </p>
                   <a
-                    href="https://github.com/denissteinhorst/tileswm-app-release"
+                    href="https://github.com/denissteinhorst/tiles-window-manager"
                     target="_blank"
                     rel="noopener noreferrer"
                     class="support-card-link"
@@ -1724,7 +1726,7 @@
                   </p>
                   <div class="social-share-buttons">
                     <a
-                      href="https://x.com/intent/tweet?text=I%20just%20discovered%20TilesWM%20%E2%80%93%20the%20most%20elegant%20window%20manager%20for%20macOS.%20https%3A%2F%2Fdenissteinhorst.github.io%2Ftileswm-application%2F"
+                      href="https://x.com/intent/tweet?text=I%20just%20discovered%20TilesWM%20%E2%80%93%20the%20most%20elegant%20window%20manager%20for%20macOS.%20https%3A%2F%2Fdenissteinhorst.github.io%2Ftiles-window-manager%2F"
                       target="_blank"
                       rel="noopener noreferrer"
                       class="social-share-btn"
@@ -1734,7 +1736,7 @@
                       <i class="bi bi-twitter-x"></i>
                     </a>
                     <a
-                      href="https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fdenissteinhorst.github.io%2Ftileswm-application%2F"
+                      href="https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fdenissteinhorst.github.io%2Ftiles-window-manager%2F"
                       target="_blank"
                       rel="noopener noreferrer"
                       class="social-share-btn"
@@ -1744,7 +1746,7 @@
                       <i class="bi bi-facebook"></i>
                     </a>
                     <a
-                      href="https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fdenissteinhorst.github.io%2Ftileswm-application%2F"
+                      href="https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fdenissteinhorst.github.io%2Ftiles-window-manager%2F"
                       target="_blank"
                       rel="noopener noreferrer"
                       class="social-share-btn"
@@ -1754,7 +1756,7 @@
                       <i class="bi bi-linkedin"></i>
                     </a>
                     <a
-                      href="https://pinterest.com/pin/create/button/?url=https%3A%2F%2Fdenissteinhorst.github.io%2Ftileswm-application%2F&description=TilesWM%20%E2%80%93%20the%20most%20elegant%20window%20manager%20for%20macOS"
+                      href="https://pinterest.com/pin/create/button/?url=https%3A%2F%2Fdenissteinhorst.github.io%2Ftiles-window-manager%2F&description=TilesWM%20%E2%80%93%20the%20most%20elegant%20window%20manager%20for%20macOS"
                       target="_blank"
                       rel="noopener noreferrer"
                       class="social-share-btn"
@@ -1764,7 +1766,7 @@
                       <i class="bi bi-pinterest"></i>
                     </a>
                     <a
-                      href="https://reddit.com/submit?url=https%3A%2F%2Fdenissteinhorst.github.io%2Ftileswm-application%2F&title=TilesWM%20%E2%80%93%20Window%20Manager%20for%20macOS"
+                      href="https://reddit.com/submit?url=https%3A%2F%2Fdenissteinhorst.github.io%2Ftiles-window-manager%2F&title=TilesWM%20%E2%80%93%20Window%20Manager%20for%20macOS"
                       target="_blank"
                       rel="noopener noreferrer"
                       class="social-share-btn"
@@ -1774,7 +1776,7 @@
                       <i class="bi bi-reddit"></i>
                     </a>
                     <a
-                      href="mailto:?subject=Check%20out%20TilesWM&body=I%20thought%20you%20might%20be%20interested%20in%20TilesWM%20%E2%80%93%20an%20elegant%20window%20manager%20for%20macOS.%20https%3A%2F%2Fdenissteinhorst.github.io%2Ftileswm-application%2F"
+                      href="mailto:?subject=Check%20out%20TilesWM&body=I%20thought%20you%20might%20be%20interested%20in%20TilesWM%20%E2%80%93%20an%20elegant%20window%20manager%20for%20macOS.%20https%3A%2F%2Fdenissteinhorst.github.io%2Ftiles-window-manager%2F"
                       class="social-share-btn"
                       aria-label="Share via Email"
                       title="Share via Email"
@@ -1876,7 +1878,7 @@
                   href="#download"
                   aria-label="Download on the Mac App Store"
                   data-download-modal="true"
-                  data-download-url="https://github.com/denissteinhorst/tileswm-app-release/releases/download/1.0.2/TilesWM.app.zip"
+                  data-download-url="https://github.com/denissteinhorst/tiles-window-manager/releases/download/v1.0.0/tiles-window-manager-v1.0.0.zip"
                 >
                   <svg class="app-store-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M18.71 19.5C17.88 20.74 17 21.95 15.66 21.97C14.32 22 13.89 21.18 12.37 21.18C10.84 21.18 10.37 21.95 9.1 22C7.79 22.05 6.8 20.68 5.96 19.47C4.25 17 2.94 12.45 4.7 9.39C5.57 7.87 7.13 6.91 8.82 6.88C10.1 6.86 11.32 7.75 12.11 7.75C12.89 7.75 14.37 6.68 15.92 6.84C16.57 6.87 18.39 7.1 19.56 8.82C19.47 8.88 17.39 10.1 17.41 12.63C17.44 15.65 20.06 16.66 20.09 16.67C20.06 16.74 19.67 18.11 18.71 19.5ZM13 3.5C13.73 2.67 14.94 2.04 15.94 2C16.07 3.17 15.6 4.35 14.9 5.19C14.21 6.04 13.07 6.7 11.95 6.61C11.8 5.46 12.36 4.26 13 3.5Z"/>
@@ -1917,7 +1919,7 @@
       <div class="footer-bottom">
         <div class="container-xxl">
           <div class="footer-bottom__inner small">
-            <span class="footer-copy">© <span id="year"></span> Denis Steinhorst. Licensed under <a href="https://github.com/denissteinhorst/tileswm-application/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">GPL-3.0-or-later</a>.</span>
+            <span class="footer-copy">© <span id="year"></span> Denis Steinhorst. Licensed under <a href="https://github.com/denissteinhorst/tiles-window-manager/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">GPL-3.0-or-later</a>.</span>
             <a href="imprint.html" class="footer-imprint">Imprint</a>
           </div>
         </div>
@@ -2015,16 +2017,16 @@
               </div>
               <h3 class="download-heading">Your download has started</h3>
               <p class="download-subheading">
-                <span id="downloadStatusText">TilesWM.app.zip is being downloaded to your Mac.</span>
+                <span id="downloadStatusText">tiles-window-manager-v1.0.0.zip is being downloaded to your Mac.</span>
               </p>
               <a
                 id="downloadDirectLink"
                 class="download-retry-link"
-                href="https://github.com/denissteinhorst/tileswm-app-release/releases/download/1.0.2/TilesWM.app.zip"
+                href="https://github.com/denissteinhorst/tiles-window-manager/releases/download/v1.0.0/tiles-window-manager-v1.0.0.zip"
                 target="_blank"
                 rel="noopener noreferrer"
                 >Download didn't start? Try again</a
-              > | <small>or download directly from the <a href="https://github.com/denissteinhorst/tileswm-app-release/" target="_blank" rel="noopener noreferrer">Github-Repository</a></small>
+              > | <small>or download directly from the <a href="https://github.com/denissteinhorst/tiles-window-manager" target="_blank" rel="noopener noreferrer">Github-Repository</a></small>
             </div>
 
             <div class="download-security-notice">
@@ -2037,7 +2039,7 @@
                 </p>
                 <div class="download-hash-inline">
                   <div class="download-hash-label">SHA256</div>
-                  <code class="download-hash-code">6150004d206d30d5327f4124982dc44b2e573bd0685a87928067d702911163ec</code>
+                  <code class="download-hash-code">b7b1ec1de1f298e228a9573c2f5f829f9d62f63043a9fd98e73816de2ec4703a</code>
                 </div>
               </div>
             </div>

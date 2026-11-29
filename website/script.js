@@ -462,7 +462,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   const defaultDownloadUrl =
-    "https://github.com/denissteinhorst/tileswm-app-release/releases/download/latest/TilesWM.app.zip";
+    "https://github.com/denissteinhorst/tiles-window-manager/releases/download/v1.0.0/tiles-window-manager-v1.0.0.zip";
   const downloadModalEl = document.getElementById("downloadModal");
   const downloadCountdownEl = document.getElementById("downloadCountdown");
   const downloadStatusEl = document.getElementById("downloadStatusText");
@@ -484,7 +484,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     if (downloadStatusEl) {
       downloadStatusEl.textContent =
-        "TilesWM.app.zip should begin downloading momentarily.";
+        "tiles-window-manager-v1.0.0.zip should begin downloading momentarily.";
     }
   };
 
